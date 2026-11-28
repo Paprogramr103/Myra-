@@ -159,7 +159,7 @@ object CommandParser {
         val youtubeQuery = youtubePatterns.firstNotNullOfOrNull {
             it.find(text)?.groupValues?.getOrNull(1)?.trim()
         }?.replace(Regex("""\b(?:ye|this|the|gana|gaana|video|ka|ki|ke)\b""", RegexOption.IGNORE_CASE), " ")
-            ?.replace(Regex("""(?:यह|ये|इस|गाना|गाने|का|की|के)"""), " ")
+            ?.replace(Regex("""(?:यह|ये|इस|गाना|का|की|के)"""), " ")
             ?.replace(Regex("""\s+"""), " ")?.trim()
         youtubeQuery?.takeIf { it.isNotBlank() }
             ?.let { return AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to it)) }
