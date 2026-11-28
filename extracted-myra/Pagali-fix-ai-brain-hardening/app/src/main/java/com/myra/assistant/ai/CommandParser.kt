@@ -147,14 +147,21 @@ object CommandParser {
         // 9. YouTube media intent must be checked BEFORE generic "open app" parsing.
         val youtubePatterns = listOf(
             Regex("""^(?:open|launch|start)\s+youtube\s+(?:and\s+)?(?:play|search|chalao|bajao)\s+(.+)$""", RegexOption.IGNORE_CASE),
-            Regex("""^youtube\s+(?:par\s+)?(?:play|search|chalao|bajao)\s+(.+)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:play|chalao|bajao)\s+(.+?)\s+(?:on\s+youtube|youtube\s+par)$""", RegexOption.IGNORE_CASE),
+            Regex("""^youtube\s+(?:par|pe)\s+(?:play|search|chalao|bajao)\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:youtube|यूट्यूब)\s+(?:par|pe|पर|पे)\s+(.+?)\s+(?:gana|gaana|song|video)?\s*(?:chalao|bajao|play karo|चलाओ|बजाओ)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:play|chalao|bajao)\s+(.+?)\s+(?:on\s+youtube|youtube\s+(?:par|pe))$""", RegexOption.IGNORE_CASE),
             Regex("""^youtube\s+(.+?)\s+(?:play|chalao|bajao)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:यूट्यूब|youtube)\s+पर\s+(.+?)\s+(?:चलाओ|बजाओ|प्ले करो)$"""),
-            Regex("""^(.+?)\s+(?:यूट्यूब पर|youtube par)\s+(?:चलाओ|बजाओ|play karo)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:यूट्यूब|youtube)\s+(?:पर|पे)\s+(.+?)\s+(?:चलाओ|बजाओ|प्ले करो)$"""),
+            Regex("""^(.+?)\s+(?:यूट्यूब\s+(?:पर|पे)|youtube\s+(?:par|pe))\s+(?:चलाओ|बजाओ|play karo)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+(?:का|की|के)?\s*(?:गाना|गाने)\s+(?:चलाओ|बजाओ)$"""),
+            Regex("""^(.+?)\s+(?:ka|ki|ke)?\s*(?:gana|gaana|song)\s+(?:chalao|bajao|play karo)$""", RegexOption.IGNORE_CASE),
         )
-        youtubePatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
-            ?.takeIf { it.isNotBlank() }
+        val youtubeQuery = youtubePatterns.firstNotNullOfOrNull {
+            it.find(text)?.groupValues?.getOrNull(1)?.trim()
+        }?.replace(Regex("""\\b(?:ye|this|the|gana|gaana|songs?|video|ka|ki|ke)\\b""", RegexOption.IGNORE_CASE), " ")
+            ?.replace(Regex("""(?:यह|ये|इस|गाना|गाने|का|की|के)"""), " ")
+            ?.replace(Regex("""\\s+"""), " ")?.trim()
+        youtubeQuery?.takeIf { it.isNotBlank() }
             ?.let { return AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to it)) }
 
         // 10. Open App
