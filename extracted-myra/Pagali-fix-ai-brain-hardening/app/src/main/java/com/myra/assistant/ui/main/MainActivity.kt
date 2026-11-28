@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.myra.assistant.service.CallMonitorService
 import com.myra.assistant.service.MyraOverlayService
+import com.myra.assistant.service.MyraEdgeLightingService
 import com.myra.assistant.service.WakeWordService
 import com.myra.assistant.ui.screens.BarcodeScannerScreen
 import com.myra.assistant.ui.screens.CameraVisionScreen
@@ -274,6 +275,20 @@ class MainActivity : ComponentActivity() {
                             onRemovePrimeContact = { idx -> viewModel.removePrimeContact(idx) },
                             onToggleWakeWord = { viewModel.toggleWakeWordService(it) },
                             onToggleOverlay = { viewModel.toggleOverlayService(it) },
+                            onToggleEdgeLighting = { enable ->
+                                val edgeIntent = Intent(this@MainActivity, MyraEdgeLightingService::class.java)
+                                if (enable) {
+                                    if (android.provider.Settings.canDrawOverlays(this@MainActivity)) {
+                                        runCatching { ContextCompat.startForegroundService(this@MainActivity, edgeIntent) }
+                                            .onFailure { Toast.makeText(this@MainActivity, "Edge Lighting start nahi ho payi: ${it.message}", Toast.LENGTH_LONG).show() }
+                                    } else {
+                                        Toast.makeText(this@MainActivity, "Pehle Display over other apps permission allow karein.", Toast.LENGTH_LONG).show()
+                                        viewModel.openOverlaySettings()
+                                    }
+                                } else {
+                                    stopService(edgeIntent)
+                                }
+                            },
                             onToggleCallMonitor = { viewModel.toggleCallMonitorService(it) },
                             onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                             onOpenOverlaySettings = { viewModel.openOverlaySettings() },
