@@ -173,8 +173,8 @@ class AndroidToolsExecutor(
                 }
 
                 var selected = false
-                // Search results may take several seconds to populate on mobile.
-                for (attempt in 0 until 18) {
+                // Wait for YouTube's search cards to finish rendering on mobile.
+                for (attempt in 0 until 36) {
                     delay(700L)
                     if (AccessibilityHelperService.instance?.tapMatchingYouTubeResult(query) == true) {
                         selected = true
@@ -190,7 +190,7 @@ class AndroidToolsExecutor(
                     // Selecting a result is not proof of playback. Wait for the
                     // watch page and use only its explicit Play control if paused.
                     var playbackStarted = false
-                    for (attempt in 0 until 14) {
+                    for (attempt in 0 until 24) {
                         delay(650L)
                         if (AccessibilityHelperService.instance?.startYouTubePlaybackIfPaused() == true) {
                             playbackStarted = true
@@ -465,7 +465,9 @@ class AndroidToolsExecutor(
                 }
 
                 var sentButtonTapped = false
-                for (attempt in 0 until 8) {
+                // WhatsApp may open the chat before its composer/send control is ready.
+                // Wait for the exact confirmed text; never tap an unverified Send button.
+                for (attempt in 0 until 30) {
                     delay(500L)
                     val service = AccessibilityHelperService.instance
                     if (service?.tapWhatsAppSendForExactMessage(message) == true) {
