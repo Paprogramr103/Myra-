@@ -397,7 +397,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (WakeWordService.isRunning) app.startService(wakeIntent)
                 else app.startForegroundService(wakeIntent)
             }.onFailure { error ->
-                myraRepo.log("ERROR", "WakeWord", "Could not resume listener after app backgrounded: ${error.message}")
+                viewModelScope.launch {
+                    myraRepo.log("ERROR", "WakeWord", "Could not resume listener after app backgrounded: ${error.message}")
+                }
                 _toastMessages.tryEmit("Background Hey MYRA could not start: ${error.message ?: "Android blocked microphone access."}")
             }
         }
