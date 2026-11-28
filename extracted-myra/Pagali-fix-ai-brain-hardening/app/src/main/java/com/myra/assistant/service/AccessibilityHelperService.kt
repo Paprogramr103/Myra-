@@ -210,15 +210,14 @@ class AccessibilityHelperService : AccessibilityService() {
     fun tapMatchingYouTubeResult(query: String): Boolean {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() != "com.google.android.youtube") return false
-        // Strip spoken command filler: "Arijit Singh ka gana chalao" should
-        // match the artist/title, not "ka" or "chalao".
         val stopWords = setOf(
             "youtube", "play", "song", "songs", "video", "music", "gana", "gaana",
             "gane", "gaane", "chalao", "bajao", "lagao", "sunao", "sunna",
             "ka", "ki", "ke", "ko", "par", "mera", "meri", "please",
             "चलाओ", "बजाओ", "गाना", "गाने", "सुनाओ", "पर", "का", "की", "के",
+            "प्ले", "करो", "कर", "दो", "मेरा", "मेरी",
         )
-        val tokens = query.lowercase()
+        val tokens = query.lowercase(java.util.Locale.ROOT)
             .split(Regex("""[^\p{L}\p{N}]+"""))
             .filter { it.length > 1 && it !in stopWords }
             .distinct()
@@ -226,24 +225,38 @@ class AccessibilityHelperService : AccessibilityService() {
 
         data class Candidate(val node: AccessibilityNodeInfo, val score: Int, val length: Int)
         val candidates = mutableListOf<Candidate>()
+        fun subtreeText(node: AccessibilityNodeInfo): String {
+            val parts = mutableListOf<String>()
+            fun collect(current: AccessibilityNodeInfo) {
+                if (!current.isVisibleToUser) return
+                current.text?.toString()?.takeIf { it.isNotBlank() }?.let(parts::add)
+                current.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(parts::add)
+                for (index in 0 until current.childCount) {
+                    current.getChild(index)?.let(::collect)
+                }
+            }
+            collect(node)
+            return parts.joinToString(" ").lowercase(java.util.Locale.ROOT)
+        }
         fun visit(node: AccessibilityNodeInfo) {
-            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").lowercase()
-            if (label.isNotBlank() && node.isVisibleToUser) {
-                val score = tokens.count { label.contains(it) }
-                if (score > 0) candidates += Candidate(node, score, label.length)
+            if (node.isVisibleToUser && node.isClickable && node.isEnabled) {
+                val label = subtreeText(node)
+                if (label.isNotBlank()) {
+                    val score = tokens.count { label.contains(it) }
+                    if (score > 0) candidates += Candidate(node, score, label.length)
+                }
             }
             for (index in 0 until node.childCount) {
                 node.getChild(index)?.let(::visit)
             }
         }
         visit(root)
-        val minimumScore = if (tokens.size == 1) 1 else 2
+        val minimumScore = if (tokens.size == 1) 1 else maxOf(2, kotlin.math.ceil(tokens.size * 0.6).toInt())
         val best = candidates
             .filter { it.score >= minimumScore }
             .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.length })
             .firstOrNull() ?: return false
-        return clickNodeOrParent(best.node)
+        return best.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     /**
@@ -300,8 +313,11 @@ class AccessibilityHelperService : AccessibilityService() {
         val expected = expectedMessage.trim()
         if (expected.isEmpty()) return false
 
+        fun normalizedMessage(value: CharSequence?): String =
+            value?.toString()?.replace(Regex("""\s+"""), " ")?.trim().orEmpty()
+
         fun findExactComposer(node: AccessibilityNodeInfo): Boolean {
-            if (node.isEditable && node.text?.toString()?.trim() == expected) return true
+            if (node.isEditable && normalizedMessage(node.text) == normalizedMessage(expected)) return true
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 if (findExactComposer(child)) return true
@@ -328,7 +344,17 @@ class AccessibilityHelperService : AccessibilityService() {
             return null
         }
         val button = findSendButton(root) ?: return false
-        return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        var parent = button.parent
+        var depth = 0
+        while (parent != null && depth < 4) {
+            if (parent.isClickable && parent.isEnabled &&
+                parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            ) return true
+            parent = parent.parent
+            depth++
+        }
+        return false
     }
 
     fun typeText(text: String): Boolean {
