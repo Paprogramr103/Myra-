@@ -91,6 +91,17 @@
             </intent-filter>
         </activity>
 
+        <!-- User-enabled screen edge lighting overlay -->
+        <service
+            android:name=".service.MyraEdgeLightingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled decorative screen edge lighting overlay; does not capture audio or collect data." />
+        </service>
+
         <!-- Floating Orb Overlay Service -->
         <service
             android:name=".service.MyraOverlayService"
