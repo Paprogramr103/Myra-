@@ -192,10 +192,11 @@ class WakeWordService : Service() {
             }
         } catch (error: Exception) {
             if (shouldListen.get()) {
-                _statusNote.value = "Hindi offline wake engine could not start: \${error.message ?: error.javaClass.simpleName}"
-                updateNotification("Hindi wake model unavailable. Open MYRA to retry.")
+                _statusNote.value = "Hindi offline wake engine could not start: ${error.message ?: error.javaClass.simpleName}"
+                updateNotification("Wake listener error. Retrying automatically...")
             }
         } finally {
+            val retryAfterFailure = shouldListen.get() && !detected
             shouldListen.set(false)
             runCatching { recognizer?.close() }
             runCatching { model?.close() }
@@ -206,6 +207,13 @@ class WakeWordService : Service() {
             audioRecord = null
             releaseCpuWakeLock()
             workerThread = null
+            // Recover from transient AudioRecord/OEM microphone interruptions.
+            // Explicit pause/stop clears shouldListen, so it never restarts then.
+            if (retryAfterFailure) {
+                mainHandler.postDelayed({
+                    if (isRunning && !shouldListen.get()) startKeywordSpotting()
+                }, LISTENER_RETRY_DELAY_MS)
+            }
         }
 
         if (detected) {
@@ -387,6 +395,7 @@ class WakeWordService : Service() {
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 1_600
         private const val WAKE_TRIGGER_COOLDOWN_MS = 4_000L
+        private const val LISTENER_RETRY_DELAY_MS = 1_500L
 
         const val CHANNEL_ID = "myra_wake_word_channel"
         const val NOTIF_ID = 2003
