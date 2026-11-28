@@ -129,6 +129,7 @@ fun SettingsScreen(
     onRemovePrimeContact: (index: Int) -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleOverlay: (Boolean) -> Unit,
+    onToggleEdgeLighting: (Boolean) -> Unit,
     onToggleCallMonitor: (Boolean) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
@@ -533,6 +534,13 @@ fun SettingsScreen(
                         checked = settings.overlayEnabled || uiState.overlayRunning,
                         testTag = "toggle_overlay_service",
                         onCheckedChange = onToggleOverlay,
+                    )
+                    ServiceToggleRow(
+                        title = "RGB Edge Lighting",
+                        subtitle = "Dono screen sides par animated light. App hide hone par bhi overlay rahega; Display-over-apps permission zaroori hai.",
+                        checked = com.myra.assistant.service.MyraEdgeLightingService.isRunning,
+                        testTag = "toggle_edge_lighting",
+                        onCheckedChange = onToggleEdgeLighting,
                     )
                     ServiceToggleRow(
                         title = "Incoming Call Monitor",
