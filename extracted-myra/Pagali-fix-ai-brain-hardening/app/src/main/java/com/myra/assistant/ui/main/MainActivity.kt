@@ -187,6 +187,16 @@ class MainActivity : ComponentActivity() {
                 val pcState by viewModel.pcCompanionState.collectAsStateWithLifecycle()
                 val connectState by viewModel.myraConnectState.collectAsStateWithLifecycle()
 
+                LaunchedEffect(uiState.orbState) {
+                    if (MyraEdgeLightingService.isRunning) {
+                        val edgeStateIntent = Intent(this@MainActivity, MyraEdgeLightingService::class.java).apply {
+                            action = MyraEdgeLightingService.ACTION_SET_STATE
+                            putExtra(MyraEdgeLightingService.EXTRA_STATE, uiState.orbState.name)
+                        }
+                        runCatching { startService(edgeStateIntent) }
+                    }
+                }
+
                 LaunchedEffect(Unit) {
                     viewModel.toastMessages.collect { msg ->
                         Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
