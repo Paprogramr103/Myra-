@@ -390,13 +390,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppPaused() {
         audioEngine?.setMuted(true)
         audioEngine?.suspendAudio()
-        if (
-            settingsRepo.settings.value.wakeWordEnabled &&
-            !_uiState.value.isInCallMode &&
-            WakeWordService.isRunning
-        ) {
+        if (settingsRepo.settings.value.wakeWordEnabled && !_uiState.value.isInCallMode) {
+            val wakeIntent = Intent(app, WakeWordService::class.java).setAction(WakeWordService.ACTION_RESUME)
             runCatching {
-                app.startService(Intent(app, WakeWordService::class.java).setAction(WakeWordService.ACTION_RESUME))
+                // Do not silently skip listening if Android reclaimed the service.
+                if (WakeWordService.isRunning) app.startService(wakeIntent)
+                else app.startForegroundService(wakeIntent)
+            }.onFailure { error ->
+                myraRepo.log("ERROR", "WakeWord", "Could not resume listener after app backgrounded: ${error.message}")
+                _toastMessages.tryEmit("Background Hey MYRA could not start: ${error.message ?: "Android blocked microphone access."}")
             }
         }
     }
