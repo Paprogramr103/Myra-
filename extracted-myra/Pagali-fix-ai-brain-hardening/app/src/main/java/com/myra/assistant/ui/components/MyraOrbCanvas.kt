@@ -33,8 +33,6 @@ import com.myra.assistant.model.OrbState
 import com.myra.assistant.ui.theme.MyraCyan
 import com.myra.assistant.ui.theme.MyraPurple
 import com.myra.assistant.ui.theme.MyraPurpleSoft
-import com.myra.assistant.ui.theme.MyraRed
-import com.myra.assistant.ui.theme.MyraRedDim
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -94,10 +92,10 @@ fun MyraOrbCanvas(
     )
 
     val (primary, secondary) = when (orbState) {
-        OrbState.IDLE -> MyraRedDim to Color(0xFF880E4F)
-        OrbState.LISTENING -> MyraRed to MyraPurple
-        OrbState.SPEAKING -> MyraPurpleSoft to MyraRed
-        OrbState.THINKING -> MyraCyan to Color(0xFF00B0FF)
+        OrbState.IDLE -> MyraCyan.copy(alpha = 0.88f) to Color(0xFF1D4ED8)
+        OrbState.LISTENING -> MyraCyan to Color(0xFF3B82F6)
+        OrbState.SPEAKING -> MyraPurpleSoft to MyraCyan
+        OrbState.THINKING -> MyraCyan to Color(0xFF3B82F6)
     }
 
     Canvas(modifier = modifier.size(orbSize)) {
