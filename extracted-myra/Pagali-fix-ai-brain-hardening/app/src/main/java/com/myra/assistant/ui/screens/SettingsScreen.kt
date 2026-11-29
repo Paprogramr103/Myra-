@@ -202,12 +202,12 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             listOf(
-                "Voice" to 0,
-                "Profile" to 4,
-                "Connect" to 6,
-                "AI Brain" to 8,
-                "Activity" to 10,
-                "Permissions" to 13,
+                "Voice" to 1,
+                "Profile" to 5,
+                "Connect" to 7,
+                "AI Brain" to 9,
+                "Activity" to 11,
+                "Permissions" to 14,
             ).forEach { (label, targetIndex) ->
                 TextButton(
                     onClick = {
