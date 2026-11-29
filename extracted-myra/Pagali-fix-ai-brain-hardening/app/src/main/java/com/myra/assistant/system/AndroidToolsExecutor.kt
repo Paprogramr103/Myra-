@@ -82,7 +82,7 @@ class AndroidToolsExecutor(
                 ToolExecutionResult(false, "WhatsApp send blocked: explicit MYRA confirmation is required first.")
             }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
-            AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty())
+            AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty(), command.params["limit"]?.toIntOrNull() ?: 3)
             AppCommand.WHATSAPP_CALL -> openWhatsApp(
                 target = command.params["target"].orEmpty(),
                 message = "",
@@ -160,7 +160,7 @@ class AndroidToolsExecutor(
     }
 
 
-    private suspend fun manageWhatsAppChat(target: String, action: String): ToolExecutionResult {
+    private suspend fun manageWhatsAppChat(target: String, action: String, messageLimit: Int): ToolExecutionResult {
         val cleanTarget = target.trim()
         if (cleanTarget.isBlank()) return ToolExecutionResult(false, "किस WhatsApp contact की chat चाहिए?")
         if (action !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) return ToolExecutionResult(false, "यह WhatsApp chat action समर्थित नहीं है।")
