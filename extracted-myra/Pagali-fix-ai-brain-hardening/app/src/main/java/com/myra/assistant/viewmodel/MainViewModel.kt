@@ -521,7 +521,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val localCmd = CommandParser.parse(text)
             if (localCmd != null) {
                 val res = executeCommandAndNotify(localCmd, alsoTellGemini = true)
-                myraRepo.addChatMessage(res.message, isUser = false, source = "local_tool")
+                myraRepo.addChatMessage(safeChatHistoryText(res.message), isUser = false, source = "local_tool")
                 return@launch
             }
 
@@ -626,7 +626,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val parsed = CommandParser.parse(userText)
                     if (parsed != null) {
                         val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
-                        myraRepo.addChatMessage(result.message, isUser = false, source = "local_tool")
+                        myraRepo.addChatMessage(safeChatHistoryText(result.message), isUser = false, source = "local_tool")
                     }
                 }
             }
@@ -818,16 +818,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (!result.success) synchronized(commandExecutionLock) { recentCommandExecutions.remove(commandKey) }
+        val auditSummary = if (command.type == AppCommand.WHATSAPP_UNREAD) {
+            "WhatsApp notification previews read; message content not stored."
+        } else {
+            safeChatHistoryText(result.message)
+        }
         myraRepo.log(
             if (result.success) "INFO" else "WARN",
             "Tool:${command.type}",
-            result.message,
+            auditSummary,
         )
         myraRepo.recordActionOutcome(
             commandType = command.type,
             parameterNames = command.params.keys.sorted().joinToString(","),
             success = result.success,
-            resultSummary = result.message,
+            resultSummary = auditSummary,
         )
         result.torchStateChanged?.let { torchOn ->
             _uiState.value = _uiState.value.copy(
