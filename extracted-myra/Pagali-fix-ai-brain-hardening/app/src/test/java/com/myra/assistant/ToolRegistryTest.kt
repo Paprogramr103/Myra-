@@ -142,6 +142,29 @@ class ToolRegistryTest {
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
     @Test
+    fun `validates and maps explicit WhatsApp chat actions`() {
+        val open = ToolRegistry.toAppCommand(
+            "manage_whatsapp_chat",
+            JSONObject().put("target", "Papa").put("action", "open"),
+        )
+        assertEquals(AppCommand.WHATSAPP_CHAT_ACTION, open?.type)
+        assertEquals("open", open?.params?.get("action"))
+
+        val read = ToolRegistry.toAppCommand(
+            "manage_whatsapp_chat",
+            JSONObject().put("target", "Papa").put("action", "read"),
+        )
+        assertEquals("read", read?.params?.get("action"))
+
+        assertNotNull(
+            ToolRegistry.validationError(
+                "manage_whatsapp_chat",
+                JSONObject().put("target", "Papa").put("action", "delete"),
+            ),
+        )
+    }
+
+    @Test
     fun `maps read-only WhatsApp notification preview request`() {
         assertNull(ToolRegistry.validationError("read_whatsapp_unread", JSONObject()))
         val command = ToolRegistry.toAppCommand("read_whatsapp_unread", JSONObject())
