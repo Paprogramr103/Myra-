@@ -51,6 +51,7 @@ import com.myra.assistant.service.MyraNotificationListenerService
 import com.myra.assistant.service.MyraOverlayService
 import com.myra.assistant.service.PcCompanionService
 import com.myra.assistant.service.WakeWordService
+import com.myra.assistant.service.MyraEdgeLightingService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,6 +60,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -144,7 +147,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         startTelemetryLoop()
         observeIncomingCompanionCommands()
+        observeEdgeLightingState()
         refreshPermissionsAndServices()
+    }
+
+    /**
+     * Keep edge-light colors synchronized while the Activity is backgrounded.
+     * collectAsStateWithLifecycle in the UI stops collecting below STARTED, but
+     * the ViewModel remains alive and continues receiving Gemini Orb state changes.
+     */
+    private fun observeEdgeLightingState() {
+        viewModelScope.launch {
+            _uiState.map { it.orbState }.distinctUntilChanged().collect { state ->
+                if (MyraEdgeLightingService.isRunning) {
+                    val intent = Intent(app, MyraEdgeLightingService::class.java).apply {
+                        action = MyraEdgeLightingService.ACTION_SET_STATE
+                        putExtra(MyraEdgeLightingService.EXTRA_STATE, state.name)
+                    }
+                    runCatching { app.startService(intent) }
+                        .onFailure { error ->
+                            myraRepo.log("WARN", "EdgeLighting", "Could not sync Orb state: ${error.message}")
+                        }
+                }
+            }
+        }
     }
 
     private fun hasValidCredential(s: MyraSettings): Boolean = when (s.connectionMode) {
