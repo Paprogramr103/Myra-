@@ -100,6 +100,11 @@ class MyraNotificationListenerService : NotificationListenerService() {
         private val _recentNotifications = MutableStateFlow<List<NotificationSummary>>(emptyList())
         val recentNotifications: StateFlow<List<NotificationSummary>> = _recentNotifications.asStateFlow()
 
+        /** Snapshot of visible WhatsApp notification previews only; never persisted. */
+        fun whatsappUnreadNotifications(): List<NotificationSummary> = _recentNotifications.value
+            .filter { it.packageName == "com.whatsapp" || it.packageName == "com.whatsapp.w4b" }
+            .sortedByDescending { it.timestamp }
+
         fun dismissOtpAlert() {
             _ephemeralOtpAlert.value = null
         }
