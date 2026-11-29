@@ -435,7 +435,7 @@ class AccessibilityHelperService : AccessibilityService() {
      * Reads only text exposed by the currently foreground WhatsApp conversation.
      * It is returned to the caller for immediate speech and is never persisted here.
      */
-    fun readVisibleWhatsAppChat(): String? {
+    fun readVisibleWhatsAppChat(maxMessages: Int = 3): String? {
         val root = rootInActiveWindow ?: return null
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return null
         val lines = linkedSetOf<String>()
@@ -452,9 +452,12 @@ class AccessibilityHelperService : AccessibilityService() {
             value.equals("WhatsApp", true) ||
                 value.equals("More options", true) ||
                 value.equals("Video call", true) ||
-                value.equals("Voice call", true)
+                value.equals("Voice call", true) ||
+                value.equals("Message", true) ||
+                value.equals("Type a message", true) ||
+                value.equals("Search", true)
         }
-        return filtered.joinToString("\n").take(4000).ifBlank { null }
+        return filtered.takeLast(maxMessages.coerceIn(1, 10)).joinToString("\n").take(2400).ifBlank { null }
     }
 
     /** Opens the overflow menu only in the foreground WhatsApp app. */
