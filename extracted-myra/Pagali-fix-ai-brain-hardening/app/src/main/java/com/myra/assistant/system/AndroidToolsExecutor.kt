@@ -480,7 +480,7 @@ class AndroidToolsExecutor(
         val clean = target.trim()
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify WhatsApp contact.")
         val resolved = resolvePhoneNumber(clean)
-            ?: return ToolExecutionResult(false, "Contact '$clean' not found or Contacts permission missing.")
+            ?: return ToolExecutionResult(false, "MYRA को इस नाम के लिए एक निश्चित WhatsApp contact नहीं मिला। Contacts permission जाँचें या पूरा सही नाम/नंबर दें। सुरक्षा के लिए कोई message नहीं भेजा गया।")
         val digits = resolved.second.filter { it.isDigit() || it == '+' }.removePrefix("+")
         val encodedMsg = URLEncoder.encode(message, "UTF-8")
         val uri = if (message.isNotBlank()) {
@@ -518,11 +518,11 @@ class AndroidToolsExecutor(
                 if (voiceCallHandoff) {
                     return@runCatching ToolExecutionResult(
                         true,
-                        "Opened WhatsApp chat for ${resolved.first}. Tap the voice-call button manually; WhatsApp does not expose a supported direct-call API.",
+                        "WhatsApp chat खुल गई। Voice call शुरू करने के लिए WhatsApp का call button स्वयं दबाएँ; MYRA ने call नहीं लगाया है.",
                     )
                 }
                 if (message.isBlank()) {
-                    return@runCatching ToolExecutionResult(true, "Opened WhatsApp chat for ${resolved.first}.")
+                    return@runCatching ToolExecutionResult(true, "WhatsApp chat खुल गई।")
                 }
 
                 if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
