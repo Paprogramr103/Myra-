@@ -424,7 +424,15 @@ internal fun isWakePhraseTranscript(raw: String): Boolean {
     // while removing punctuation without relying on regex character classes.
     val words = raw.lowercase(java.util.Locale.ROOT)
         .split(Regex("\\s+"))
-        .map { token -> token.filter { it.isLetterOrDigit() } }
+        .map { token ->
+            token.filter { ch ->
+                ch.isLetterOrDigit() || Character.getType(ch) in setOf(
+                    Character.NON_SPACING_MARK.toInt(),
+                    Character.COMBINING_SPACING_MARK.toInt(),
+                    Character.ENCLOSING_MARK.toInt()
+                )
+            }
+        }
         .filter { it.isNotEmpty() }
         .toSet()
     if (words.isEmpty()) return false
