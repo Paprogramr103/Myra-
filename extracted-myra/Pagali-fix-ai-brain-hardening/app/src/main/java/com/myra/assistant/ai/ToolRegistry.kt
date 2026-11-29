@@ -72,6 +72,11 @@ object ToolRegistry {
             requiredParams = listOf("target"),
         ),
         ToolDefinition(
+            name = "read_whatsapp_unread",
+            description = "Read only the currently visible WhatsApp/WhatsApp Business notification previews. Do not open chats or infer total unread messages from notification count; report only what notifications reveal and say when preview content is hidden.",
+            commandType = AppCommand.WHATSAPP_UNREAD,
+        ),
+        ToolDefinition(
             name = "send_whatsapp_message",
             description = "Stage the complete WhatsApp message exactly as the user dictated for MYRA's native one-time confirmation flow. Never shorten, summarize, replace it with a generic greeting, or invent message text; if the exact message body is unclear, ask the user to dictate it instead of calling this tool. Do not ask the user for confirmation yourself and do not invoke this tool repeatedly for the same message. MYRA will read the complete message aloud and ask once; only after a clear explicit yes will the native executor open the installed WhatsApp app and may tap Send if Accessibility verifies the foreground WhatsApp package and exact composer text.",
             commandType = AppCommand.WHATSAPP_MSG,
@@ -299,6 +304,7 @@ object ToolRegistry {
             "call_prime_contact" -> AppCommand(AppCommand.PRIME_CALL, mapOf("index" to args.optString("index", "0")))
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
+            "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
             "set_flashlight" -> AppCommand(if (args.getBoolean("enabled")) AppCommand.FLASHLIGHT_ON else AppCommand.FLASHLIGHT_OFF)
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
