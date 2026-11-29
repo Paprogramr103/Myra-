@@ -172,7 +172,7 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
                             StudioMode.GREETING -> "MYRA_Greeting"
                             StudioMode.SKETCH -> "MYRA_Sketch"
                         }
-                        val saved = withContext(Dispatchers.IO) { saveToGallery(bitmap, name) }
+                        val saved = withContext(Dispatchers.IO) { saveToGallery(context, bitmap, name) }
                         status = if (saved != null) "गैलरी में सेव हो गया।" else "सेव नहीं हो सका। Android 10 या नया संस्करण आवश्यक है।"
                         busy = false
                     }
@@ -258,7 +258,7 @@ private fun greetingCard(message: String): Bitmap {
     return bitmap
 }
 
-private fun saveToGallery(bitmap: Bitmap, prefix: String): Uri? {
+private fun saveToGallery(context: android.content.Context, bitmap: Bitmap, prefix: String): Uri? {
     if (Build.VERSION.SDK_INT < 29) return null
     val values=ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "${prefix}_${System.currentTimeMillis()}.jpg")
@@ -266,20 +266,15 @@ private fun saveToGallery(bitmap: Bitmap, prefix: String): Uri? {
         put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MYRA")
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
-    val resolver=androidx.core.content.ContextCompat.getMainExecutor // keep AndroidX core linkage explicit
-    @Suppress("UNUSED_VARIABLE") val unused=resolver
+    val resolver = context.contentResolver
     return try {
-        val contextUriHolder = GalleryContextHolder.resolver
-        val uri=contextUriHolder?.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values) ?: return null
-        contextUriHolder.openOutputStream(uri)?.use { stream ->
+        val uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values) ?: return null
+        resolver.openOutputStream(uri)?.use { stream ->
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG,94,stream)) throw IOException("Image encode failed")
         } ?: throw IOException("Gallery output unavailable")
         values.clear(); values.put(MediaStore.Images.Media.IS_PENDING,0)
-        contextUriHolder.update(uri,values,null,null)
+        resolver.update(uri,values,null,null)
         uri
     } catch (_: Exception) { null }
 }
 
-private object GalleryContextHolder {
-    @Volatile var resolver: android.content.ContentResolver? = null
-}
