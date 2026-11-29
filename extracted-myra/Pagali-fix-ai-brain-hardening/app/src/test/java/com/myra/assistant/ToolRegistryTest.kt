@@ -90,6 +90,34 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps explicit dual SIM call selection`() {
+        assertNotNull(
+            ToolRegistry.validationError(
+                "make_call",
+                JSONObject().put("target", "Papa").put("sim_slot", "3"),
+            ),
+        )
+        val simOne = ToolRegistry.toAppCommand(
+            "make_call",
+            JSONObject().put("target", "Papa").put("sim_slot", "1"),
+        )
+        assertEquals(AppCommand.CALL, simOne?.type)
+        assertEquals("1", simOne?.params?.get("sim_slot"))
+
+        val simTwo = ToolRegistry.toAppCommand(
+            "make_call",
+            JSONObject().put("target", "Papa").put("sim_slot", "2"),
+        )
+        assertEquals("2", simTwo?.params?.get("sim_slot"))
+
+        val defaultSim = ToolRegistry.toAppCommand(
+            "make_call",
+            JSONObject().put("target", "Papa"),
+        )
+        assertEquals(null, defaultSim?.params?.get("sim_slot"))
+    }
+
+    @Test
     fun `exposes SOS alert as a no-argument explicit action`() {
         assertNull(ToolRegistry.validationError("send_sos_alert", JSONObject()))
         val command = ToolRegistry.toAppCommand("send_sos_alert", JSONObject())
