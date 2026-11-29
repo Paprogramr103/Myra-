@@ -77,6 +77,16 @@ object ToolRegistry {
             commandType = AppCommand.WHATSAPP_UNREAD,
         ),
         ToolDefinition(
+            name = "manage_whatsapp_chat",
+            description = "Open or search a WhatsApp chat for one named contact, read only the currently visible messages in that opened chat on explicit request, or request mute/unmute/mark-as-read on the exact visible chat. Use one contact and one action per call. Never send, reply, forward, delete, or change privacy settings. Report when WhatsApp does not expose a verifiable matching control.",
+            commandType = AppCommand.WHATSAPP_CHAT_ACTION,
+            parameters = mapOf(
+                "target" to ("STRING" to "Exact contact or chat name"),
+                "action" to ("STRING" to "One of: open, search, read, mute, unmute, mark_read"),
+            ),
+            requiredParams = listOf("target", "action"),
+        ),
+        ToolDefinition(
             name = "send_whatsapp_message",
             description = "Stage the complete WhatsApp message exactly as the user dictated for MYRA's native one-time confirmation flow. Never shorten, summarize, replace it with a generic greeting, or invent message text; if the exact message body is unclear, ask the user to dictate it instead of calling this tool. Do not ask the user for confirmation yourself and do not invoke this tool repeatedly for the same message. MYRA will read the complete message aloud and ask once; only after a clear explicit yes will the native executor open the installed WhatsApp app and may tap Send if Accessibility verifies the foreground WhatsApp package and exact composer text.",
             commandType = AppCommand.WHATSAPP_MSG,
@@ -305,6 +315,7 @@ object ToolRegistry {
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
+            "manage_whatsapp_chat" -> AppCommand(AppCommand.WHATSAPP_CHAT_ACTION, mapOf("target" to args.getString("target"), "action" to args.getString("action").lowercase()))
             "set_flashlight" -> AppCommand(if (args.getBoolean("enabled")) AppCommand.FLASHLIGHT_ON else AppCommand.FLASHLIGHT_OFF)
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
