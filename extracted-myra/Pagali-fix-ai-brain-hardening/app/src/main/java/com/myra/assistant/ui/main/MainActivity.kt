@@ -37,6 +37,7 @@ import com.myra.assistant.service.MyraEdgeLightingService
 import com.myra.assistant.service.WakeWordService
 import com.myra.assistant.ui.screens.BarcodeScannerScreen
 import com.myra.assistant.ui.screens.CameraVisionScreen
+import com.myra.assistant.ui.screens.CreativeStudioScreen
 import com.myra.assistant.ui.screens.ConnectAndCompanionScreen
 import com.myra.assistant.ui.screens.DiagnosticsAndPermissionsScreen
 import com.myra.assistant.ui.screens.MainDashboardScreen
@@ -66,6 +67,9 @@ object RouteScanner
 
 @Serializable
 object RouteCameraVision
+
+@Serializable
+object RouteCreativeStudio
 
 class MainActivity : ComponentActivity() {
 
@@ -198,6 +202,7 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             "scanner" -> navController.navigate(RouteScanner)
                             "camera" -> navController.navigate(RouteCameraVision)
+                            "creative" -> navController.navigate(RouteCreativeStudio)
                             "settings" -> navController.navigate(RouteSettings)
                             "diagnostics" -> navController.navigate(RouteDiagnostics)
                             "connect" -> navController.navigate(RouteConnect)
@@ -355,6 +360,10 @@ class MainActivity : ComponentActivity() {
                                 permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
                             },
                         )
+                    }
+
+                    composable<RouteCreativeStudio> {
+                        CreativeStudioScreen(onBack = { navController.popBackStack() })
                     }
 
                     composable<RouteScanner> {
