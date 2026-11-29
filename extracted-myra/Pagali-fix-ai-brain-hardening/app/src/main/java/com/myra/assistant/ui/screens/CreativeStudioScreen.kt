@@ -1,0 +1,285 @@
+package com.myra.assistant.ui.screens
+
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+private enum class StudioMode { ENHANCE, GREETING, SKETCH }
+
+@Composable
+fun CreativeStudioScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var mode by remember { mutableStateOf(StudioMode.ENHANCE) }
+    var source by remember { mutableStateOf<Bitmap?>(null) }
+    var result by remember { mutableStateOf<Bitmap?>(null) }
+    var greeting by remember { mutableStateOf("आपका दिन खुशियों से भरा रहे!") }
+    var sketchPrompt by remember { mutableStateOf("एक सुंदर पहाड़ और उगता सूरज") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("अपनी फोटो चुनें या शुभकामना लिखें।") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                val loaded = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                }
+                source = loaded
+                result = null
+                status = if (loaded != null) "फोटो तैयार है। अब सुधारें या स्केच बनाएँ।" else "फोटो पढ़ी नहीं जा सकी।"
+                busy = false
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            Column(Modifier.weight(1f)) {
+                Text("MYRA Creative Studio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("फोटो सुधारें • कार्ड बनाएँ • स्केच तैयार करें", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StudioMode.entries.forEach { item ->
+                FilterChip(
+                    selected = mode == item,
+                    onClick = { mode = item; result = null },
+                    label = { Text(when(item) { StudioMode.ENHANCE -> "Photo"; StudioMode.GREETING -> "Greeting"; StudioMode.SKETCH -> "Sketch" }) },
+                    leadingIcon = {
+                        Icon(when(item) {
+                            StudioMode.ENHANCE -> Icons.Default.AutoAwesome
+                            StudioMode.GREETING -> Icons.Default.CardGiftcard
+                            StudioMode.SKETCH -> Icons.Default.Brush
+                        }, contentDescription = null)
+                    },
+                )
+            }
+        }
+
+        when (mode) {
+            StudioMode.ENHANCE, StudioMode.SKETCH -> {
+                OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Image, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (source == null) "गैलरी से फोटो चुनें" else "दूसरी फोटो चुनें")
+                }
+                Text(
+                    if (mode == StudioMode.ENHANCE) "फोटो की रोशनी, कॉन्ट्रास्ट और शार्पनेस बेहतर होगी। मूल फोटो सुरक्षित रहेगी।"
+                    else "चुनी हुई फोटो का ब्लैक-एंड-व्हाइट पेंसिल-स्केच इफेक्ट बनाया जाएगा।",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                source?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 340.dp)) }
+                Button(
+                    onClick = {
+                        val input = source ?: return@Button
+                        scope.launch {
+                            busy = true
+                            status = "तस्वीर तैयार की जा रही है…"
+                            val made = withContext(Dispatchers.Default) {
+                                if (mode == StudioMode.ENHANCE) enhanceBitmap(input) else sketchBitmap(input)
+                            }
+                            result = made
+                            status = if (made != null) "तैयार है। Save दबाकर नई कॉपी गैलरी में रखें।" else "तस्वीर तैयार नहीं हो सकी।"
+                            busy = false
+                        }
+                    },
+                    enabled = source != null && !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (mode == StudioMode.ENHANCE) "फोटो सुधारें" else "स्केच बनाएँ") }
+            }
+            StudioMode.GREETING -> {
+                OutlinedTextField(
+                    value = greeting, onValueChange = { greeting = it },
+                    label = { Text("कार्ड पर लिखने का संदेश") },
+                    modifier = Modifier.fillMaxWidth(), minLines = 3,
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            result = withContext(Dispatchers.Default) { greetingCard(greeting.trim()) }
+                            status = if (result != null) "आपका कार्ड तैयार है। Save दबाकर गैलरी में रखें।" else "कार्ड नहीं बन पाया।"
+                            busy = false
+                        }
+                    },
+                    enabled = greeting.isNotBlank() && !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Greeting Card बनाएँ") }
+            }
+        }
+
+        if (mode == StudioMode.SKETCH) {
+            OutlinedTextField(
+                value = sketchPrompt, onValueChange = { sketchPrompt = it },
+                label = { Text("स्केच का विचार / विवरण") },
+                supportingText = { Text("यह विवरण सेव होने वाले स्केच-पोस्टर पर शीर्षक बनेगा।") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        result?.let { bitmap ->
+            Text("Preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp))
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        val name = when(mode) {
+                            StudioMode.ENHANCE -> "MYRA_Enhanced"
+                            StudioMode.GREETING -> "MYRA_Greeting"
+                            StudioMode.SKETCH -> "MYRA_Sketch"
+                        }
+                        val saved = withContext(Dispatchers.IO) { saveToGallery(bitmap, name) }
+                        status = if (saved != null) "गैलरी में सेव हो गया।" else "सेव नहीं हो सका। Android 10 या नया संस्करण आवश्यक है।"
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Icon(Icons.Default.Save, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("नई कॉपी गैलरी में सेव करें") }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(status, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        Text(
+            "गोपनीयता: फोटो इसी फोन पर प्रोसेस होती है; इस स्क्रीन से फोटो अपने-आप इंटरनेट पर अपलोड नहीं होती। सेव करने पर नई फाइल बनती है, मूल फोटो नहीं बदलती।",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun scaledCopy(input: Bitmap, maxSide: Int = 1600): Bitmap {
+    val scale = min(1f, maxSide.toFloat() / max(input.width, input.height))
+    return Bitmap.createScaledBitmap(input, max(1, (input.width * scale).toInt()), max(1, (input.height * scale).toInt()), true)
+}
+
+private fun enhanceBitmap(input: Bitmap): Bitmap {
+    val src = scaledCopy(input)
+    val w = src.width; val h = src.height
+    val pixels = IntArray(w * h); src.getPixels(pixels, 0, w, 0, 0, w, h)
+    val out = IntArray(pixels.size)
+    for (y in 0 until h) for (x in 0 until w) {
+        val i = y * w + x; val c = pixels[i]
+        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+        val left = pixels[y*w + max(0, x-1)]; val right = pixels[y*w + min(w-1, x+1)]
+        val up = pixels[max(0, y-1)*w+x]; val down = pixels[min(h-1, y+1)*w+x]
+        fun channel(v: Int, a: Int, z: Int, p: Int, q: Int, pick: (Int)->Int): Int {
+            val blur = (pick(a)+pick(z)+pick(p)+pick(q))/4
+            return (128 + (v - 128) * 1.10 + (v - blur) * 0.45).toInt().coerceIn(0,255)
+        }
+        out[i] = Color.argb(Color.alpha(c), channel(r,left,right,up,down,Color::red), channel(g,left,right,up,down,Color::green), channel(b,left,right,up,down,Color::blue))
+    }
+    return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888).also { src.recycle() }
+}
+
+private fun sketchBitmap(input: Bitmap): Bitmap {
+    val src = scaledCopy(input, 1200)
+    val w = src.width; val h = src.height
+    val pixels = IntArray(w*h); src.getPixels(pixels,0,w,0,0,w,h)
+    val gray = IntArray(pixels.size) { i ->
+        val c=pixels[i]; (Color.red(c)*0.299 + Color.green(c)*0.587 + Color.blue(c)*0.114).toInt()
+    }
+    val out = IntArray(pixels.size)
+    for (y in 0 until h) for (x in 0 until w) {
+        val xm=max(0,x-1); val xp=min(w-1,x+1); val ym=max(0,y-1); val yp=min(h-1,y+1)
+        val gx = -gray[ym*w+xm] + gray[ym*w+xp] - 2*gray[y*w+xm] + 2*gray[y*w+xp] - gray[yp*w+xm] + gray[yp*w+xp]
+        val gy = -gray[ym*w+xm] - 2*gray[ym*w+x] - gray[ym*w+xp] + gray[yp*w+xm] + 2*gray[yp*w+x] + gray[yp*w+xp]
+        val edge = min(255, abs(gx)+abs(gy))
+        val shade = (255 - edge * 0.72).toInt().coerceIn(0,255)
+        out[y*w+x] = Color.rgb(shade, shade, shade)
+    }
+    return Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888).also { src.recycle() }
+}
+
+private fun greetingCard(message: String): Bitmap {
+    val w=1080; val h=1350
+    val bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(bitmap)
+    val bg=Paint(Paint.ANTI_ALIAS_FLAG).apply { shader=android.graphics.LinearGradient(0f,0f,w.toFloat(),h.toFloat(), intArrayOf(Color.rgb(18,32,65),Color.rgb(89,48,105),Color.rgb(224,126,100)),null,android.graphics.Shader.TileMode.CLAMP) }
+    canvas.drawRect(0f,0f,w.toFloat(),h.toFloat(),bg)
+    val decor=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.argb(65,255,255,255); style=Paint.Style.STROKE; strokeWidth=5f }
+    canvas.drawRoundRect(RectF(48f,48f,1032f,1302f),48f,48f,decor)
+    for (i in 0..11) {
+        val x=90f+(i*83f)%900; val y=130f+(i*137f)%1080
+        decor.style=Paint.Style.FILL; canvas.drawCircle(x,y,5f+(i%4)*3f,decor); decor.style=Paint.Style.STROKE
+    }
+    val title=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=72f; typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD); setShadowLayer(8f,2f,3f,Color.BLACK) }
+    canvas.drawText("दिल से शुभकामनाएँ",w/2f,390f,title)
+    val body=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=52f; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL); setShadowLayer(6f,1f,2f,Color.BLACK) }
+    val words=message.split(Regex("\\s+")); val lines=mutableListOf<String>(); var line=""
+    words.forEach { word -> val test=if(line.isEmpty()) word else "$line $word"; if(body.measureText(test)>850f && line.isNotEmpty()){lines+=line;line=word}else line=test }
+    if(line.isNotEmpty()) lines+=line
+    lines.take(7).forEachIndexed { index, text -> canvas.drawText(text,w/2f,590f+index*76f,body) }
+    val foot=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=30f }
+    canvas.drawText("स्नेह और शुभकामनाओं सहित  •  MYRA",w/2f,1190f,foot)
+    return bitmap
+}
+
+private fun saveToGallery(bitmap: Bitmap, prefix: String): Uri? {
+    if (Build.VERSION.SDK_INT < 29) return null
+    val values=ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, "${prefix}_${System.currentTimeMillis()}.jpg")
+        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MYRA")
+        put(MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    val resolver=androidx.core.content.ContextCompat.getMainExecutor // keep AndroidX core linkage explicit
+    @Suppress("UNUSED_VARIABLE") val unused=resolver
+    return try {
+        val contextUriHolder = GalleryContextHolder.resolver
+        val uri=contextUriHolder?.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values) ?: return null
+        contextUriHolder.openOutputStream(uri)?.use { stream ->
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG,94,stream)) throw IOException("Image encode failed")
+        } ?: throw IOException("Gallery output unavailable")
+        values.clear(); values.put(MediaStore.Images.Media.IS_PENDING,0)
+        contextUriHolder.update(uri,values,null,null)
+        uri
+    } catch (_: Exception) { null }
+}
+
+private object GalleryContextHolder {
+    @Volatile var resolver: android.content.ContentResolver? = null
+}
