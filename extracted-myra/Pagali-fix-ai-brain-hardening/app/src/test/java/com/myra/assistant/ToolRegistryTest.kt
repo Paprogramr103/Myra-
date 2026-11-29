@@ -141,4 +141,11 @@ class ToolRegistryTest {
         assertEquals(AppCommand.WHATSAPP_MSG, whatsapp?.type)
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
+    @Test
+    fun `maps read-only WhatsApp notification preview request`() {
+        assertNull(ToolRegistry.validationError("read_whatsapp_unread", JSONObject()))
+        val command = ToolRegistry.toAppCommand("read_whatsapp_unread", JSONObject())
+        assertEquals(AppCommand.WHATSAPP_UNREAD, command?.type)
+    }
+
 }
