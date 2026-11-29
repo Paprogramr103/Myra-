@@ -40,9 +40,12 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "make_call",
-            description = "Call a contact by name or phone number.",
+            description = "Call a contact by name or phone number. Optionally select sim_slot '1' or '2' for the physical SIM slot. If omitted, Android's default calling SIM is used.",
             commandType = AppCommand.CALL,
-            parameters = mapOf("target" to ("STRING" to "Contact name or phone number")),
+            parameters = mapOf(
+                "target" to ("STRING" to "Contact name or phone number"),
+                "sim_slot" to ("STRING" to "Optional physical SIM slot: '1' or '2'. Omit to use Android default."),
+            ),
             requiredParams = listOf("target"),
         ),
         ToolDefinition(
@@ -255,6 +258,9 @@ object ToolRegistry {
             "open_connectivity_settings" -> if (args.optString("type").lowercase() !in setOf("wifi", "bluetooth")) {
                 return "Argument 'type' must be 'wifi' or 'bluetooth'."
             }
+            "make_call" -> if (args.has("sim_slot") && args.optString("sim_slot") !in setOf("1", "2")) {
+                return "Argument 'sim_slot' must be '1' or '2'."
+            }
             "call_prime_contact" -> if (args.has("index") &&
                 args.optString("index").toIntOrNull()?.let { it >= 0 } != true
             ) {
@@ -273,7 +279,13 @@ object ToolRegistry {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
-            "make_call" -> AppCommand(AppCommand.CALL, mapOf("target" to args.getString("target")))
+            "make_call" -> AppCommand(
+                AppCommand.CALL,
+                buildMap {
+                    put("target", args.getString("target"))
+                    if (args.has("sim_slot")) put("sim_slot", args.getString("sim_slot"))
+                },
+            )
             "make_whatsapp_voice_call" -> AppCommand(AppCommand.WHATSAPP_CALL, mapOf("target" to args.getString("target")))
             "call_prime_contact" -> AppCommand(AppCommand.PRIME_CALL, mapOf("index" to args.optString("index", "0")))
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
