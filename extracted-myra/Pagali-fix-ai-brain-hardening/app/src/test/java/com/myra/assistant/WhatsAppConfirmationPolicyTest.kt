@@ -45,4 +45,12 @@ class WhatsAppConfirmationPolicyTest {
         assertFalse(WhatsAppConfirmationPolicy.isAffirmative("yesterday was nice"))
         assertFalse(WhatsAppConfirmationPolicy.isAffirmative(""))
     }
+    @Test fun confirmationMustBeACompleteExplicitUtterance() {
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("हाँ भेज दो"))
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("yes send it"))
+        assertFalse(WhatsAppConfirmationPolicy.isAffirmative("haan maybe"))
+        assertFalse(WhatsAppConfirmationPolicy.isAffirmative("yes but don't send"))
+        assertFalse(WhatsAppConfirmationPolicy.isAffirmative("I said yes yesterday"))
+    }
+
 }
