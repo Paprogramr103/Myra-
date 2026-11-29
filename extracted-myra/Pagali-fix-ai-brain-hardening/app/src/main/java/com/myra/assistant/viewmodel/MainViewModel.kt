@@ -100,7 +100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val outputTranscriptBuffer = StringBuilder()
     private var hasSentGreetingThisSession = false
     private var callSpeechRecognizer: SpeechRecognizer? = null
-    private data class PendingWhatsAppMessage(val target: String, val message: String, val createdAtMs: Long = System.currentTimeMillis())
+    private data class PendingWhatsAppMessage(val target: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
     private var pendingWhatsAppMessage: PendingWhatsAppMessage? = null
     private var lastPromptedWhatsAppMessage: PendingWhatsAppMessage? = null
     private val commandExecutionLock = Any()
@@ -858,8 +858,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val message = command.params["message"].orEmpty().trim()
         if (target.isBlank() || message.isBlank()) return ToolExecutionResult(false, "किसे और क्या WhatsApp मैसेज भेजना है, यह साफ़ बताइए।")
         if (geminiLive?.isConnected() != true) return ToolExecutionResult(false, "WhatsApp मैसेज पढ़कर पुष्टि लेने के लिए MYRA को Gemini Live से कनेक्ट करें।")
-        val candidate = PendingWhatsAppMessage(target, message)
-        if (pendingWhatsAppMessage != candidate) {
+        val existing = pendingWhatsAppMessage
+        val candidate = if (existing != null && existing.target == target && existing.message == message &&
+            System.currentTimeMillis() - existing.createdAtMs <= 120_000L
+        ) existing else PendingWhatsAppMessage(target, message)
+        if (pendingWhatsAppMessage?.taskId != candidate.taskId) {
             pendingWhatsAppMessage = candidate
             lastPromptedWhatsAppMessage = null
         }
@@ -908,7 +911,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         pendingWhatsAppMessage = null
         lastPromptedWhatsAppMessage = null
-        val result = runCatching { toolsExecutor.execute(AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to pending.target, "message" to pending.message, "confirmedByUser" to "true"))) }
+        val result = runCatching { toolsExecutor.execute(AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to pending.target, "message" to pending.message, "taskId" to pending.taskId, "confirmedTaskId" to pending.taskId))) }
             .getOrElse { ToolExecutionResult(false, it.message?.take(240) ?: "WhatsApp could not be opened.") }
         val reply = if (result.success) "आपकी पुष्टि मिल गई। ${result.message}" else "आपकी पुष्टि मिली, लेकिन WhatsApp कार्रवाई पूरी नहीं हो पाई: ${result.message}"
         myraRepo.log(if (result.success) "INFO" else "WARN", "Tool:WHATSAPP_MSG", reply)
