@@ -363,7 +363,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable<RouteCreativeStudio> {
-                        CreativeStudioScreen(onBack = { navController.popBackStack() })
+                        CreativeStudioScreen(apiKey = settings.apiKey, onBack = { navController.popBackStack() })
                     }
 
                     composable<RouteScanner> {
