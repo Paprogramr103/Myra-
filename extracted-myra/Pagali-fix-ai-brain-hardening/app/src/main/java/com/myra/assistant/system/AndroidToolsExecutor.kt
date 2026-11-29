@@ -528,17 +528,12 @@ class AndroidToolsExecutor(
                     )
                 }
 
-                var sentButtonTapped = false
-                // WhatsApp may open the chat before its composer/send control is ready.
-                // Wait for the exact confirmed text; never tap an unverified Send button.
-                for (attempt in 0 until 30) {
-                    delay(500L)
-                    val service = AccessibilityHelperService.instance
-                    if (service?.tapWhatsAppSendForExactMessage(message) == true) {
-                        sentButtonTapped = true
-                        break
-                    }
-                }
+                // Allow WhatsApp to finish opening, then make exactly one fresh
+                // observation-and-tap attempt. Never retry a Send tap: an ambiguous
+                // UI response must not create a duplicate message.
+                delay(1_500L)
+                val sentButtonTapped =
+                    AccessibilityHelperService.instance?.tapWhatsAppSendForExactMessage(message) == true
                 if (sentButtonTapped) {
                     ToolExecutionResult(
                         true,
