@@ -203,15 +203,6 @@ fun CreativeStudioScreen(apiKey: String, onBack: () -> Unit) {
             }
         }
 
-        if (mode == StudioMode.SKETCH) {
-            OutlinedTextField(
-                value = sketchPrompt, onValueChange = { sketchPrompt = it },
-                label = { Text("स्केच का विचार / विवरण") },
-                supportingText = { Text("यह विवरण सेव होने वाले स्केच-पोस्टर पर शीर्षक बनेगा।") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
         result?.let { bitmap ->
             Text("AI Preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp))
