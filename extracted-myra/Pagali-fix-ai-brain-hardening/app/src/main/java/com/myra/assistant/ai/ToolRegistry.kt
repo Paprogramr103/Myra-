@@ -151,6 +151,11 @@ object ToolRegistry {
             commandType = AppCommand.CAMERA_VISION,
         ),
         ToolDefinition(
+            name = "open_creative_studio",
+            description = "Open MYRA Creative Studio for on-device photo enhancement, greeting card creation, and photo-to-sketch tools. Tell the user to choose a photo or enter their greeting text; do not claim an AI-generated image from a text prompt unless an image generation provider is actually connected.",
+            commandType = AppCommand.CREATIVE_STUDIO,
+        ),
+        ToolDefinition(
             name = "open_barcode_scanner",
             description = "Open MYRA's in-app CameraX barcode and QR code scanner.",
             commandType = AppCommand.SCAN_BARCODE,
