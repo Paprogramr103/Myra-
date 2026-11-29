@@ -105,7 +105,7 @@ class AndroidToolsExecutor(
                 ToolExecutionResult(
                     success = true,
                     message = "Opening MYRA Creative Studio for $mode.",
-                    navigateRoute = "creative|$mode|$prompt",
+                    navigateRoute = "creative|$mode|${Uri.encode(prompt)}",
                 )
             }
             AppCommand.SCAN_BARCODE -> ToolExecutionResult(
