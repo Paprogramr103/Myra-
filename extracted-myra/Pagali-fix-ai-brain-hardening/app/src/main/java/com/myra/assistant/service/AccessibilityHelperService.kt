@@ -12,6 +12,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
 
 class AccessibilityHelperService : AccessibilityService() {
 
@@ -26,9 +28,61 @@ class AccessibilityHelperService : AccessibilityService() {
     private var pendingMacroName: String? = null
     private val savedMacros = linkedMapOf<String, Pair<String, List<MacroStep>>>()
     private val maxMacroSteps = 30
+    private val macroPrefs by lazy { getSharedPreferences(MACRO_PREFS, Context.MODE_PRIVATE) }
 
     /**
-     * Starts an explicit, in-memory macro recording session for the current app.
+     * Restores only known-safe macro actions from app-private storage. Corrupt or
+     * unsupported entries are ignored rather than replayed.
+     */
+    private fun restoreSavedMacros() {
+        savedMacros.clear()
+        val raw = macroPrefs.getString(MACRO_ITEMS, "[]").orEmpty()
+        runCatching {
+            val array = JSONArray(raw)
+            for (index in 0 until minOf(array.length(), MAX_SAVED_MACROS)) {
+                val item = array.optJSONObject(index) ?: continue
+                val name = item.optString("name").trim().take(40)
+                val targetPackage = item.optString("package").trim()
+                val stepsJson = item.optJSONArray("steps") ?: continue
+                if (name.isBlank() || targetPackage.isBlank() || stepsJson.length() !in 1..maxMacroSteps) continue
+                val steps = mutableListOf<MacroStep>()
+                var valid = true
+                for (stepIndex in 0 until stepsJson.length()) {
+                    val step = stepsJson.optJSONObject(stepIndex) ?: run { valid = false; break }
+                    val action = step.optString("action")
+                    val value = step.optString("value").take(120)
+                    if (action !in SAFE_MACRO_ACTIONS || (action == "click_text" && value.isBlank())) {
+                        valid = false
+                        break
+                    }
+                    steps += MacroStep(action, value)
+                }
+                if (valid && steps.isNotEmpty()) savedMacros[name] = targetPackage to steps
+            }
+        }.onFailure {
+            _macroStatus.value = "Saved macros could not be read; unsafe/corrupt entries were skipped."
+        }
+    }
+
+    private fun persistSavedMacros(): Boolean {
+        val array = JSONArray()
+        savedMacros.entries.takeLast(MAX_SAVED_MACROS).forEach { (name, macro) ->
+            val steps = JSONArray()
+            macro.second.take(maxMacroSteps).forEach { step ->
+                steps.put(JSONObject().put("action", step.action).put("value", step.value.take(120)))
+            }
+            array.put(
+                JSONObject()
+                    .put("name", name.take(40))
+                    .put("package", macro.first)
+                    .put("steps", steps),
+            )
+        }
+        return macroPrefs.edit().putString(MACRO_ITEMS, array.toString()).commit()
+    }
+
+    /**
+     * Starts an explicit macro recording session for the current app.
      * Text entry is intentionally never recorded to avoid capturing passwords,
      * messages, OTPs, or other private input.
      */
@@ -43,15 +97,21 @@ class AccessibilityHelperService : AccessibilityService() {
         return true
     }
 
-    /** Stops recording and keeps the macro in memory for this service session. */
+    /** Stops recording and persists the safe macro in app-private storage. */
     fun stopMacroRecording(): Boolean {
         if (!recordingMacro) return false
         recordingMacro = false
         if (recordedSteps.isEmpty()) return false
         savedMacros[macroName] = macroPackage to recordedSteps.toList()
         _macroStatus.value = "Saved macro: $macroName (${recordedSteps.size} steps)"
-        while (savedMacros.size > 10) {
+        while (savedMacros.size > MAX_SAVED_MACROS) {
             savedMacros.remove(savedMacros.keys.first())
+        }
+        val persisted = persistSavedMacros()
+        if (!persisted) {
+            savedMacros.remove(macroName)
+            _macroStatus.value = "Macro could not be saved to device storage."
+            return false
         }
         return true
     }
@@ -62,7 +122,10 @@ class AccessibilityHelperService : AccessibilityService() {
 
     fun removeMacro(name: String): Boolean {
         val removed = savedMacros.remove(name) != null
-        if (removed) _macroStatus.value = "Deleted macro: $name"
+        if (removed) {
+            persistSavedMacros()
+            _macroStatus.value = "Deleted macro: $name"
+        }
         return removed
     }
 
@@ -140,6 +203,7 @@ class AccessibilityHelperService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        restoreSavedMacros()
         instance = this
     }
 
@@ -417,6 +481,10 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     companion object {
+        private const val MACRO_PREFS = "myra_macro_automation_v1"
+        private const val MACRO_ITEMS = "saved_macros"
+        private const val MAX_SAVED_MACROS = 10
+        private val SAFE_MACRO_ACTIONS = setOf("click_text", "scroll_down", "scroll_up", "back")
         private val _macroStatus = MutableStateFlow("Macro automation is idle.")
         val macroStatus: StateFlow<String> = _macroStatus
 
