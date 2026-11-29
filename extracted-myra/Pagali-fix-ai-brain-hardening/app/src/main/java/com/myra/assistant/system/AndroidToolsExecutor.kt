@@ -27,6 +27,7 @@ import com.myra.assistant.data.repository.MyraRepository
 import com.myra.assistant.model.AppCommand
 import com.myra.assistant.service.AccessibilityHelperService
 import com.myra.assistant.service.ReminderScheduler
+import com.myra.assistant.service.MyraNotificationListenerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -76,6 +77,7 @@ class AndroidToolsExecutor(
                 target = command.params["target"].orEmpty(),
                 message = command.params["message"].orEmpty(),
             )
+            AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
             AppCommand.WHATSAPP_CALL -> openWhatsApp(
                 target = command.params["target"].orEmpty(),
                 message = "",
@@ -153,6 +155,18 @@ class AndroidToolsExecutor(
     }
 
 
+    private fun readWhatsAppUnreadNotifications(): ToolExecutionResult {
+        val visible = MyraNotificationListenerService.whatsappUnreadNotifications()
+        if (visible.isEmpty()) {
+            return ToolExecutionResult(true, "अभी WhatsApp की कोई सक्रिय notification preview उपलब्ध नहीं है। इसका मतलब यह जरूरी नहीं कि unread messages शून्य हैं; notification permission, muted chats और hidden previews के कारण संदेश दिखाई नहीं दे सकते।")
+        }
+        val lines = visible.take(10).map { item ->
+            val sender = item.title.ifBlank { "WhatsApp message" }.take(80)
+            val preview = item.text.ifBlank { "Preview छिपा है या उपलब्ध नहीं है।" }.take(240)
+            "$sender: $preview"
+        }
+        return ToolExecutionResult(true, "मुझे ${visible.size} सक्रिय WhatsApp notification preview मिली हैं (यह वास्तविक कुल unread message count नहीं है): " + lines.joinToString(" | "))
+    }
     private fun WebResearchService.Result.toToolExecutionResult(): ToolExecutionResult =
         ToolExecutionResult(success = success, message = message)
 
