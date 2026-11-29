@@ -463,10 +463,31 @@ class AndroidToolsExecutor(
         }
         return withContext(Dispatchers.Main) {
             runCatching {
-                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Target the installed WhatsApp app directly. Opening a wa.me
+                // link in a browser can leave MYRA unable to verify the composer,
+                // which previously caused a prepared message to stop at the browser.
+                val whatsappPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
+                var openedWhatsApp = false
+                var lastOpenError: Throwable? = null
+                for (packageName in whatsappPackages) {
+                    val appIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        setPackage(packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        context.startActivity(appIntent)
+                        openedWhatsApp = true
+                        break
+                    } catch (error: Exception) {
+                        lastOpenError = error
+                    }
                 }
-                context.startActivity(intent)
+                if (!openedWhatsApp) {
+                    return@runCatching ToolExecutionResult(
+                        false,
+                        "WhatsApp app नहीं खुल पाया। कृपया WhatsApp या WhatsApp Business इंस्टॉल/अपडेट करें। ${lastOpenError?.message.orEmpty()}",
+                    )
+                }
                 if (voiceCallHandoff) {
                     return@runCatching ToolExecutionResult(
                         true,
