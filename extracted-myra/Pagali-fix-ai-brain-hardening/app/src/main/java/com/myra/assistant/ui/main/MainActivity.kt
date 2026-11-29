@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.myra.assistant.service.CallMonitorService
 import com.myra.assistant.service.MyraOverlayService
 import com.myra.assistant.service.MyraEdgeLightingService
@@ -69,7 +70,7 @@ object RouteScanner
 object RouteCameraVision
 
 @Serializable
-object RouteCreativeStudio
+data class RouteCreativeStudio(val initialPrompt: String = "", val initialMode: String = "SKETCH")
 
 class MainActivity : ComponentActivity() {
 
@@ -202,7 +203,13 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             "scanner" -> navController.navigate(RouteScanner)
                             "camera" -> navController.navigate(RouteCameraVision)
-                            "creative" -> navController.navigate(RouteCreativeStudio)
+                            "creative" -> navController.navigate(RouteCreativeStudio())
+                            else -> if (target.startsWith("creative|")) {
+                                val parts = target.split("|", limit = 3)
+                                val mode = parts.getOrNull(1)?.takeIf { it in setOf("GREETING", "SKETCH", "ENHANCE") } ?: "SKETCH"
+                                val prompt = android.net.Uri.decode(parts.getOrNull(2).orEmpty())
+                                navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
+                            }
                             "settings" -> navController.navigate(RouteSettings)
                             "diagnostics" -> navController.navigate(RouteDiagnostics)
                             "connect" -> navController.navigate(RouteConnect)
@@ -362,8 +369,14 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    composable<RouteCreativeStudio> {
-                        CreativeStudioScreen(apiKey = settings.apiKey, onBack = { navController.popBackStack() })
+                    composable<RouteCreativeStudio> { backStackEntry ->
+                        val creativeRoute = backStackEntry.toRoute<RouteCreativeStudio>()
+                        CreativeStudioScreen(
+                            apiKey = settings.apiKey,
+                            initialPrompt = creativeRoute.initialPrompt,
+                            initialMode = creativeRoute.initialMode,
+                            onBack = { navController.popBackStack() },
+                        )
                     }
 
                     composable<RouteScanner> {
