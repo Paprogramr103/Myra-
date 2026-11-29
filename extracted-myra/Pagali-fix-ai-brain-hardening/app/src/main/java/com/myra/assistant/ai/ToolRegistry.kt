@@ -73,7 +73,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "send_whatsapp_message",
-            description = "Stage the complete WhatsApp message exactly as the user dictated for MYRA's native one-time confirmation flow. Never shorten, summarize, replace it with "hi", or invent message text; if the exact message body is unclear, ask the user to dictate it instead of calling this tool. Do not ask the user for confirmation yourself and do not invoke this tool repeatedly for the same message. MYRA will read the complete message aloud and ask once; only after a clear explicit yes will the native executor open the installed WhatsApp app and may tap Send if Accessibility verifies the foreground WhatsApp package and exact composer text.",
+            description = "Stage the complete WhatsApp message exactly as the user dictated for MYRA's native one-time confirmation flow. Never shorten, summarize, replace it with a generic greeting, or invent message text; if the exact message body is unclear, ask the user to dictate it instead of calling this tool. Do not ask the user for confirmation yourself and do not invoke this tool repeatedly for the same message. MYRA will read the complete message aloud and ask once; only after a clear explicit yes will the native executor open the installed WhatsApp app and may tap Send if Accessibility verifies the foreground WhatsApp package and exact composer text.",
             commandType = AppCommand.WHATSAPP_MSG,
             parameters = mapOf(
                 "target" to ("STRING" to "Contact name or phone number"),
