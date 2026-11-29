@@ -534,19 +534,19 @@ private fun QuickActionsStrip(
         )
         QuickActionChip(
             icon = Icons.Default.LocalParking,
-            label = "Save Park",
+            label = "Park",
             testTag = "quick_save_parking",
             onClick = { onQuickCommand(AppCommand(AppCommand.SAVE_PARKING)) },
         )
         QuickActionChip(
             icon = Icons.Default.DirectionsCar,
-            label = "Find Car",
+            label = "Car",
             testTag = "quick_find_parking",
             onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) },
         )
         QuickActionChip(
             icon = Icons.Default.QrCodeScanner,
-            label = "Scanner",
+            label = "Scan",
             testTag = "quick_scanner",
             onClick = onOpenScanner,
         )
@@ -558,7 +558,7 @@ private fun QuickActionsStrip(
         )
         QuickActionChip(
             icon = Icons.Default.Star,
-            label = "Prime Call",
+            label = "Prime",
             testTag = "quick_prime_call",
             onClick = { onQuickCommand(AppCommand(AppCommand.PRIME_CALL, mapOf("index" to "0"))) },
         )
@@ -570,7 +570,7 @@ private fun QuickActionsStrip(
         )
         QuickActionChip(
             icon = Icons.Default.Hub,
-            label = "PC / Sync",
+            label = "PC",
             testTag = "quick_connect",
             onClick = onOpenConnect,
         )
@@ -593,12 +593,12 @@ private fun QuickActionChip(
 ) {
     AssistChip(
         onClick = onClick,
-        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
         leadingIcon = {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(14.dp),
             )
         },
         colors = AssistChipDefaults.assistChipColors(
@@ -611,7 +611,7 @@ private fun QuickActionChip(
             borderColor = if (highlighted) MyraCyan else MyraBorderSubtle,
         ),
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 42.dp)
             .testTag(testTag),
     )
 }
