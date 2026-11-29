@@ -179,6 +179,9 @@ class AndroidToolsExecutor(
         if (!launched) return ToolExecutionResult(false, "WhatsApp नहीं खुल पाया।")
         delay(1_000L)
         if (!accessibility.isWhatsAppForeground()) return ToolExecutionResult(false, "WhatsApp की foreground screen verify नहीं हुई; कोई कार्रवाई नहीं की गई।")
+        if (accessibility.hasWhatsAppUserActionGate()) {
+            return ToolExecutionResult(false, "WhatsApp ने login/verification/security/permission screen दिखाई है। कृपया इसे स्वयं पूरा करें; MYRA ने आगे कोई कार्रवाई नहीं की।")
+        }
         if (!accessibility.focusWhatsAppSearchField()) return ToolExecutionResult(false, "WhatsApp का Search control इस screen पर verify नहीं हुआ।")
         delay(350L)
         if (!accessibility.typeWhatsAppSearchQuery(cleanTarget)) return ToolExecutionResult(false, "WhatsApp का search field verify नहीं हुआ; कोई text नहीं डाला गया।")
