@@ -278,6 +278,7 @@ class MainActivity : ComponentActivity() {
                             onToggleEdgeLighting = { enable ->
                                 val edgeIntent = Intent(this@MainActivity, MyraEdgeLightingService::class.java)
                                 if (enable) {
+                                    edgeIntent.putExtra(MyraEdgeLightingService.EXTRA_STATE, uiState.orbState.name)
                                     if (android.provider.Settings.canDrawOverlays(this@MainActivity)) {
                                         runCatching { ContextCompat.startForegroundService(this@MainActivity, edgeIntent) }
                                             .onFailure { Toast.makeText(this@MainActivity, "Edge Lighting start nahi ho payi: ${it.message}", Toast.LENGTH_LONG).show() }
