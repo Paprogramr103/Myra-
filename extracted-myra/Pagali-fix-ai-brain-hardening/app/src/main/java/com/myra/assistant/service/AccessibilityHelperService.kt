@@ -48,7 +48,11 @@ class AccessibilityHelperService : AccessibilityService() {
                 val steps = mutableListOf<MacroStep>()
                 var valid = true
                 for (stepIndex in 0 until stepsJson.length()) {
-                    val step = stepsJson.optJSONObject(stepIndex) ?: run { valid = false; break }
+                    val step = stepsJson.optJSONObject(stepIndex)
+                    if (step == null) {
+                        valid = false
+                        break
+                    }
                     val action = step.optString("action")
                     val value = step.optString("value").take(120)
                     if (action !in SAFE_MACRO_ACTIONS || (action == "click_text" && value.isBlank())) {
@@ -102,17 +106,19 @@ class AccessibilityHelperService : AccessibilityService() {
         if (!recordingMacro) return false
         recordingMacro = false
         if (recordedSteps.isEmpty()) return false
+        val previousMacro = savedMacros[macroName]
         savedMacros[macroName] = macroPackage to recordedSteps.toList()
-        _macroStatus.value = "Saved macro: $macroName (${recordedSteps.size} steps)"
         while (savedMacros.size > MAX_SAVED_MACROS) {
             savedMacros.remove(savedMacros.keys.first())
         }
         val persisted = persistSavedMacros()
         if (!persisted) {
-            savedMacros.remove(macroName)
+            if (previousMacro == null) savedMacros.remove(macroName)
+            else savedMacros[macroName] = previousMacro
             _macroStatus.value = "Macro could not be saved to device storage."
             return false
         }
+        _macroStatus.value = "Saved macro on this device: $macroName (" + recordedSteps.size + " steps)"
         return true
     }
 
