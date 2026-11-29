@@ -18,6 +18,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -506,6 +508,7 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickActionsStrip(
     isTorchOn: Boolean,
@@ -515,11 +518,11 @@ private fun QuickActionsStrip(
     onOpenConnect: () -> Unit,
     onOpenMacros: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        maxItemsInEachRow = 3,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         QuickActionChip(
             icon = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
@@ -561,24 +564,6 @@ private fun QuickActionsStrip(
             label = "Prime",
             testTag = "quick_prime_call",
             onClick = { onQuickCommand(AppCommand(AppCommand.PRIME_CALL, mapOf("index" to "0"))) },
-        )
-        QuickActionChip(
-            icon = Icons.AutoMirrored.Filled.VolumeUp,
-            label = "Vol +",
-            testTag = "quick_volume_up",
-            onClick = { onQuickCommand(AppCommand(AppCommand.VOLUME_UP)) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.Hub,
-            label = "PC",
-            testTag = "quick_connect",
-            onClick = onOpenConnect,
-        )
-        QuickActionChip(
-            icon = Icons.Default.Star,
-            label = "Macros",
-            testTag = "quick_macros",
-            onClick = onOpenMacros,
         )
     }
 }
