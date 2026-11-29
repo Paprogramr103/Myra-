@@ -420,13 +420,14 @@ internal fun nextWakeRecognitionLanguage(current: String): String =
  * The bundled Vosk model is Hindi-only; English phrases remain best-effort.
  */
 internal fun isWakePhraseTranscript(raw: String): Boolean {
-    val normalized = raw.lowercase(java.util.Locale.ROOT)
-        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
-    if (normalized.isBlank()) return false
-
-    val words = normalized.split(' ').toSet()
+    // Kotlin's Unicode-aware character predicates keep Devanagari words intact
+    // while removing punctuation without relying on regex character classes.
+    val words = raw.lowercase(java.util.Locale.ROOT)
+        .split(Regex("\\s+"))
+        .map { token -> token.filter { it.isLetterOrDigit() } }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    if (words.isEmpty()) return false
     val hasName = words.any { it in setOf("मायरा", "मयरा", "myra", "mayra") }
     val hasCallWord = words.any {
         it in setOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello")
