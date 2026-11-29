@@ -163,7 +163,7 @@ fun MainDashboardScreen(
             .background(MyraVoid)
             .background(
                 Brush.radialGradient(
-                    colors = listOf(MyraRed.copy(alpha = 0.14f), Color.Transparent),
+                    colors = listOf(MyraCyan.copy(alpha = 0.075f), Color.Transparent),
                     radius = 900f,
                 ),
             ),
@@ -173,22 +173,22 @@ fun MainDashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MyraRed.copy(alpha = redOverlayAlpha)),
+                    .background(MyraCyan.copy(alpha = redOverlayAlpha)),
             )
         }
 
         // State-reactive edge glow. This is UI-only and deliberately does not
         // touch AudioEngine, GeminiLiveClient, voice selection, or audio routing.
         val edgeColor = when (uiState.orbState) {
-            OrbState.LISTENING -> MyraRed
+            OrbState.LISTENING -> MyraCyan
             OrbState.THINKING -> MyraCyan
             OrbState.SPEAKING -> MyraPurple
-            OrbState.IDLE -> MyraRed.copy(alpha = 0.18f)
+            OrbState.IDLE -> MyraCyan.copy(alpha = 0.18f)
         }
         val edgeAlpha by animateFloatAsState(
             targetValue = when (uiState.orbState) {
-                OrbState.IDLE -> 0.10f
-                OrbState.LISTENING -> 0.62f
+                OrbState.IDLE -> 0.08f
+                OrbState.LISTENING -> 0.48f
                 OrbState.THINKING -> 0.48f
                 OrbState.SPEAKING -> 0.78f
             } * (0.75f + uiState.amplitude.coerceIn(0f, 1f) * 0.25f),
@@ -283,9 +283,9 @@ fun MainDashboardScreen(
                 val isWide = maxWidth >= 680.dp
                 val availableHeight = maxHeight
                 val adaptiveOrbSize = when {
-                    availableHeight < 420.dp -> 110.dp
-                    availableHeight < 560.dp -> 150.dp
-                    else -> 200.dp
+                    availableHeight < 420.dp -> 108.dp
+                    availableHeight < 560.dp -> 128.dp
+                    else -> 150.dp
                 }
                 if (isWide) {
                     Row(
@@ -397,20 +397,7 @@ private fun TopHudBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Left: Battery & RAM
-        Column(modifier = Modifier.widthIn(min = 76.dp)) {
-            Text(
-                text = "BAT ${uiState.systemStatus.batteryPercent}%${if (uiState.systemStatus.isCharging) "⚡" else ""}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MyraAmber,
-            )
-            Text(
-                text = "${uiState.systemStatus.usedRamMb}/${uiState.systemStatus.totalRamMb}M",
-                style = MaterialTheme.typography.labelSmall,
-                color = MyraTextSecondary,
-            )
-        }
-
+        // Battery and RAM details remain available in Diagnostics.
         // Center: MYRA + Connection Pill
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -461,16 +448,10 @@ private fun TopHudBar(
 
         // Right: Time + Tool Icons
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = uiState.systemStatus.timeLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MyraTextSecondary,
-                modifier = Modifier.padding(end = 2.dp),
-            )
             IconButton(
                 onClick = onOpenConnect,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(40.dp)
                     .testTag("connect_nav_button"),
             ) {
                 Icon(Icons.Default.Hub, contentDescription = "MYRA Connect and PC Companion", tint = MyraTextSecondary)
@@ -478,7 +459,7 @@ private fun TopHudBar(
             IconButton(
                 onClick = onOpenDiagnostics,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(40.dp)
                     .testTag("diagnostics_nav_button"),
             ) {
                 Icon(Icons.Default.MonitorHeart, contentDescription = "Permissions and Diagnostics", tint = MyraTextSecondary)
@@ -486,7 +467,7 @@ private fun TopHudBar(
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(40.dp)
                     .testTag("settings_nav_button"),
             ) {
                 Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MyraTextPrimary)
@@ -507,7 +488,7 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
         WaveformVisualizer(
             amplitude = uiState.amplitude,
             isActive = uiState.isActiveMode || uiState.orbState == OrbState.SPEAKING,
-            accentColor = if (uiState.orbState == OrbState.SPEAKING) MyraPurple else MyraRed,
+            accentColor = if (uiState.orbState == OrbState.SPEAKING) MyraPurple else MyraCyan,
             modifier = Modifier
                 .width(200.dp)
                 .testTag("myra_waveform"),
@@ -623,11 +604,11 @@ private fun QuickActionChip(
         colors = AssistChipDefaults.assistChipColors(
             containerColor = if (highlighted) MyraPrimeCard else MyraSurface,
             labelColor = MyraTextPrimary,
-            leadingIconContentColor = if (highlighted) MyraRed else MyraTextSecondary,
+            leadingIconContentColor = if (highlighted) MyraCyan else MyraTextSecondary,
         ),
         border = AssistChipDefaults.assistChipBorder(
             enabled = true,
-            borderColor = if (highlighted) MyraRed else MyraBorderSubtle,
+            borderColor = if (highlighted) MyraCyan else MyraBorderSubtle,
         ),
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -684,7 +665,7 @@ private fun ChatHistoryList(
                             .padding(top = 10.dp, end = 6.dp)
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(MyraRed),
+                            .background(MyraCyan),
                     )
                 }
                 Surface(
@@ -699,7 +680,7 @@ private fun ChatHistoryList(
                         .widthIn(max = 310.dp)
                         .border(
                             1.dp,
-                            if (msg.isUser) MyraRed.copy(alpha = 0.55f) else MyraBorderSubtle,
+                            if (msg.isUser) MyraCyan.copy(alpha = 0.45f) else MyraBorderSubtle,
                             RoundedCornerShape(
                                 topStart = 16.dp,
                                 topEnd = 16.dp,
@@ -780,7 +761,7 @@ private fun TextCommandInputBar(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { onSend() }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MyraRed,
+                focusedBorderColor = MyraCyan,
                 unfocusedBorderColor = MyraBorderSubtle,
                 focusedContainerColor = MyraSurface,
                 unfocusedContainerColor = MyraSurface,
@@ -798,7 +779,7 @@ private fun TextCommandInputBar(
             modifier = Modifier
                 .size(50.dp)
                 .clip(CircleShape)
-                .background(if (value.isNotBlank()) MyraRed else MyraSurfaceElevated)
+                .background(if (value.isNotBlank()) MyraCyan else MyraSurfaceElevated)
                 .testTag("send_text_button"),
         ) {
             Icon(
@@ -827,7 +808,7 @@ private fun MicActionControl(
                 .background(if (isLiveUnmuted) MyraPrimeCard else MyraSurface)
                 .border(
                     width = 2.dp,
-                    color = if (isLiveUnmuted) MyraRed else MyraTextHint,
+                    color = if (isLiveUnmuted) MyraCyan else MyraTextHint,
                     shape = CircleShape,
                 )
                 .combinedClickable(
@@ -839,7 +820,7 @@ private fun MicActionControl(
             Icon(
                 imageVector = if (isLiveUnmuted) Icons.Default.Mic else Icons.Default.MicOff,
                 contentDescription = if (isLiveUnmuted) "Mute microphone" else "Unmute microphone",
-                tint = if (isLiveUnmuted) MyraRed else MyraTextSecondary,
+                tint = if (isLiveUnmuted) MyraCyan else MyraTextSecondary,
                 modifier = Modifier.size(30.dp),
             )
         }
