@@ -216,8 +216,6 @@ class MainActivity : ComponentActivity() {
                                     "connect" -> navController.navigate(RouteConnect)
                                 }
                             }
-                            "diagnostics" -> navController.navigate(RouteDiagnostics)
-                            "connect" -> navController.navigate(RouteConnect)
                         }
                     }
                 }
