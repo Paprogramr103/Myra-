@@ -163,64 +163,59 @@ class AndroidToolsExecutor(
     private suspend fun manageWhatsAppChat(target: String, action: String): ToolExecutionResult {
         val cleanTarget = target.trim()
         if (cleanTarget.isBlank()) return ToolExecutionResult(false, "किस WhatsApp contact की chat चाहिए?")
-        if (action !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) {
-            return ToolExecutionResult(false, "यह WhatsApp chat action समर्थित नहीं है।")
-        }
+        if (action !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) return ToolExecutionResult(false, "यह WhatsApp chat action समर्थित नहीं है।")
         val accessibility = AccessibilityHelperService.instance
-        if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) {
-            return ToolExecutionResult(false, "WhatsApp chat control के लिए MYRA Accessibility अनुमति चालू करनी होगी।")
+        if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) return ToolExecutionResult(false, "WhatsApp chat control के लिए MYRA Accessibility अनुमति चालू करनी होगी।")
+        val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
+            ?: return ToolExecutionResult(false, "WhatsApp या WhatsApp Business इस फोन में इंस्टॉल नहीं है।")
+        val launched = withContext(Dispatchers.Main) {
+            runCatching {
+                val intent = context.packageManager.getLaunchIntentForPackage(whatsappPackage) ?: return@withContext false
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
         }
-        if (action == "mark_read") {
-            val launched = withContext(Dispatchers.Main) {
-                runCatching {
-                    val intent = context.packageManager.getLaunchIntentForPackage("com.whatsapp")
-                        ?: context.packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
-                        ?: return@withContext false
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(intent)
-                    true
-                }.getOrDefault(false)
-            }
-            if (!launched) return ToolExecutionResult(false, "WhatsApp नहीं खुल पाया।")
-            delay(1_200L)
-            val selected = accessibility.selectExactWhatsAppChatRowForMenu(cleanTarget)
-            if (!selected) return ToolExecutionResult(false, "WhatsApp chat list में '$cleanTarget' नाम का एक exact selectable row नहीं मिला। कोई action नहीं किया गया।")
-            delay(500L)
-            val marked = accessibility.clickVisibleWhatsAppMenuAction("mark_read")
-            return ToolExecutionResult(marked, if (marked) "'$cleanTarget' chat पर Mark as read चुना गया। कृपया WhatsApp में स्थिति जाँचें।" else "WhatsApp ने इस chat के लिए Mark as read विकल्प नहीं दिखाया; कोई बदलाव नहीं किया गया।")
-        }
-
-        val opened = openWhatsApp(cleanTarget, "")
-        if (!opened.success) return opened
-        if (action == "open" || action == "search") {
-            return ToolExecutionResult(true, "WhatsApp में '$cleanTarget' की chat खोल दी गई।")
-        }
+        if (!launched) return ToolExecutionResult(false, "WhatsApp नहीं खुल पाया।")
         delay(1_000L)
-        if (action == "read") {
-            val visibleText = accessibility.readVisibleWhatsAppChat()
-                ?: return ToolExecutionResult(false, "Chat खुली है, लेकिन WhatsApp ने पढ़ने योग्य message text उपलब्ध नहीं कराया।")
-            return ToolExecutionResult(true, "खुली हुई '$cleanTarget' chat में दिखाई दे रहे संदेश: $visibleText")
+        if (!accessibility.isWhatsAppForeground()) return ToolExecutionResult(false, "WhatsApp की foreground screen verify नहीं हुई; कोई कार्रवाई नहीं की गई।")
+        if (!accessibility.focusWhatsAppSearchField()) return ToolExecutionResult(false, "WhatsApp का Search control इस screen पर verify नहीं हुआ।")
+        delay(350L)
+        if (!accessibility.typeWhatsAppSearchQuery(cleanTarget)) return ToolExecutionResult(false, "WhatsApp का search field verify नहीं हुआ; कोई text नहीं डाला गया।")
+        delay(700L)
+        if (action == "mark_read") {
+            val selected = accessibility.selectExactWhatsAppChatRowForMenu(cleanTarget)
+            if (!selected) return ToolExecutionResult(false, "Search result में '$cleanTarget' का exact selectable chat row नहीं मिला। कोई बदलाव नहीं किया गया।")
+            delay(400L)
+            val marked = accessibility.clickVisibleWhatsAppMenuAction("mark_read")
+            return ToolExecutionResult(marked, if (marked) "Mark as read विकल्प चुना गया; कृपया WhatsApp में परिणाम जाँचें।" else "WhatsApp ने Mark as read विकल्प नहीं दिखाया; कोई बदलाव नहीं किया गया।")
         }
-        val menuOpened = accessibility.openWhatsAppOverflowMenu()
-        if (!menuOpened) return ToolExecutionResult(false, "WhatsApp chat का menu नहीं मिला। कोई बदलाव नहीं किया गया।")
-        delay(400L)
-        val changed = accessibility.clickVisibleWhatsAppMenuAction(action)
-        val label = if (action == "mute") "Mute" else "Unmute"
-        return ToolExecutionResult(changed, if (changed) "'$cleanTarget' chat में $label विकल्प चुना गया। कृपया WhatsApp में स्थिति जाँचें।" else "WhatsApp ने इस screen पर $label विकल्प नहीं दिखाया; कोई बदलाव नहीं किया गया।")
+        if (!accessibility.openExactWhatsAppSearchResult(cleanTarget)) return ToolExecutionResult(false, "Search में '$cleanTarget' का एक ही exact result verify नहीं हुआ। कृपया contact का पूरा नाम बताएं।")
+        delay(700L)
+        if (!accessibility.isWhatsAppForeground()) return ToolExecutionResult(false, "Chat खोलने के बाद WhatsApp screen verify नहीं हुई।")
+        return when (action) {
+            "open", "search" -> ToolExecutionResult(true, "'$cleanTarget' की exact WhatsApp chat खुल गई।")
+            "read" -> {
+                val visibleText = accessibility.readVisibleWhatsAppChat()
+                    ?: return ToolExecutionResult(false, "Chat खुली है, लेकिन WhatsApp ने पढ़ने योग्य visible messages उपलब्ध नहीं कराए।")
+                ToolExecutionResult(true, "खुली हुई '$cleanTarget' chat के केवल दिखाई दे रहे संदेश: $visibleText")
+            }
+            "mute", "unmute" -> {
+                if (!accessibility.openWhatsAppOverflowMenu()) return ToolExecutionResult(false, "WhatsApp chat options menu नहीं मिला; कोई बदलाव नहीं किया गया।")
+                delay(350L)
+                val changed = accessibility.clickVisibleWhatsAppMenuAction(action)
+                val label = if (action == "mute") "Mute" else "Unmute"
+                ToolExecutionResult(changed, if (changed) "$label विकल्प चुना गया। कृपया WhatsApp में status जाँचें।" else "इस screen पर $label विकल्प उपलब्ध/verify नहीं हुआ; कोई बदलाव नहीं किया गया।")
+            }
+            else -> ToolExecutionResult(false, "Unsupported WhatsApp action.")
+        }
     }
 
     private fun readWhatsAppUnreadNotifications(): ToolExecutionResult {
-        val visible = MyraNotificationListenerService.whatsappUnreadNotifications()
-        if (visible.isEmpty()) {
-            return ToolExecutionResult(true, "अभी WhatsApp की कोई सक्रिय notification preview उपलब्ध नहीं है। इसका मतलब यह जरूरी नहीं कि unread messages शून्य हैं; notification permission, muted chats और hidden previews के कारण संदेश दिखाई नहीं दे सकते।")
-        }
-        val lines = visible.take(10).map { item ->
-            val sender = item.title.ifBlank { "WhatsApp message" }.take(80)
-            val preview = item.text.ifBlank { "Preview छिपा है या उपलब्ध नहीं है।" }.take(240)
-            "$sender: $preview"
-        }
-        return ToolExecutionResult(true, "मुझे ${visible.size} सक्रिय WhatsApp notification preview मिली हैं (यह वास्तविक कुल unread message count नहीं है): " + lines.joinToString(" | "))
+        val visible = MyraNotificationListenerService.whatsappUnreadPreviews()
+        return ToolExecutionResult(true, com.myra.assistant.service.WhatsAppNotificationReader.speakableSummary(visible))
     }
+
     private fun WebResearchService.Result.toToolExecutionResult(): ToolExecutionResult =
         ToolExecutionResult(success = success, message = message)
 
