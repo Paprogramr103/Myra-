@@ -427,6 +427,116 @@ class AccessibilityHelperService : AccessibilityService() {
         return false
     }
 
+    /**
+     * Reads only text exposed by the currently foreground WhatsApp conversation.
+     * It is returned to the caller for immediate speech and is never persisted here.
+     */
+    fun readVisibleWhatsAppChat(): String? {
+        val root = rootInActiveWindow ?: return null
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return null
+        val lines = linkedSetOf<String>()
+        fun collect(node: AccessibilityNodeInfo) {
+            if (!node.isVisibleToUser) return
+            if (!node.isEditable) {
+                node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let(lines::add)
+                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let(lines::add)
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::collect)
+        }
+        collect(root)
+        val filtered = lines.filterNot { value ->
+            value.equals("WhatsApp", true) ||
+                value.equals("More options", true) ||
+                value.equals("Video call", true) ||
+                value.equals("Voice call", true)
+        }
+        return filtered.joinToString("\n").take(4000).ifBlank { null }
+    }
+
+    /** Opens the overflow menu only in the foreground WhatsApp app. */
+    fun openWhatsAppOverflowMenu(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().joinToString(" ").trim().lowercase()
+            val id = node.viewIdResourceName.orEmpty().substringAfterLast("/")
+            val menu = id.contains("menuitem_overflow", true) ||
+                id.contains("overflow", true) ||
+                label in setOf("more options", "अधिक विकल्प", "और विकल्प")
+            if (menu && node.isVisibleToUser && node.isEnabled && node.isClickable) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                find(child)?.let { return it }
+            }
+            return null
+        }
+        val node = find(root) ?: return false
+        return clickNodeOrParent(node)
+    }
+
+    /**
+     * Clicks a visible WhatsApp menu item only when its label matches the requested
+     * action. This deliberately fails closed when the current WhatsApp version uses
+     * a different label or does not expose that action on the current screen.
+     */
+    fun clickVisibleWhatsAppMenuAction(action: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val labels = when (action) {
+            "mute" -> setOf("mute notifications", "mute", "सूचनाएं म्यूट करें", "म्यूट करें")
+            "unmute" -> setOf("unmute notifications", "unmute", "सूचनाएं अनम्यूट करें", "अनम्यूट करें")
+            "mark_read" -> setOf("mark as read", "mark read", "पढ़ा हुआ चिह्नित करें", "पढ़ा हुआ मार्क करें")
+            else -> return false
+        }
+        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            val text = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().joinToString(" ").trim().lowercase()
+            if (node.isVisibleToUser && node.isEnabled && (labels.any { text == it } || labels.any { text.contains(it) })) {
+                return node
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                find(child)?.let { return it }
+            }
+            return null
+        }
+        val item = find(root) ?: return false
+        return clickNodeOrParent(item)
+    }
+
+    /**
+     * Long-presses one exact visible chat row, then lets the caller inspect the
+     * resulting menu for a Mark as read action. Ambiguous/partial name matches fail.
+     */
+    fun selectExactWhatsAppChatRowForMenu(target: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val expected = target.trim().replace(Regex("""\\s+"""), " ").lowercase()
+        if (expected.isBlank()) return false
+        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().joinToString(" ").trim().replace(Regex("""\\s+"""), " ").lowercase()
+            if (node.isVisibleToUser && label == expected) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                find(child)?.let { return it }
+            }
+            return null
+        }
+        val match = find(root) ?: return false
+        var candidate: AccessibilityNodeInfo? = match
+        var depth = 0
+        while (candidate != null && depth < 5) {
+            if (candidate.isVisibleToUser && candidate.isEnabled && candidate.isLongClickable) {
+                return candidate.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+            }
+            candidate = candidate.parent
+            depth++
+        }
+        return false
+    }
+
     fun typeText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val editable = findEditableNode(root) ?: return false
