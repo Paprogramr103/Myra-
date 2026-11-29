@@ -500,19 +500,17 @@ class AccessibilityHelperService : AccessibilityService() {
             "mark_read" -> setOf("mark as read", "mark read", "पढ़ा हुआ चिह्नित करें", "पढ़ा हुआ मार्क करें")
             else -> return false
         }
-        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val startVersion = whatsappUiEventVersion
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun find(node: AccessibilityNodeInfo) {
             val text = listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().joinToString(" ").trim().lowercase()
-            if (node.isVisibleToUser && node.isEnabled && (labels.any { text == it } || labels.any { text.contains(it) })) {
-                return node
-            }
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i) ?: continue
-                find(child)?.let { return it }
-            }
-            return null
+            if (node.isVisibleToUser && node.isEnabled && labels.any { text == it }) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::find)
         }
-        val item = find(root) ?: return false
+        find(root)
+        val item = matches.singleOrNull() ?: return false
+        if (whatsappUiEventVersion != startVersion || !item.refresh() || !item.isVisibleToUser || !item.isEnabled) return false
         return clickNodeOrParent(item)
     }
 
