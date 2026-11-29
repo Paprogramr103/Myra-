@@ -99,11 +99,15 @@ class AndroidToolsExecutor(
                 message = "Opening MYRA Camera Vision. Capture a photo to analyze it with Gemini Live.",
                 navigateRoute = "camera",
             )
-            AppCommand.CREATIVE_STUDIO -> ToolExecutionResult(
-                success = true,
-                message = "Opening MYRA Creative Studio. Choose a photo to enhance or sketch, or enter a greeting to create a card.",
-                navigateRoute = "creative",
-            )
+            AppCommand.CREATIVE_STUDIO -> {
+                val mode = command.params["mode"].orEmpty().uppercase().takeIf { it in setOf("GREETING", "SKETCH", "ENHANCE") } ?: "SKETCH"
+                val prompt = command.params["prompt"].orEmpty().trim().take(1500)
+                ToolExecutionResult(
+                    success = true,
+                    message = "Opening MYRA Creative Studio for $mode.",
+                    navigateRoute = "creative|$mode|$prompt",
+                )
+            }
             AppCommand.SCAN_BARCODE -> ToolExecutionResult(
                 success = true,
                 message = "Opening Camera & Barcode Scanner.",
