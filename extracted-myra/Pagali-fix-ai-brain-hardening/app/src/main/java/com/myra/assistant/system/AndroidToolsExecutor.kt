@@ -99,6 +99,11 @@ class AndroidToolsExecutor(
                 message = "Opening MYRA Camera Vision. Capture a photo to analyze it with Gemini Live.",
                 navigateRoute = "camera",
             )
+            AppCommand.CREATIVE_STUDIO -> ToolExecutionResult(
+                success = true,
+                message = "Opening MYRA Creative Studio. Choose a photo to enhance or sketch, or enter a greeting to create a card.",
+                navigateRoute = "creative",
+            )
             AppCommand.SCAN_BARCODE -> ToolExecutionResult(
                 success = true,
                 message = "Opening Camera & Barcode Scanner.",
