@@ -19,6 +19,7 @@ data class AppCommand(
         const val PRIME_MSG = "PRIME_MSG"
         const val WHATSAPP_MSG = "WHATSAPP_MSG"
         const val WHATSAPP_CALL = "WHATSAPP_CALL"
+        const val WHATSAPP_UNREAD = "WHATSAPP_UNREAD"
         const val VOLUME_UP = "VOLUME_UP"
         const val VOLUME_DOWN = "VOLUME_DOWN"
         const val FLASHLIGHT_ON = "FLASHLIGHT_ON"
