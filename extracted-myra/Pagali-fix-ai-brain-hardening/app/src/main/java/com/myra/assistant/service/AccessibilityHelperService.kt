@@ -438,24 +438,28 @@ class AccessibilityHelperService : AccessibilityService() {
     fun readVisibleWhatsAppChat(maxMessages: Int = 3): String? {
         val root = rootInActiveWindow ?: return null
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return null
+        var hasComposer = false
+        fun findComposer(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEditable && !node.isPassword) hasComposer = true
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::findComposer)
+        }
+        findComposer(root)
+        if (!hasComposer) return null // Do not read the chat list, search screen, or login screens.
         val lines = linkedSetOf<String>()
         fun collect(node: AccessibilityNodeInfo) {
             if (!node.isVisibleToUser) return
             if (!node.isEditable) {
-                node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let(lines::add)
-                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let(lines::add)
+                node.text?.toString()?.trim()?.takeIf { it.isNotBlank() && it.length <= 1200 }?.let(lines::add)
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let(::collect)
         }
         collect(root)
+        val excluded = setOf(
+            "WhatsApp", "More options", "Video call", "Voice call", "Message",
+            "Type a message", "Search", "Back", "Attach", "Camera", "Emoji",
+        )
         val filtered = lines.filterNot { value ->
-            value.equals("WhatsApp", true) ||
-                value.equals("More options", true) ||
-                value.equals("Video call", true) ||
-                value.equals("Voice call", true) ||
-                value.equals("Message", true) ||
-                value.equals("Type a message", true) ||
-                value.equals("Search", true)
+            value in excluded || value.startsWith("You are now an admin", true)
         }
         return filtered.takeLast(maxMessages.coerceIn(1, 10)).joinToString("\n").take(2400).ifBlank { null }
     }
@@ -464,21 +468,21 @@ class AccessibilityHelperService : AccessibilityService() {
     fun openWhatsAppOverflowMenu(): Boolean {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
-        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val startVersion = whatsappUiEventVersion
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun find(node: AccessibilityNodeInfo) {
             val label = listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().joinToString(" ").trim().lowercase()
             val id = node.viewIdResourceName.orEmpty().substringAfterLast("/")
-            val menu = id.contains("menuitem_overflow", true) ||
-                id.contains("overflow", true) ||
-                label in setOf("more options", "अधिक विकल्प", "और विकल्प")
-            if (menu && node.isVisibleToUser && node.isEnabled && node.isClickable) return node
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i) ?: continue
-                find(child)?.let { return it }
-            }
-            return null
+            if (node.isVisibleToUser && node.isEnabled &&
+                (id.contains("menuitem_overflow", true) || id == "overflow" ||
+                    label in setOf("more options", "अधिक विकल्प", "और विकल्प"))
+            ) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::find)
         }
-        val node = find(root) ?: return false
+        find(root)
+        val node = matches.singleOrNull() ?: return false
+        if (whatsappUiEventVersion != startVersion || !node.refresh() || !node.isVisibleToUser || !node.isEnabled) return false
         return clickNodeOrParent(node)
     }
 
