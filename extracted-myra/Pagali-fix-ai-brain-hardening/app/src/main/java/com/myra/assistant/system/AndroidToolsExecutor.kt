@@ -453,7 +453,7 @@ class AndroidToolsExecutor(
         val clean = target.trim()
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify SMS recipient.")
         val resolved = resolvePhoneNumber(clean)
-            ?: return ToolExecutionResult(false, "Contact '$clean' not found or Contacts permission missing.")
+            ?: return ToolExecutionResult(false, "Contact '$clean' not found, ambiguous, or Contacts permission missing. If there are duplicate names, specify the exact phone number.")
         return launchSmsDraft(resolved.first, resolved.second, message)
     }
 
@@ -542,7 +542,7 @@ class AndroidToolsExecutor(
                 if (sentButtonTapped) {
                     ToolExecutionResult(
                         true,
-                        "आपकी 'हाँ, भेज दो' पुष्टि के बाद WhatsApp का Send बटन दबा दिया। Message delivery status WhatsApp में देखें।",
+                        "WhatsApp का Send control एक बार tap किया गया। MYRA delivery/sent status को verify नहीं कर पाई है; कृपया WhatsApp में message bubble और ticks जाँचें। इसे verified sent न मानें।",
                     )
                 } else {
                     ToolExecutionResult(
@@ -562,38 +562,29 @@ class AndroidToolsExecutor(
             return target to digitsOnly
         }
 
-        // Check Prime Contacts first
-        settingsRepo.getPrimeContacts().firstOrNull {
-            it.name.equals(target, ignoreCase = true) || it.name.contains(target, ignoreCase = true)
-        }?.let { return it.name to it.number }
+        val primeMatches = settingsRepo.getPrimeContacts()
+            .filter { it.name.equals(target, ignoreCase = true) || it.name.contains(target, ignoreCase = true) }
+            .distinctBy { it.number.filter(Char::isDigit) to it.name.lowercase() }
+        val exactPrimeMatches = primeMatches.filter { it.name.equals(target, ignoreCase = true) }
+        val preferredPrimeMatches = exactPrimeMatches.ifEmpty { primeMatches }
+        if (preferredPrimeMatches.size == 1) return preferredPrimeMatches.first().name to preferredPrimeMatches.first().number
+        if (preferredPrimeMatches.size > 1) return null
 
-        val hasContacts = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_CONTACTS,
-        ) == PackageManager.PERMISSION_GRANTED
+        val hasContacts = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         if (!hasContacts) return null
-
-        val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER,
-        )
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
         val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
-        val args = arrayOf("%$target%")
-
-        context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            projection,
-            selection,
-            args,
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
+        val matches = mutableListOf<Pair<String, String>>()
+        context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, selection, arrayOf("%$target%"), "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC")?.use { cursor ->
+            while (cursor.moveToNext()) {
                 val name = cursor.getString(0) ?: target
-                val num = cursor.getString(1) ?: return null
-                return name to num
+                val number = cursor.getString(1) ?: continue
+                matches += name to number
             }
         }
-        return null
+        val uniqueMatches = matches.distinctBy { it.second.filter(Char::isDigit) }
+        val exactMatches = uniqueMatches.filter { it.first.equals(target, ignoreCase = true) }
+        return (exactMatches.ifEmpty { uniqueMatches }).singleOrNull()
     }
 
     private fun adjustVolume(direction: Int): ToolExecutionResult {
