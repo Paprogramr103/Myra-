@@ -16,6 +16,8 @@ object WhatsAppConfirmationPolicy {
         "haan", "हाँ", "जी हाँ", "जी हां", "yes", "okay", "ok", "ठीक है",
         "theek hai", "बिल्कुल", "bilkul", "send kar do", "bhej do", "भेज दो",
         "सेंड कर दो", "हाँ भेज दो", "हां भेज दो", "भेज दीजिए", "भेज देना",
+        "हाँ भेज दीजिए", "हां भेज दीजिए", "जी हाँ भेज दीजिए", "जी हां भेज दीजिए",
+        "हाँ, भेज दीजिए", "हां, भेज दीजिए", "जी, भेज दीजिए", "जी भेज दीजिए",
         "yes send it", "yes send", "haan bhej do", "haan bhej dijiye",
     )
     fun isNegative(spokenText: String): Boolean {
