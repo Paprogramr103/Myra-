@@ -1,5 +1,6 @@
 package com.myra.assistant.ui.screens
 
+import com.myra.assistant.ai.GeminiImageGenerationService
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -45,7 +46,7 @@ import kotlin.math.min
 private enum class StudioMode { ENHANCE, GREETING, SKETCH }
 
 @Composable
-fun CreativeStudioScreen(onBack: () -> Unit) {
+fun CreativeStudioScreen(apiKey: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(StudioMode.ENHANCE) }
@@ -55,6 +56,8 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
     var sketchPrompt by remember { mutableStateOf("एक सुंदर पहाड़ और उगता सूरज") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("अपनी फोटो चुनें या शुभकामना लिखें।") }
+    var generatedDescription by remember { mutableStateOf<String?>(null) }
+    val imageService = remember { GeminiImageGenerationService() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -64,6 +67,7 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
                 }
                 source = loaded
                 result = null
+                generatedDescription = null
                 status = if (loaded != null) "फोटो तैयार है। अब सुधारें या स्केच बनाएँ।" else "फोटो पढ़ी नहीं जा सकी।"
                 busy = false
             }
@@ -86,7 +90,7 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
             StudioMode.entries.forEach { item ->
                 FilterChip(
                     selected = mode == item,
-                    onClick = { mode = item; result = null },
+                    onClick = { mode = item; result = null; generatedDescription = null },
                     label = { Text(when(item) { StudioMode.ENHANCE -> "Photo"; StudioMode.GREETING -> "Greeting"; StudioMode.SKETCH -> "Sketch" }) },
                     leadingIcon = {
                         Icon(when(item) {
@@ -104,31 +108,63 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
                 OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Image, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (source == null) "गैलरी से फोटो चुनें" else "दूसरी फोटो चुनें")
+                    Text(if (source == null) "गैलरी से फोटो चुनें (स्केच के लिए वैकल्पिक)" else "दूसरी फोटो चुनें")
                 }
                 Text(
-                    if (mode == StudioMode.ENHANCE) "फोटो की रोशनी, कॉन्ट्रास्ट और शार्पनेस बेहतर होगी। मूल फोटो सुरक्षित रहेगी।"
-                    else "चुनी हुई फोटो का ब्लैक-एंड-व्हाइट पेंसिल-स्केच इफेक्ट बनाया जाएगा।",
+                    if (mode == StudioMode.ENHANCE)
+                        "Gemini फोटो की रोशनी, रंग और बारीकियाँ बेहतर करेगा। मूल फोटो सुरक्षित रहेगी।"
+                    else "फोटो चुनें तो उसी का AI स्केच बनेगा। फोटो न चुनें तो नीचे लिखे विवरण से नई तस्वीर/स्केच बनेगा।",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 source?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 340.dp)) }
+                if (mode == StudioMode.SKETCH) {
+                    OutlinedTextField(
+                        value = sketchPrompt, onValueChange = { sketchPrompt = it },
+                        label = { Text("किस तरह का स्केच बनाएँ?") },
+                        modifier = Modifier.fillMaxWidth(), minLines = 2,
+                    )
+                }
                 Button(
                     onClick = {
-                        val input = source ?: return@Button
+                        val input = source
+                        val selectedMode = mode
+                        val prompt = if (selectedMode == StudioMode.ENHANCE) {
+                            "Edit and enhance the supplied photograph. Improve exposure, white balance, natural colors, fine detail and clarity. Preserve the original subject identity, facial features, pose, clothing, objects, composition and background. Do not add people or invented objects. Make a faithful realistic enhancement."
+                        } else if (input != null) {
+                            "Turn the supplied photograph into a refined hand-drawn pencil sketch. Preserve subject identity, pose, proportions and key scene details. Use graphite lines, subtle cross-hatching and paper texture. No color, extra objects, captions or watermark. Style direction: $sketchPrompt"
+                        } else {
+                            "Create an original hand-drawn pencil sketch based on this description: $sketchPrompt. Use refined graphite linework, subtle cross-hatching and clean paper background. No captions or watermark."
+                        }
                         scope.launch {
                             busy = true
-                            status = "तस्वीर तैयार की जा रही है…"
-                            val made = withContext(Dispatchers.Default) {
-                                if (mode == StudioMode.ENHANCE) enhanceBitmap(input) else sketchBitmap(input)
+                            result = null
+                            generatedDescription = null
+                            status = "Gemini AI तस्वीर बना रहा है… इसमें थोड़ा समय लग सकता है।"
+                            try {
+                                val generated = withContext(Dispatchers.IO) {
+                                    imageService.generate(
+                                        apiKey = apiKey,
+                                        prompt = prompt,
+                                        source = input,
+                                        aspectRatio = if (selectedMode == StudioMode.ENHANCE) "4:3" else "3:4",
+                                    )
+                                }
+                                result = generated.bitmap
+                                generatedDescription = generated.description
+                                status = "AI तस्वीर तैयार है। Save दबाकर नई कॉपी गैलरी में रखें।"
+                            } catch (error: Exception) {
+                                status = error.message ?: "Gemini image generation विफल हुआ।"
+                            } finally {
+                                busy = false
                             }
-                            result = made
-                            status = if (made != null) "तैयार है। Save दबाकर नई कॉपी गैलरी में रखें।" else "तस्वीर तैयार नहीं हो सकी।"
-                            busy = false
                         }
                     },
-                    enabled = source != null && !busy,
+                    enabled = !busy && (mode == StudioMode.SKETCH || source != null),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (mode == StudioMode.ENHANCE) "फोटो सुधारें" else "स्केच बनाएँ") }
+                ) { Text(if (mode == StudioMode.ENHANCE) "Gemini AI से फोटो सुधारें" else "Gemini AI से स्केच बनाएँ") }
+                if (mode == StudioMode.ENHANCE && source == null) {
+                    Text("पहले फोटो चुनना आवश्यक है।", style = MaterialTheme.typography.bodySmall)
+                }
             }
             StudioMode.GREETING -> {
                 OutlinedTextField(
@@ -140,14 +176,30 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
                     onClick = {
                         scope.launch {
                             busy = true
-                            result = withContext(Dispatchers.Default) { greetingCard(greeting.trim()) }
-                            status = if (result != null) "आपका कार्ड तैयार है। Save दबाकर गैलरी में रखें।" else "कार्ड नहीं बन पाया।"
-                            busy = false
+                            result = null
+                            generatedDescription = null
+                            status = "Gemini AI आपका ग्रीटिंग कार्ड बना रहा है…"
+                            try {
+                                val generated = withContext(Dispatchers.IO) {
+                                    imageService.generate(
+                                        apiKey = apiKey,
+                                        prompt = "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"${greeting.trim()}\". Use elegant festive artwork, tasteful colors, readable typography and balanced spacing. Do not translate, paraphrase, misspell or add other text. No watermark. Portrait card.",
+                                        aspectRatio = "4:5",
+                                    )
+                                }
+                                result = generated.bitmap
+                                generatedDescription = generated.description
+                                status = "AI Greeting Card तैयार है। Save दबाकर गैलरी में रखें।"
+                            } catch (error: Exception) {
+                                status = error.message ?: "Greeting card generation विफल हुआ।"
+                            } finally {
+                                busy = false
+                            }
                         }
                     },
                     enabled = greeting.isNotBlank() && !busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Greeting Card बनाएँ") }
+                ) { Text("Gemini AI से Greeting Card बनाएँ") }
             }
         }
 
@@ -161,8 +213,9 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
         }
 
         result?.let { bitmap ->
-            Text("Preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("AI Preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp))
+            generatedDescription?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             Button(
                 onClick = {
                     scope.launch {
@@ -184,7 +237,7 @@ fun CreativeStudioScreen(onBack: () -> Unit) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(status, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
         Text(
-            "गोपनीयता: फोटो इसी फोन पर प्रोसेस होती है; इस स्क्रीन से फोटो अपने-आप इंटरनेट पर अपलोड नहीं होती। सेव करने पर नई फाइल बनती है, मूल फोटो नहीं बदलती।",
+            "गोपनीयता: Gemini AI विकल्प चुनने पर चुनी हुई फोटो Google Gemini API को भेजी जाती है। फोटो केवल Generate दबाने पर भेजें। मूल फोटो नहीं बदलती; परिणाम नई फाइल में सेव होता है। इसके लिए इंटरनेट, वैध Gemini API Key, model access और quota/बिलिंग जरूरी हो सकते हैं।",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
