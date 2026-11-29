@@ -223,7 +223,7 @@ fun MyraOrbCanvas(
 fun WaveformVisualizer(
     amplitude: Float,
     isActive: Boolean,
-    accentColor: Color = MyraRed,
+    accentColor: Color = MyraCyan,
     modifier: Modifier = Modifier,
 ) {
     val barCount = 20
