@@ -204,13 +204,18 @@ class MainActivity : ComponentActivity() {
                             "scanner" -> navController.navigate(RouteScanner)
                             "camera" -> navController.navigate(RouteCameraVision)
                             "creative" -> navController.navigate(RouteCreativeStudio())
-                            else -> if (target.startsWith("creative|")) {
-                                val parts = target.split("|", limit = 3)
-                                val mode = parts.getOrNull(1)?.takeIf { it in setOf("GREETING", "SKETCH", "ENHANCE") } ?: "SKETCH"
-                                val prompt = android.net.Uri.decode(parts.getOrNull(2).orEmpty())
-                                navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
+                            else -> {
+                                if (target.startsWith("creative|")) {
+                                    val parts = target.split("|", limit = 3)
+                                    val mode = parts.getOrNull(1)?.takeIf { it in setOf("GREETING", "SKETCH", "ENHANCE") } ?: "SKETCH"
+                                    val prompt = android.net.Uri.decode(parts.getOrNull(2).orEmpty())
+                                    navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
+                                } else when (target) {
+                                    "settings" -> navController.navigate(RouteSettings)
+                                    "diagnostics" -> navController.navigate(RouteDiagnostics)
+                                    "connect" -> navController.navigate(RouteConnect)
+                                }
                             }
-                            "settings" -> navController.navigate(RouteSettings)
                             "diagnostics" -> navController.navigate(RouteDiagnostics)
                             "connect" -> navController.navigate(RouteConnect)
                         }
