@@ -18,8 +18,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -189,21 +187,21 @@ fun MainDashboardScreen(
         }
         val edgeAlpha by animateFloatAsState(
             targetValue = when (uiState.orbState) {
-                OrbState.IDLE -> 0.08f
-                OrbState.LISTENING -> 0.48f
-                OrbState.THINKING -> 0.48f
-                OrbState.SPEAKING -> 0.78f
+                OrbState.IDLE -> 0.018f
+                OrbState.LISTENING -> 0.20f
+                OrbState.THINKING -> 0.18f
+                OrbState.SPEAKING -> 0.32f
             } * (0.75f + uiState.amplitude.coerceIn(0f, 1f) * 0.25f),
             animationSpec = tween(durationMillis = 180),
             label = "edge_lighting_alpha",
         )
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stripWidth = 13.dp.toPx()
-            val glowWidth = 34.dp.toPx()
+            val stripWidth = 3.dp.toPx()
+            val glowWidth = 16.dp.toPx()
             val tint = edgeColor.copy(alpha = edgeAlpha)
             drawRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(tint, tint.copy(alpha = 0.35f), Color.Transparent),
+                    colors = listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.12f), Color.Transparent),
                     startX = 0f,
                     endX = glowWidth,
                 ),
@@ -212,7 +210,7 @@ fun MainDashboardScreen(
             )
             drawRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, tint.copy(alpha = 0.35f), tint),
+                    colors = listOf(Color.Transparent, tint.copy(alpha = 0.12f), tint.copy(alpha = 0.55f)),
                     startX = size.width - glowWidth,
                     endX = size.width,
                 ),
@@ -220,7 +218,7 @@ fun MainDashboardScreen(
                 size = Size(glowWidth, size.height),
             )
             drawRect(
-                color = tint.copy(alpha = edgeAlpha * 0.30f),
+                color = tint.copy(alpha = edgeAlpha * 0.12f),
                 topLeft = Offset.Zero,
                 size = Size(stripWidth, size.height),
             )
@@ -339,12 +337,17 @@ fun MainDashboardScreen(
                         }
                     }
                 } else {
+                    val compactOrbSize = when {
+                        availableHeight < 420.dp -> 84.dp
+                        availableHeight < 560.dp -> 104.dp
+                        else -> 120.dp
+                    }
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        OrbCenterpiece(uiState = uiState, orbSize = adaptiveOrbSize)
-                        Spacer(modifier = Modifier.height(4.dp))
+                        OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize)
+                        Spacer(modifier = Modifier.height(8.dp))
                         QuickActionsStrip(
                             isTorchOn = uiState.systemStatus.isTorchOn,
                             onQuickCommand = onQuickCommand,
@@ -353,14 +356,16 @@ fun MainDashboardScreen(
                             onOpenConnect = onOpenConnect,
                             onOpenMacros = onOpenMacros,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         ChatHistoryList(
                             messages = chatMessages,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
+                            modifier = if (chatMessages.isEmpty()) {
+                                Modifier.fillMaxWidth().height(if (availableHeight < 560.dp) 76.dp else 92.dp)
+                            } else {
+                                Modifier.weight(1f).fillMaxWidth()
+                            },
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         TextCommandInputBar(
                             value = commandText,
                             onValueChange = { commandText = it },
@@ -417,7 +422,7 @@ private fun TopHudBar(
                 ConnectionState.CONNECTING -> MyraCyan to "CONNECTING"
                 ConnectionState.RECONNECTING -> MyraAmber to "RECONNECTING"
                 ConnectionState.ERROR -> MyraRed to "KEY/NET ERROR"
-                ConnectionState.DISCONNECTED -> MyraTextHint to "STANDBY"
+                ConnectionState.DISCONNECTED -> if (uiState.statusText.contains("API Key", ignoreCase = true) || uiState.statusText.contains("Proxy", ignoreCase = true)) MyraAmber to "SETUP NEEDED" else MyraTextHint to "STANDBY"
             }
             Surface(
                 onClick = onConnectionPillClick,
@@ -508,7 +513,6 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickActionsStrip(
     isTorchOn: Boolean,
@@ -518,11 +522,9 @@ private fun QuickActionsStrip(
     onOpenConnect: () -> Unit,
     onOpenMacros: () -> Unit,
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        maxItemsInEachRow = 3,
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         QuickActionChip(
             icon = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
@@ -624,7 +626,7 @@ private fun ChatHistoryList(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Tap the mic to talk with MYRA in Hindi / English, or type a command below.",
+                text = "नमस्ते! मैं MYRA हूँ। बोलिए, मैं सुन रही हूँ।",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MyraTextSecondary,
                 textAlign = TextAlign.Center,
