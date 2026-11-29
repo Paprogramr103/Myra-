@@ -17,6 +17,8 @@ import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.telecom.PhoneAccount
+import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -61,7 +63,7 @@ class AndroidToolsExecutor(
             AppCommand.TYPE_TEXT -> typeText(command.params["text"].orEmpty())
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
-            AppCommand.CALL -> makeCall(command.params["target"].orEmpty())
+            AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
             AppCommand.PRIME_CALL -> callPrimeContact(command.params["index"]?.toIntOrNull() ?: 0)
             AppCommand.SMS -> draftSms(
                 target = command.params["target"].orEmpty(),
@@ -342,36 +344,55 @@ class AndroidToolsExecutor(
         return launchSmsDraft(contact.name, contact.number, message)
     }
 
-    private suspend fun makeCall(target: String): ToolExecutionResult {
+    private suspend fun makeCall(target: String, simSlot: String? = null): ToolExecutionResult {
         val clean = target.trim()
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify who to call.")
         val resolved = resolvePhoneNumber(clean)
         return if (resolved != null) {
-            dialOrCallNumber(resolved.first, resolved.second)
+            dialOrCallNumber(resolved.first, resolved.second, simSlot)
         } else {
             ToolExecutionResult(false, "Could not find contact '$clean' or Contacts permission is missing.")
         }
     }
 
-    private suspend fun dialOrCallNumber(displayName: String, number: String): ToolExecutionResult {
+    private fun phoneAccountForSimSlot(simSlot: String): android.telecom.PhoneAccountHandle? {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return null
+        val slotIndex = simSlot.toIntOrNull()?.minus(1) ?: return null
+        val subscription = runCatching {
+            SubscriptionManager.from(context).activeSubscriptionInfoList?.firstOrNull { it.simSlotIndex == slotIndex }
+        }.getOrNull() ?: return null
+        val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return null
+        return telecom.callCapablePhoneAccounts.firstOrNull { handle ->
+            runCatching {
+                telecom.getPhoneAccount(handle)?.extras?.getInt(PhoneAccount.EXTRA_SUBSCRIPTION_ID, SubscriptionManager.INVALID_SUBSCRIPTION_ID) == subscription.subscriptionId
+            }.getOrDefault(false)
+        }
+    }
+
+    private suspend fun dialOrCallNumber(displayName: String, number: String, simSlot: String? = null): ToolExecutionResult {
         val hasCallPerm = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.CALL_PHONE,
         ) == PackageManager.PERMISSION_GRANTED
 
+        val selectedAccount = simSlot?.let(::phoneAccountForSimSlot)
+        if (simSlot != null && selectedAccount == null) {
+            return ToolExecutionResult(false, "SIM $simSlot का calling account उपलब्ध नहीं है। Phone State permission और सक्रिय SIM slot जाँचें; कोई कॉल नहीं की गई।")
+        }
         return withContext(Dispatchers.Main) {
             runCatching {
                 val action = if (hasCallPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL
                 val intent = Intent(action, Uri.parse("tel:${Uri.encode(number)}")).apply {
+                    selectedAccount?.let { putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
                 if (hasCallPerm) {
-                    ToolExecutionResult(true, "Calling $displayName ($number).")
+                    ToolExecutionResult(true, "Calling $displayName ($number) using SIM ${simSlot ?: "default"}.")
                 } else {
                     ToolExecutionResult(
                         true,
-                        "Opened phone dialer for $displayName (grant Phone Call permission for direct calling).",
+                        "Opened phone dialer for $displayName using SIM ${simSlot ?: "default"} (grant Phone Call permission for direct calling).",
                     )
                 }
             }.getOrElse {
