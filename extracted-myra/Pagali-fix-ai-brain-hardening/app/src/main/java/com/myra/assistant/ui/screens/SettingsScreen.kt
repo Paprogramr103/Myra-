@@ -186,7 +186,7 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MyraTextPrimary)
             }
-            Text("MYRA SETTINGS", style = MaterialTheme.typography.titleLarge, color = MyraRed)
+            Text("MYRA SETTINGS", style = MaterialTheme.typography.titleLarge, color = MyraCyan)
         }
 
         // Quick navigation keeps the existing settings form and callbacks mounted.
@@ -212,7 +212,10 @@ fun SettingsScreen(
                             settingsListState.animateScrollToItem(targetIndex)
                         }
                     },
-                    modifier = Modifier.testTag("settings_nav_${label.lowercase().replace(' ', '_')}"),
+                    modifier = Modifier
+                        .background(MyraSurface, RoundedCornerShape(50))
+                        .border(1.dp, MyraBorderSubtle, RoundedCornerShape(50))
+                        .testTag("settings_nav_${label.lowercase().replace(' ', '_')}"),
                 ) {
                     Text(label, color = MyraCyan, style = MaterialTheme.typography.labelMedium)
                 }
@@ -248,7 +251,7 @@ fun SettingsScreen(
                             RadioButton(
                                 selected = connectionMode == mode,
                                 onClick = { connectionMode = mode },
-                                colors = RadioButtonDefaults.colors(selectedColor = MyraRed),
+                                colors = RadioButtonDefaults.colors(selectedColor = MyraCyan),
                             )
                             Text(mode.displayName, color = MyraTextPrimary, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -450,7 +453,7 @@ fun SettingsScreen(
                             RadioButton(
                                 selected = selectedPersonality == mode,
                                 onClick = { selectedPersonality = mode },
-                                colors = RadioButtonDefaults.colors(selectedColor = MyraRed),
+                                colors = RadioButtonDefaults.colors(selectedColor = MyraCyan),
                             )
                             Text(mode.displayName, color = MyraTextPrimary)
                         }
@@ -467,7 +470,7 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, MyraRed.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+                        .border(1.dp, MyraCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -475,7 +478,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("PRIME CONTACTS", style = MaterialTheme.typography.labelMedium, color = MyraRed)
+                            Text("PRIME CONTACTS", style = MaterialTheme.typography.labelMedium, color = MyraCyan)
                             Button(
                                 onClick = { showAddPrimeDialog = true },
                                 colors = ButtonDefaults.buttonColors(containerColor = MyraRed),
@@ -618,7 +621,7 @@ fun SettingsScreen(
                     memories.forEach { memory ->
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(memory.category.replaceFirstChar { it.uppercase() }, color = MyraRed, style = MaterialTheme.typography.labelSmall)
+                                Text(memory.category.replaceFirstChar { it.uppercase() }, color = MyraCyan, style = MaterialTheme.typography.labelSmall)
                                 Text(memory.value, color = MyraTextPrimary, style = MaterialTheme.typography.bodyMedium)
                                 Text("Evidence: “${memory.sourceText}”", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = {
@@ -640,7 +643,7 @@ fun SettingsScreen(
                     emotionalMemories.forEach { memory ->
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(memory.emotion.replaceFirstChar { it.uppercase() }, color = MyraRed, style = MaterialTheme.typography.labelSmall)
+                                Text(memory.emotion.replaceFirstChar { it.uppercase() }, color = MyraCyan, style = MaterialTheme.typography.labelSmall)
                                 Text(memory.context, color = MyraTextPrimary, style = MaterialTheme.typography.bodyMedium)
                                 Text("Date: ${java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(memory.createdAt))}", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Text("Your words: “${memory.sourceText}”", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -769,7 +772,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
-                .background(Brush.horizontalGradient(listOf(MyraRed, MyraPurple)), RoundedCornerShape(16.dp)),
+                .background(Brush.horizontalGradient(listOf(MyraCyan, MyraPurple)), RoundedCornerShape(16.dp)),
         ) {
             Button(
                 onClick = {
@@ -966,7 +969,7 @@ private fun SettingsCard(
             .border(1.dp, MyraBorderSubtle, RoundedCornerShape(16.dp)),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MyraRed)
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MyraCyan)
             Spacer(Modifier.height(8.dp))
             content()
         }
@@ -994,7 +997,7 @@ private fun ServiceToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = MyraTextPrimary, checkedTrackColor = MyraRed),
+            colors = SwitchDefaults.colors(checkedThumbColor = MyraTextPrimary, checkedTrackColor = MyraCyan),
             modifier = Modifier.testTag(testTag),
         )
     }
@@ -1025,9 +1028,9 @@ private fun SpecialAccessRow(
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MyraRed,
+    focusedBorderColor = MyraCyan,
     unfocusedBorderColor = MyraBorderSubtle,
-    focusedLabelColor = MyraRed,
+    focusedLabelColor = MyraCyan,
     unfocusedLabelColor = MyraTextSecondary,
     focusedTextColor = MyraTextPrimary,
     unfocusedTextColor = MyraTextPrimary,
