@@ -83,6 +83,7 @@ object ToolRegistry {
             parameters = mapOf(
                 "target" to ("STRING" to "Exact contact or chat name"),
                 "action" to ("STRING" to "One of: open, search, read, mute, unmute, mark_read"),
+                "limit" to ("STRING" to "Optional number of most recent visible messages to read, from 1 to 10; default 3"),
             ),
             requiredParams = listOf("target", "action"),
         ),
@@ -276,6 +277,14 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "manage_whatsapp_chat" -> {
+                if (args.optString("action").lowercase() !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) {
+                    return "Argument 'action' must be open, search, read, mute, unmute, or mark_read."
+                }
+                if (args.has("limit") && args.optString("limit").toIntOrNull()?.let { it in 1..10 } != true) {
+                    return "Argument 'limit' must be from 1 to 10."
+                }
+            }
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
@@ -315,7 +324,7 @@ object ToolRegistry {
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
-            "manage_whatsapp_chat" -> AppCommand(AppCommand.WHATSAPP_CHAT_ACTION, mapOf("target" to args.getString("target"), "action" to args.getString("action").lowercase()))
+            "manage_whatsapp_chat" -> AppCommand(AppCommand.WHATSAPP_CHAT_ACTION, mapOf("target" to args.getString("target"), "action" to args.getString("action").lowercase(), "limit" to args.optString("limit", "3")))
             "set_flashlight" -> AppCommand(if (args.getBoolean("enabled")) AppCommand.FLASHLIGHT_ON else AppCommand.FLASHLIGHT_OFF)
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
