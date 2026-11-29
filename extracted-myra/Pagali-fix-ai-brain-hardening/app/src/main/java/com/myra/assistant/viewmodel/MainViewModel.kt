@@ -513,7 +513,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         latestUserUtterance = text
         viewModelScope.launch {
-            myraRepo.addChatMessage(text, isUser = true, source = "text")
+            myraRepo.addChatMessage(safeChatHistoryText(text), isUser = true, source = "text")
 
             if (handlePendingWhatsAppConfirmation(text)) return@launch
 
@@ -586,6 +586,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * WhatsApp message bodies are transient task data. Keep a safe event label in
+     * chat history instead of persisting the dictated body or its read-back.
+     */
+    private fun safeChatHistoryText(rawText: String): String {
+        val parsedAsWhatsAppSend = runCatching { CommandParser.parse(rawText) }
+            .getOrNull()?.type == AppCommand.WHATSAPP_MSG
+        val mentionsWhatsApp = Regex(
+            """(?i)(whats\s*app|व्हाट्स.?एप|व्हाट्सऐप|व्हाट्सएप)""",
+        ).containsMatchIn(rawText)
+        val containsSendIntent = Regex(
+            """(?i)(send|message|msg|text|bhej|bhejna|bhejdo|bolo|bolna|kaho|लिख|भेज|बोल|कह)""",
+        ).containsMatchIn(rawText)
+        return if (parsedAsWhatsAppSend || (mentionsWhatsApp && containsSendIntent)) {
+            "WhatsApp message request (message body not stored)."
+        } else {
+            rawText
+        }
+    }
+
     private fun flushTranscriptBuffers() {
         val userText: String
         val myraText: String
@@ -601,7 +621,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (userText.isNotEmpty()) {
                 latestUserUtterance = userText
-                myraRepo.addChatMessage(userText, isUser = true, source = "voice")
+                myraRepo.addChatMessage(safeChatHistoryText(userText), isUser = true, source = "voice")
                 if (!handlePendingWhatsAppConfirmation(userText)) {
                     val parsed = CommandParser.parse(userText)
                     if (parsed != null) {
@@ -611,7 +631,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (myraText.isNotEmpty()) {
-                myraRepo.addChatMessage(myraText, isUser = false, source = "voice")
+                val isWhatsAppReadback = pendingWhatsAppMessage != null &&
+                    lastPromptedWhatsAppMessage == pendingWhatsAppMessage &&
+                    Regex("""(?i)(whats\s*app|व्हाट्स.?एप|व्हाट्सऐप|व्हाट्सएप)""").containsMatchIn(myraText)
+                val historyText = if (isWhatsAppReadback) {
+                    "WhatsApp message read back for confirmation (message body not stored)."
+                } else {
+                    safeChatHistoryText(myraText)
+                }
+                myraRepo.addChatMessage(historyText, isUser = false, source = "voice")
             }
         }
     }
