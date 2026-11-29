@@ -17,7 +17,6 @@ import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.telecom.TelecomManager
-import android.telecom.PhoneAccount
 import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
@@ -364,7 +363,7 @@ class AndroidToolsExecutor(
         val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return null
         return telecom.callCapablePhoneAccounts.firstOrNull { handle ->
             runCatching {
-                telecom.getPhoneAccount(handle)?.extras?.getInt(PhoneAccount.EXTRA_SUBSCRIPTION_ID, SubscriptionManager.INVALID_SUBSCRIPTION_ID) == subscription.subscriptionId
+                telecom.getPhoneAccount(handle)?.extras?.getInt(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, SubscriptionManager.INVALID_SUBSCRIPTION_ID) == subscription.subscriptionId
             }.getOrDefault(false)
         }
     }
