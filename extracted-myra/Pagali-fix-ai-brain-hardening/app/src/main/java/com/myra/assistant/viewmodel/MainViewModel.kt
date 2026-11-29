@@ -100,7 +100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val outputTranscriptBuffer = StringBuilder()
     private var hasSentGreetingThisSession = false
     private var callSpeechRecognizer: SpeechRecognizer? = null
-    private data class PendingWhatsAppMessage(val target: String, val message: String)
+    private data class PendingWhatsAppMessage(val target: String, val message: String, val createdAtMs: Long = System.currentTimeMillis())
     private var pendingWhatsAppMessage: PendingWhatsAppMessage? = null
     private var lastPromptedWhatsAppMessage: PendingWhatsAppMessage? = null
     private val commandExecutionLock = Any()
@@ -845,6 +845,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Do not mistake the original request transcript for a reply to a prompt
         // that has not actually been queued to Gemini Live yet.
         if (lastPromptedWhatsAppMessage != pending) return false
+        if (System.currentTimeMillis() - pending.createdAtMs > 120_000L) {
+            pendingWhatsAppMessage = null
+            lastPromptedWhatsAppMessage = null
+            myraRepo.addChatMessage("WhatsApp confirmation का समय समाप्त हो गया। सुरक्षा के लिए कोई message नहीं भेजा गया।", isUser = false, source = "local_tool")
+            return true
+        }
         if (WhatsAppConfirmationPolicy.isNegative(spokenText)) {
             pendingWhatsAppMessage = null
             lastPromptedWhatsAppMessage = null
