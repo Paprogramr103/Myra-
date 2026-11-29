@@ -73,10 +73,14 @@ class AndroidToolsExecutor(
                 index = command.params["index"]?.toIntOrNull() ?: 0,
                 message = command.params["message"].orEmpty(),
             )
-            AppCommand.WHATSAPP_MSG -> openWhatsApp(
-                target = command.params["target"].orEmpty(),
-                message = command.params["message"].orEmpty(),
-            )
+            AppCommand.WHATSAPP_MSG -> if (command.params["confirmedByUser"] == "true") {
+                openWhatsApp(
+                    target = command.params["target"].orEmpty(),
+                    message = command.params["message"].orEmpty(),
+                )
+            } else {
+                ToolExecutionResult(false, "WhatsApp send blocked: explicit MYRA confirmation is required first.")
+            }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
             AppCommand.WHATSAPP_CALL -> openWhatsApp(
                 target = command.params["target"].orEmpty(),
