@@ -67,6 +67,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.UUID
 
 data class MainUiState(
     val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
@@ -873,8 +874,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val target = command.params["target"].orEmpty().trim()
         val message = command.params["message"].orEmpty().trim()
         if (target.isBlank() || message.isBlank() || geminiLive?.isConnected() != true) return
-        val candidate = PendingWhatsAppMessage(target, message)
-        if (pendingWhatsAppMessage != candidate || lastPromptedWhatsAppMessage == candidate) return
+        val candidate = pendingWhatsAppMessage ?: return
+        if (candidate.target != target || candidate.message != message || lastPromptedWhatsAppMessage == candidate) return
         val queued = geminiLive?.sendText("Read this WhatsApp message aloud exactly as written. Say in Hindi: 'मैं $target को WhatsApp पर यह मैसेज भेजने जा रही हूँ: $message। क्या भेज दूँ? हाँ या नहीं बोलिए।' Do not call any tool or open WhatsApp yet; wait for explicit confirmation.") == true
         if (queued) lastPromptedWhatsAppMessage = candidate
     }
