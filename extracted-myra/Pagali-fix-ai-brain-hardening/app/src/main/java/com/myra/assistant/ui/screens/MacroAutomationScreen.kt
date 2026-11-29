@@ -41,7 +41,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
     var macroNames by remember { mutableStateOf(AccessibilityHelperService.instance?.availableMacroNames().orEmpty()) }
     var recording by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroRecording() == true) }
     var pendingReplay by remember { mutableStateOf<String?>(null) }
-    var status by remember { mutableStateOf("Macros are stored temporarily in memory on this device.") }
+    var status by remember { mutableStateOf("Macros are saved privately on this device and restored when MYRA Accessibility reconnects.") }
     val accessibilityEnabled = AccessibilityHelperService.isEnabled(context)
 
     fun refresh() {
@@ -119,7 +119,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                     enabled = recording,
                     onClick = {
                         val saved = AccessibilityHelperService.instance?.stopMacroRecording() == true
-                        status = if (saved) "Macro saved in memory." else "No safe actions were recorded."
+                        status = if (saved) "Macro saved on this device." else "No safe actions were recorded, or device storage could not save the macro."
                         refresh()
                     },
                 ) { Text("Stop") }
@@ -153,7 +153,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(2.dp))
         Text(
-            "Safety: up to 30 steps per macro; max 10 macros. Playback is bound to the original app and stops if that app changes. Macros are temporary and are lost when the service/app process restarts.",
+            "Safety: up to 30 steps per macro; max 10 macros. Safe click labels, scrolling and Back actions are stored in MYRA private app storage. Playback is bound to the original app and stops if that app changes. Text entry and sensitive actions are not recorded.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
