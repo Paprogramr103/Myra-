@@ -70,7 +70,7 @@ class AccessibilityHelperService : AccessibilityService() {
 
     private fun persistSavedMacros(): Boolean {
         val array = JSONArray()
-        savedMacros.entries.takeLast(MAX_SAVED_MACROS).forEach { (name, macro) ->
+        savedMacros.entries.toList().takeLast(MAX_SAVED_MACROS).forEach { (name, macro) ->
             val steps = JSONArray()
             macro.second.take(maxMacroSteps).forEach { step ->
                 steps.put(JSONObject().put("action", step.action).put("value", step.value.take(120)))
