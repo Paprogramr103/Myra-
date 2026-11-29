@@ -73,13 +73,17 @@ class AndroidToolsExecutor(
                 index = command.params["index"]?.toIntOrNull() ?: 0,
                 message = command.params["message"].orEmpty(),
             )
-            AppCommand.WHATSAPP_MSG -> if (command.params["confirmedByUser"] == "true") {
-                openWhatsApp(
-                    target = command.params["target"].orEmpty(),
-                    message = command.params["message"].orEmpty(),
-                )
-            } else {
-                ToolExecutionResult(false, "WhatsApp send blocked: explicit MYRA confirmation is required first.")
+            AppCommand.WHATSAPP_MSG -> {
+                val taskId = command.params["taskId"].orEmpty()
+                val confirmedTaskId = command.params["confirmedTaskId"].orEmpty()
+                if (taskId.isNotBlank() && taskId == confirmedTaskId) {
+                    openWhatsApp(
+                        target = command.params["target"].orEmpty(),
+                        message = command.params["message"].orEmpty(),
+                    )
+                } else {
+                    ToolExecutionResult(false, "WhatsApp send blocked: confirmation is not bound to this exact task.")
+                }
             }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
             AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty(), command.params["limit"]?.toIntOrNull() ?: 3)
