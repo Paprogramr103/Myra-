@@ -596,13 +596,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mentionsWhatsApp = Regex(
             """(?i)(whats\s*app|व्हाट्स.?एप|व्हाट्सऐप|व्हाट्सएप)""",
         ).containsMatchIn(rawText)
+        val isWhatsAppReadback = rawText.contains("दिखाई दे रहे संदेश:") ||
+            rawText.contains("visible messages in that opened chat", ignoreCase = true)
         val containsWhatsAppContent = Regex(
             """(?i)(send|message|msg|text|bhej|bhejna|bhejdo|bolo|bolna|kaho|notification|preview|unread|लिख|भेज|बोल|कह|मैसेज|संदेश|नया संदेश)""",
         ).containsMatchIn(rawText)
-        return if (parsedAsWhatsAppSend || (mentionsWhatsApp && containsWhatsAppContent)) {
-            "WhatsApp message request (message body not stored)."
-        } else {
-            rawText
+        return when {
+            isWhatsAppReadback -> "WhatsApp chat read (message content not stored)."
+            parsedAsWhatsAppSend || (mentionsWhatsApp && containsWhatsAppContent) ->
+                "WhatsApp message request (message body not stored)."
+            else -> rawText
         }
     }
 
