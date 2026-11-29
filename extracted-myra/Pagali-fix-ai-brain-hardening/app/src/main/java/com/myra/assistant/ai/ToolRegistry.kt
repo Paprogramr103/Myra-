@@ -152,10 +152,10 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_creative_studio",
-            description = "Open MYRA Creative Studio. When the user asks you to create a greeting card or a sketch/image from spoken text, pass the complete user request in prompt and choose mode GREETING or SKETCH; MYRA will generate the image using the user's saved Gemini API key. For photo enhancement choose mode ENHANCE and ask the user to select a gallery photo. Do not invent message text or claim success before generation completes.",
+            description = "Open MYRA Creative Studio. For greeting cards choose GREETING; for pencil sketches choose SKETCH; for any other original image, poster, illustration or phone wallpaper choose CREATE. Always pass the complete user request in prompt. For photo enhancement choose ENHANCE; the user can ask MYRA to find the newest gallery photo or choose one manually. MYRA must not upload any photo until the user taps Generate/Enhance. Use the saved Gemini API key and never claim success before generation completes.",
             commandType = AppCommand.CREATIVE_STUDIO,
             parameters = mapOf(
-                "mode" to ("STRING" to "GREETING, SKETCH, or ENHANCE"),
+                "mode" to ("STRING" to "GREETING, SKETCH, ENHANCE, or CREATE"),
                 "prompt" to ("STRING" to "The exact image/card/sketch description or greeting message spoken by the user"),
             ),
         ),
