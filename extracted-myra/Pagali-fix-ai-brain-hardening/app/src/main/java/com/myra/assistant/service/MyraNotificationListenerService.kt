@@ -81,11 +81,19 @@ class MyraNotificationListenerService : NotificationListenerService() {
         )
         val current = _recentNotifications.value.filterNot { it.key == summary.key }
         _recentNotifications.value = (listOf(summary) + current).take(20)
+
+        if (WhatsAppNotificationReader.supports(sbn.packageName)) {
+            WhatsAppNotificationReader.fromNotification(sbn, summary)?.let { preview ->
+                val existing = _whatsappUnreadPreviews.value.filterNot { it.notificationKey == preview.notificationKey }
+                _whatsappUnreadPreviews.value = (listOf(preview) + existing).take(50)
+            }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null) return
         _recentNotifications.value = _recentNotifications.value.filterNot { it.key == sbn.key }
+        _whatsappUnreadPreviews.value = _whatsappUnreadPreviews.value.filterNot { it.notificationKey == sbn.key }
     }
 
     companion object {
@@ -100,10 +108,21 @@ class MyraNotificationListenerService : NotificationListenerService() {
         private val _recentNotifications = MutableStateFlow<List<NotificationSummary>>(emptyList())
         val recentNotifications: StateFlow<List<NotificationSummary>> = _recentNotifications.asStateFlow()
 
+        private val _whatsappUnreadPreviews = MutableStateFlow<List<WhatsAppUnreadPreview>>(emptyList())
+        val whatsappUnreadPreviews: StateFlow<List<WhatsAppUnreadPreview>> = _whatsappUnreadPreviews.asStateFlow()
+
+        fun clearWhatsAppConversation(conversation: String) {
+            val key = conversation.trim()
+            if (key.isBlank()) return
+            _whatsappUnreadPreviews.value = _whatsappUnreadPreviews.value.filterNot { it.conversation.equals(key, true) }
+        }
+
         /** Snapshot of visible WhatsApp notification previews only; never persisted. */
         fun whatsappUnreadNotifications(): List<NotificationSummary> = _recentNotifications.value
             .filter { it.packageName == "com.whatsapp" || it.packageName == "com.whatsapp.w4b" }
             .sortedByDescending { it.timestamp }
+
+        fun whatsappUnreadPreviews(): List<WhatsAppUnreadPreview> = _whatsappUnreadPreviews.value.sortedByDescending { it.timestamp }
 
         fun dismissOtpAlert() {
             _ephemeralOtpAlert.value = null
