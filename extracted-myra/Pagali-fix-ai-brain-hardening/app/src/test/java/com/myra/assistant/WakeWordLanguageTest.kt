@@ -1,7 +1,10 @@
 package com.myra.assistant
 
+import com.myra.assistant.service.isWakePhraseTranscript
 import com.myra.assistant.service.nextWakeRecognitionLanguage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WakeWordLanguageTest {
@@ -10,5 +13,30 @@ class WakeWordLanguageTest {
         assertEquals("hi-IN", nextWakeRecognitionLanguage("en-IN"))
         assertEquals("en-IN", nextWakeRecognitionLanguage("hi-IN"))
         assertEquals("en-IN", nextWakeRecognitionLanguage("unknown"))
+    }
+
+    @Test
+    fun recognizesHindiWakePhrases() {
+        assertTrue(isWakePhraseTranscript("हे मायरा"))
+        assertTrue(isWakePhraseTranscript("सुनो मायरा"))
+        assertTrue(isWakePhraseTranscript("हाय मयरा"))
+    }
+
+    @Test
+    fun recognizesEnglishWakePhrasesWhenModelReturnsEnglishWords() {
+        assertTrue(isWakePhraseTranscript("hey myra"))
+        assertTrue(isWakePhraseTranscript("hello mayra"))
+    }
+
+    @Test
+    fun rejectsNameWithoutCallWordAndCallWordWithoutName() {
+        assertFalse(isWakePhraseTranscript("मायरा"))
+        assertFalse(isWakePhraseTranscript("हे दोस्त"))
+    }
+
+    @Test
+    fun rejectsSubstringFalsePositives() {
+        assertFalse(isWakePhraseTranscript("this is myra"))
+        assertFalse(isWakePhraseTranscript("say hi everyone"))
     }
 }
