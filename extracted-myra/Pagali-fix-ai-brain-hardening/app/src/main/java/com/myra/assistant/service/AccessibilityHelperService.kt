@@ -518,26 +518,47 @@ class AccessibilityHelperService : AccessibilityService() {
      * Long-presses one exact visible chat row, then lets the caller inspect the
      * resulting menu for a Mark as read action. Ambiguous/partial name matches fail.
      */
-    fun selectExactWhatsAppChatRowForMenu(target: String): Boolean {
+    fun hasWhatsAppUserActionGate(): Boolean {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
-        val expected = target.trim().replace(Regex("""\s+"""), " ").lowercase()
-        if (expected.isBlank()) return false
-        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").trim().replace(Regex("""\s+"""), " ").lowercase()
-            if (node.isVisibleToUser && label == expected) return node
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i) ?: continue
-                find(child)?.let { return it }
-            }
-            return null
+        var blocked = false
+        fun inspect(node: AccessibilityNodeInfo) {
+            if (blocked) return
+            val label = listOf(node.text?.toString(), node.contentDescription?.toString(), node.hintText?.toString())
+                .filterNotNull().joinToString(" ").lowercase()
+            val warning = listOf(
+                "verify your phone number", "enter code", "two-step verification",
+                "restore from backup", "report spam", "account may be at risk",
+                "verification code", "phone number", "enter your pin",
+                "फोन नंबर सत्यापित", "कोड दर्ज", "पिन दर्ज", "बैकअप बहाल",
+            ).any { label.contains(it) }
+            if (node.isPassword || warning) blocked = true
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::inspect)
         }
-        val match = find(root) ?: return false
-        var candidate: AccessibilityNodeInfo? = match
+        inspect(root)
+        return blocked
+    }
+
+    fun selectExactWhatsAppChatRowForMenu(target: String): Boolean {
+        val expected = target.trim().replace(Regex("""\\s+"""), " ").lowercase()
+        if (expected.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val startVersion = whatsappUiEventVersion
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun find(node: AccessibilityNodeInfo) {
+            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().joinToString(" ").trim().replace(Regex("""\\s+"""), " ").lowercase()
+            if (node.isVisibleToUser && label == expected) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::find)
+        }
+        find(root)
+        if (matches.size != 1 || whatsappUiEventVersion != startVersion) return false
+        var candidate: AccessibilityNodeInfo? = matches.single()
         var depth = 0
         while (candidate != null && depth < 5) {
             if (candidate.isVisibleToUser && candidate.isEnabled && candidate.isLongClickable) {
+                if (whatsappUiEventVersion != startVersion || !candidate.refresh()) return false
                 return candidate.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
             }
             candidate = candidate.parent
@@ -546,7 +567,6 @@ class AccessibilityHelperService : AccessibilityService() {
         return false
     }
 
-    /** Freshly resolves the WhatsApp search control; no coordinates or stale nodes are accepted. */
     fun focusWhatsAppSearchField(): Boolean {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
