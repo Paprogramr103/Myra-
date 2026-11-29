@@ -611,7 +611,8 @@ class AccessibilityHelperService : AccessibilityService() {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, safeQuery)
         }
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        return ok && rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+        val currentPackage = rootInActiveWindow?.packageName?.toString()
+        return ok && (currentPackage == "com.whatsapp" || currentPackage == "com.whatsapp.w4b")
     }
 
     /** Opens only one exact visible result after a fresh tree capture; ambiguity fails closed. */
