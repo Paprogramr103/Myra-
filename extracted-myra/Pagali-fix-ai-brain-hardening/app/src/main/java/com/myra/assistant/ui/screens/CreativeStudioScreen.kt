@@ -46,7 +46,12 @@ import kotlin.math.min
 private enum class StudioMode { ENHANCE, GREETING, SKETCH }
 
 @Composable
-fun CreativeStudioScreen(apiKey: String, onBack: () -> Unit) {
+fun CreativeStudioScreen(
+    apiKey: String,
+    initialPrompt: String = "",
+    initialMode: String = "SKETCH",
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(StudioMode.ENHANCE) }
@@ -58,6 +63,50 @@ fun CreativeStudioScreen(apiKey: String, onBack: () -> Unit) {
     var status by remember { mutableStateOf("अपनी फोटो चुनें या शुभकामना लिखें।") }
     var generatedDescription by remember { mutableStateOf<String?>(null) }
     val imageService = remember { GeminiImageGenerationService() }
+
+    LaunchedEffect(initialPrompt, initialMode) {
+        if (initialPrompt.isNotBlank()) {
+            val requestedMode = when (initialMode.uppercase()) {
+                "GREETING" -> StudioMode.GREETING
+                "ENHANCE" -> StudioMode.ENHANCE
+                else -> StudioMode.SKETCH
+            }
+            mode = requestedMode
+            when (requestedMode) {
+                StudioMode.GREETING -> greeting = initialPrompt
+                StudioMode.SKETCH -> sketchPrompt = initialPrompt
+                StudioMode.ENHANCE -> Unit
+            }
+            if (requestedMode == StudioMode.ENHANCE) {
+                status = "फोटो चुनें; फिर Gemini AI उसे बेहतर करेगा।"
+            } else {
+                busy = true
+                status = "आपके बोले हुए अनुरोध से Gemini AI तस्वीर बना रहा है…"
+                try {
+                    val prompt = if (requestedMode == StudioMode.GREETING) {
+                        "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"$initialPrompt\". Use elegant festive artwork, tasteful colors and readable typography. Do not translate, paraphrase or add text. No watermark. Portrait card."
+                    } else {
+                        "Create an original hand-drawn pencil sketch based on this description: $initialPrompt. Use refined graphite linework, subtle cross-hatching and a clean paper background. No captions or watermark."
+                    }
+                    val generated = withContext(Dispatchers.IO) {
+                        imageService.generate(
+                            apiKey = apiKey,
+                            prompt = prompt,
+                            aspectRatio = if (requestedMode == StudioMode.GREETING) "4:5" else "3:4",
+                        )
+                    }
+                    result = generated.bitmap
+                    generatedDescription = generated.description
+                    status = "आपकी AI तस्वीर तैयार है। Save दबाकर गैलरी में रखें।"
+                } catch (error: Exception) {
+                    status = error.message ?: "Gemini image generation विफल हुआ।"
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
