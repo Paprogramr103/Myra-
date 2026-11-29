@@ -196,7 +196,7 @@ class AndroidToolsExecutor(
         return when (action) {
             "open", "search" -> ToolExecutionResult(true, "'$cleanTarget' की exact WhatsApp chat खुल गई।")
             "read" -> {
-                val visibleText = accessibility.readVisibleWhatsAppChat()
+                val visibleText = accessibility.readVisibleWhatsAppChat(maxMessages = 3)
                     ?: return ToolExecutionResult(false, "Chat खुली है, लेकिन WhatsApp ने पढ़ने योग्य visible messages उपलब्ध नहीं कराए।")
                 ToolExecutionResult(true, "खुली हुई '$cleanTarget' chat के केवल दिखाई दे रहे संदेश: $visibleText")
             }
