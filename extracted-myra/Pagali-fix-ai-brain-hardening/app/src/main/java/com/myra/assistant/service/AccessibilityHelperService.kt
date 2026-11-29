@@ -540,7 +540,7 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     fun selectExactWhatsAppChatRowForMenu(target: String): Boolean {
-        val expected = target.trim().replace(Regex("""\\s+"""), " ").lowercase()
+        val expected = target.trim().replace(Regex("""\s+"""), " ").lowercase()
         if (expected.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
@@ -548,7 +548,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val matches = mutableListOf<AccessibilityNodeInfo>()
         fun find(node: AccessibilityNodeInfo) {
             val label = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").trim().replace(Regex("""\\s+"""), " ").lowercase()
+                .filterNotNull().joinToString(" ").trim().replace(Regex("""\s+"""), " ").lowercase()
             if (node.isVisibleToUser && label == expected) matches += node
             for (i in 0 until node.childCount) node.getChild(i)?.let(::find)
         }
