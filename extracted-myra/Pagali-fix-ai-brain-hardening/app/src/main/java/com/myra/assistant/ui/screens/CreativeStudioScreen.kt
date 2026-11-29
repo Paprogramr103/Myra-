@@ -1,7 +1,9 @@
 package com.myra.assistant.ui.screens
 
 import com.myra.assistant.ai.GeminiImageGenerationService
+import android.Manifest
 import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -14,6 +16,7 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -43,7 +46,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-private enum class StudioMode { ENHANCE, GREETING, SKETCH }
+private enum class StudioMode { ENHANCE, GREETING, SKETCH, CREATE }
 
 @Composable
 fun CreativeStudioScreen(
@@ -63,6 +66,58 @@ fun CreativeStudioScreen(
     var status by remember { mutableStateOf("अपनी फोटो चुनें या शुभकामना लिखें।") }
     var generatedDescription by remember { mutableStateOf<String?>(null) }
     val imageService = remember { GeminiImageGenerationService() }
+    fun galleryReadPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+        )
+        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+    fun hasGalleryReadAccess(): Boolean = when {
+        Build.VERSION.SDK_INT >= 34 ->
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+        Build.VERSION.SDK_INT >= 33 ->
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+        else -> ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+    fun loadNewestGalleryPhoto() {
+        scope.launch {
+            busy = true
+            status = "गैलरी में सबसे नई उपलब्ध फोटो ढूँढ़ रही हूँ…"
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val projection = arrayOf(MediaStore.Images.Media._ID)
+                    context.contentResolver.query(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        projection,
+                        null,
+                        null,
+                        "${MediaStore.Images.Media.DATE_ADDED} DESC",
+                    )?.use { cursor ->
+                        if (!cursor.moveToFirst()) null else {
+                            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID))
+                            val uri = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toString())
+                            decodeGalleryBitmap(context, uri)
+                        }
+                    }
+                }.getOrNull()
+            }
+            source = loaded
+            result = null
+            generatedDescription = null
+            status = if (loaded != null) "गैलरी की सबसे नई उपलब्ध फोटो मिल गई। मूल फोटो सुरक्षित है; Enhance दबाने पर ही Gemini को भेजी जाएगी।"
+                else "कोई उपलब्ध फोटो नहीं मिली। अनुमति जाँचें या गैलरी से फोटो चुनें।"
+            busy = false
+        }
+    }
+    val galleryPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.any { it } || hasGalleryReadAccess()) loadNewestGalleryPhoto()
+        else status = "फोटो पढ़ने की अनुमति नहीं मिली। आप गैलरी से एक फोटो चुन सकते हैं।"
+    }
 
     LaunchedEffect(initialPrompt, initialMode) {
         if (initialPrompt.isNotBlank()) {
@@ -76,6 +131,7 @@ fun CreativeStudioScreen(
                 StudioMode.GREETING -> greeting = initialPrompt
                 StudioMode.SKETCH -> sketchPrompt = initialPrompt
                 StudioMode.ENHANCE -> Unit
+                StudioMode.CREATE -> sketchPrompt = initialPrompt
             }
             if (requestedMode == StudioMode.ENHANCE) {
                 status = "फोटो चुनें; फिर Gemini AI उसे बेहतर करेगा।"
@@ -140,12 +196,13 @@ fun CreativeStudioScreen(
                 FilterChip(
                     selected = mode == item,
                     onClick = { mode = item; result = null; generatedDescription = null },
-                    label = { Text(when(item) { StudioMode.ENHANCE -> "Photo"; StudioMode.GREETING -> "Greeting"; StudioMode.SKETCH -> "Sketch" }) },
+                    label = { Text(when(item) { StudioMode.ENHANCE -> "Photo"; StudioMode.GREETING -> "Greeting"; StudioMode.SKETCH -> "Sketch"; StudioMode.CREATE -> "Create" }) },
                     leadingIcon = {
                         Icon(when(item) {
                             StudioMode.ENHANCE -> Icons.Default.AutoAwesome
                             StudioMode.GREETING -> Icons.Default.CardGiftcard
                             StudioMode.SKETCH -> Icons.Default.Brush
+                            StudioMode.CREATE -> Icons.Default.Image
                         }, contentDescription = null)
                     },
                 )
@@ -153,23 +210,42 @@ fun CreativeStudioScreen(
         }
 
         when (mode) {
-            StudioMode.ENHANCE, StudioMode.SKETCH -> {
-                OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Image, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (source == null) "गैलरी से फोटो चुनें (स्केच के लिए वैकल्पिक)" else "दूसरी फोटो चुनें")
+            StudioMode.ENHANCE, StudioMode.SKETCH, StudioMode.CREATE -> {
+                if (mode == StudioMode.ENHANCE) {
+                    OutlinedButton(
+                        onClick = {
+                            if (hasGalleryReadAccess()) loadNewestGalleryPhoto()
+                            else galleryPermissionLauncher.launch(galleryReadPermissions())
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("गैलरी की सबसे नई फोटो ढूँढ़ें")
+                    }
+                }
+                if (mode != StudioMode.CREATE) {
+                    OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Image, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (source == null) "गैलरी से फोटो चुनें" else "दूसरी फोटो चुनें")
+                    }
                 }
                 Text(
-                    if (mode == StudioMode.ENHANCE)
-                        "Gemini फोटो की रोशनी, रंग और बारीकियाँ बेहतर करेगा। मूल फोटो सुरक्षित रहेगी।"
-                    else "फोटो चुनें तो उसी का AI स्केच बनेगा। फोटो न चुनें तो नीचे लिखे विवरण से नई तस्वीर/स्केच बनेगा।",
+                    when (mode) {
+                        StudioMode.ENHANCE -> "Gemini फोटो की रोशनी, रंग और बारीकियाँ बेहतर करेगा। मूल फोटो सुरक्षित रहेगी।"
+                        StudioMode.SKETCH -> "फोटो चुनें तो उसी का AI स्केच बनेगा। फोटो न चुनें तो नीचे लिखे विवरण से स्केच बनेगा।"
+                        StudioMode.CREATE -> "अपनी कल्पना लिखें—MYRA पोस्टर, illustration, wallpaper या दूसरी original image बनाएगी।"
+                        else -> ""
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 source?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 340.dp)) }
-                if (mode == StudioMode.SKETCH) {
+                if (mode == StudioMode.SKETCH || mode == StudioMode.CREATE) {
                     OutlinedTextField(
                         value = sketchPrompt, onValueChange = { sketchPrompt = it },
-                        label = { Text("किस तरह का स्केच बनाएँ?") },
+                        label = { Text(if (mode == StudioMode.CREATE) "कैसी तस्वीर / पोस्टर / वॉलपेपर बनाएँ?" else "किस तरह का स्केच बनाएँ?") },
                         modifier = Modifier.fillMaxWidth(), minLines = 2,
                     )
                 }
@@ -179,6 +255,8 @@ fun CreativeStudioScreen(
                         val selectedMode = mode
                         val prompt = if (selectedMode == StudioMode.ENHANCE) {
                             "Edit and enhance the supplied photograph. Improve exposure, white balance, natural colors, fine detail and clarity. Preserve the original subject identity, facial features, pose, clothing, objects, composition and background. Do not add people or invented objects. Make a faithful realistic enhancement."
+                        } else if (selectedMode == StudioMode.CREATE) {
+                            "Create a polished original image from this complete creative brief: $sketchPrompt. Make thoughtful artistic choices, strong composition, coherent lighting, rich detail and professional finish. If it asks for a phone wallpaper, use a vertical composition with safe space for clock and icons. Do not add captions or watermarks unless requested."
                         } else if (input != null) {
                             "Turn the supplied photograph into a refined hand-drawn pencil sketch. Preserve subject identity, pose, proportions and key scene details. Use graphite lines, subtle cross-hatching and paper texture. No color, extra objects, captions or watermark. Style direction: $sketchPrompt"
                         } else {
@@ -208,11 +286,11 @@ fun CreativeStudioScreen(
                             }
                         }
                     },
-                    enabled = !busy && (mode == StudioMode.SKETCH || source != null),
+                    enabled = !busy && (mode == StudioMode.SKETCH || mode == StudioMode.CREATE || source != null),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (mode == StudioMode.ENHANCE) "Gemini AI से फोटो सुधारें" else "Gemini AI से स्केच बनाएँ") }
+                ) { Text(when (mode) { StudioMode.ENHANCE -> "Gemini AI से फोटो सुधारें"; StudioMode.CREATE -> "Gemini AI से तस्वीर बनाएँ"; else -> "Gemini AI से स्केच बनाएँ" }) }
                 if (mode == StudioMode.ENHANCE && source == null) {
-                    Text("पहले फोटो चुनना आवश्यक है।", style = MaterialTheme.typography.bodySmall)
+                    Text("पहले सबसे नई फोटो ढूँढ़ें या गैलरी से फोटो चुनें।", style = MaterialTheme.typography.bodySmall)
                 }
             }
             StudioMode.GREETING -> {
@@ -264,6 +342,7 @@ fun CreativeStudioScreen(
                             StudioMode.ENHANCE -> "MYRA_Enhanced"
                             StudioMode.GREETING -> "MYRA_Greeting"
                             StudioMode.SKETCH -> "MYRA_Sketch"
+                            StudioMode.CREATE -> "MYRA_Creative"
                         }
                         val saved = withContext(Dispatchers.IO) { saveToGallery(context, bitmap, name) }
                         status = if (saved != null) "गैलरी में सेव हो गया।" else "सेव नहीं हो सका। Android 10 या नया संस्करण आवश्यक है।"
@@ -282,6 +361,16 @@ fun CreativeStudioScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private fun decodeGalleryBitmap(context: android.content.Context, uri: Uri): Bitmap? {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+    var sample = 1
+    while (bounds.outWidth / sample > 1800 || bounds.outHeight / sample > 1800) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
 }
 
 private fun scaledCopy(input: Bitmap, maxSide: Int = 1600): Bitmap {
