@@ -512,11 +512,11 @@ class AccessibilityHelperService : AccessibilityService() {
     fun selectExactWhatsAppChatRowForMenu(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
-        val expected = target.trim().replace(Regex("""\\s+"""), " ").lowercase()
+        val expected = target.trim().replace(Regex("""\s+"""), " ").lowercase()
         if (expected.isBlank()) return false
         fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             val label = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").trim().replace(Regex("""\\s+"""), " ").lowercase()
+                .filterNotNull().joinToString(" ").trim().replace(Regex("""\s+"""), " ").lowercase()
             if (node.isVisibleToUser && label == expected) return node
             for (i in 0 until node.childCount) {
                 val child = node.getChild(i) ?: continue
