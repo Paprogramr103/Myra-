@@ -251,16 +251,7 @@ class WakeWordService : Service() {
         }
     }
 
-    private fun isHindiWakePhrase(raw: String): Boolean {
-        val text = raw.lowercase(java.util.Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        if (text.isBlank()) return false
-        val hasName = text.contains("मायरा") || text.contains("myra") || text.contains("mayra")
-        val hasCallWord = listOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello").any(text::contains)
-        return hasName && hasCallWord
-    }
+    private fun isHindiWakePhrase(raw: String): Boolean = isWakePhraseTranscript(raw)
 
     private fun acquireCpuWakeLock() {
         val powerManager = getSystemService(PowerManager::class.java)
@@ -420,3 +411,25 @@ class WakeWordService : Service() {
 /** Retained for compatibility with diagnostics/tests that used the earlier locale helper. */
 internal fun nextWakeRecognitionLanguage(current: String): String =
     if (current == "en-IN") "hi-IN" else "en-IN"
+
+
+/**
+ * Match complete recognized words only. Substring checks such as "hi" in "this"
+ * caused unrelated speech to be mistaken for a wake phrase.
+ *
+ * The bundled Vosk model is Hindi-only; English phrases remain best-effort.
+ */
+internal fun isWakePhraseTranscript(raw: String): Boolean {
+    val normalized = raw.lowercase(java.util.Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    if (normalized.isBlank()) return false
+
+    val words = normalized.split(' ').toSet()
+    val hasName = words.any { it in setOf("मायरा", "मयरा", "myra", "mayra") }
+    val hasCallWord = words.any {
+        it in setOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello")
+    }
+    return hasName && hasCallWord
+}
