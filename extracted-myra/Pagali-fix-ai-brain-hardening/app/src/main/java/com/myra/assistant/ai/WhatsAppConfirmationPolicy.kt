@@ -12,19 +12,19 @@ object WhatsAppConfirmationPolicy {
         "do not send", "never mind", "cancel", "cancel it", "रद्द", "रोक दो", "stop",
         "बदल दो", "badal do", "change it",
     )
-    private val affirmativePhrases = listOf(
+    private val affirmativePhrases = setOf(
         "haan", "हाँ", "जी हाँ", "जी हां", "yes", "okay", "ok", "ठीक है",
         "theek hai", "बिल्कुल", "bilkul", "send kar do", "bhej do", "भेज दो",
         "सेंड कर दो", "हाँ भेज दो", "हां भेज दो", "भेज दीजिए", "भेज देना",
+        "yes send it", "yes send", "haan bhej do", "haan bhej dijiye",
     )
     fun isNegative(spokenText: String): Boolean {
         val padded = " " + normalize(spokenText) + " "
         return negativePhrases.any { phrase -> padded.contains(" " + normalize(phrase) + " ") }
     }
     fun isAffirmative(spokenText: String): Boolean {
-        val padded = " " + normalize(spokenText) + " "
-        return negativePhrases.none { phrase -> padded.contains(" " + normalize(phrase) + " ") } &&
-            affirmativePhrases.any { phrase -> padded.contains(" " + normalize(phrase) + " ") }
+        val normalized = normalize(spokenText)
+        return normalized in affirmativePhrases.map(::normalize) && !isNegative(normalized)
     }
     private fun normalize(value: String): String = value.lowercase()
         .replace(Regex("""[,.!?।؛:]+"""), " ")
