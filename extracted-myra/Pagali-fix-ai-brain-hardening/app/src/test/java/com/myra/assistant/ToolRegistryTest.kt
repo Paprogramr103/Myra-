@@ -165,6 +165,22 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `maps WhatsApp chat read limit and rejects unsafe limits`() {
+        val command = ToolRegistry.toAppCommand(
+            "manage_whatsapp_chat",
+            JSONObject().put("target", "Papa").put("action", "read").put("limit", "3"),
+        )
+        assertEquals(AppCommand.WHATSAPP_CHAT_ACTION, command?.type)
+        assertEquals("3", command?.params?.get("limit"))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "manage_whatsapp_chat",
+                JSONObject().put("target", "Papa").put("action", "read").put("limit", "100"),
+            ),
+        )
+    }
+
+    @Test
     fun `maps read-only WhatsApp notification preview request`() {
         assertNull(ToolRegistry.validationError("read_whatsapp_unread", JSONObject()))
         val command = ToolRegistry.toAppCommand("read_whatsapp_unread", JSONObject())
