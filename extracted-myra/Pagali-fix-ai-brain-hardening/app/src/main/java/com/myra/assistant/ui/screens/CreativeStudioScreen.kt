@@ -134,21 +134,23 @@ fun CreativeStudioScreen(
                 StudioMode.CREATE -> sketchPrompt = initialPrompt
             }
             if (requestedMode == StudioMode.ENHANCE) {
-                status = "फोटो चुनें; फिर Gemini AI उसे बेहतर करेगा।"
+                status = "सबसे नई फोटो ढूँढ़ रही हूँ; अनुमति मिलने के बाद ही फोटो पढ़ी जाएगी।"
+                if (hasGalleryReadAccess()) loadNewestGalleryPhoto()
+                else galleryPermissionLauncher.launch(galleryReadPermissions())
             } else {
                 busy = true
                 status = "आपके बोले हुए अनुरोध से Gemini AI तस्वीर बना रहा है…"
                 try {
-                    val prompt = if (requestedMode == StudioMode.GREETING) {
-                        "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"$initialPrompt\". Use elegant festive artwork, tasteful colors and readable typography. Do not translate, paraphrase or add text. No watermark. Portrait card."
-                    } else {
-                        "Create an original hand-drawn pencil sketch based on this description: $initialPrompt. Use refined graphite linework, subtle cross-hatching and a clean paper background. No captions or watermark."
+                    val prompt = when (requestedMode) {
+                        StudioMode.GREETING -> "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"$initialPrompt\". Use elegant festive artwork, tasteful colors and readable typography. Do not translate, paraphrase or add text. No watermark. Portrait card."
+                        StudioMode.CREATE -> "Create a polished original image from this complete creative brief: $initialPrompt. Make thoughtful artistic choices, strong composition, coherent lighting, rich detail and professional finish. If this requests a phone wallpaper, compose vertically with safe space for clock and icons. No watermark."
+                        else -> "Create an original hand-drawn pencil sketch based on this description: $initialPrompt. Use refined graphite linework, subtle cross-hatching and a clean paper background. No captions or watermark."
                     }
                     val generated = withContext(Dispatchers.IO) {
                         imageService.generate(
                             apiKey = apiKey,
                             prompt = prompt,
-                            aspectRatio = if (requestedMode == StudioMode.GREETING) "4:5" else "3:4",
+                            aspectRatio = when (requestedMode) { StudioMode.GREETING -> "4:5"; StudioMode.CREATE -> if (initialPrompt.contains("wallpaper", true) || initialPrompt.contains("वॉलपेपर")) "9:16" else "3:4"; else -> "3:4" },
                         )
                     }
                     result = generated.bitmap
@@ -168,7 +170,7 @@ fun CreativeStudioScreen(
             scope.launch {
                 busy = true
                 val loaded = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    decodeGalleryBitmap(context, uri)
                 }
                 source = loaded
                 result = null
