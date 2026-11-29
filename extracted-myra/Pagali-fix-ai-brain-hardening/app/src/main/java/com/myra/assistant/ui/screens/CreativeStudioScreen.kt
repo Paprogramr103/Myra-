@@ -124,6 +124,7 @@ fun CreativeStudioScreen(
             val requestedMode = when (initialMode.uppercase()) {
                 "GREETING" -> StudioMode.GREETING
                 "ENHANCE" -> StudioMode.ENHANCE
+                "CREATE" -> StudioMode.CREATE
                 else -> StudioMode.SKETCH
             }
             mode = requestedMode
@@ -275,7 +276,7 @@ fun CreativeStudioScreen(
                                         apiKey = apiKey,
                                         prompt = prompt,
                                         source = input,
-                                        aspectRatio = if (selectedMode == StudioMode.ENHANCE) "4:3" else "3:4",
+                                        aspectRatio = when (selectedMode) { StudioMode.ENHANCE -> "4:3"; StudioMode.CREATE -> if (sketchPrompt.contains("wallpaper", true) || sketchPrompt.contains("वॉलपेपर")) "9:16" else "3:4"; else -> "3:4" },
                                     )
                                 }
                                 result = generated.bitmap
