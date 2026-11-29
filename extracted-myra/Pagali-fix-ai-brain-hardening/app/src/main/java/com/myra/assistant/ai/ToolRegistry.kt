@@ -152,8 +152,12 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_creative_studio",
-            description = "Open MYRA Creative Studio for on-device photo enhancement, greeting card creation, and photo-to-sketch tools. Tell the user to choose a photo or enter their greeting text; do not claim an AI-generated image from a text prompt unless an image generation provider is actually connected.",
+            description = "Open MYRA Creative Studio. When the user asks you to create a greeting card or a sketch/image from spoken text, pass the complete user request in prompt and choose mode GREETING or SKETCH; MYRA will generate the image using the user's saved Gemini API key. For photo enhancement choose mode ENHANCE and ask the user to select a gallery photo. Do not invent message text or claim success before generation completes.",
             commandType = AppCommand.CREATIVE_STUDIO,
+            parameters = mapOf(
+                "mode" to ("STRING" to "GREETING, SKETCH, or ENHANCE"),
+                "prompt" to ("STRING" to "The exact image/card/sketch description or greeting message spoken by the user"),
+            ),
         ),
         ToolDefinition(
             name = "open_barcode_scanner",
