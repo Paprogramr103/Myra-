@@ -52,6 +52,8 @@ class MyraEdgeLightingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Preserve the current MYRA Orb state when the user enables the overlay.
+        intent?.getStringExtra(EXTRA_STATE)?.let { currentState = it.uppercase() }
         try {
             val notification = buildNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
