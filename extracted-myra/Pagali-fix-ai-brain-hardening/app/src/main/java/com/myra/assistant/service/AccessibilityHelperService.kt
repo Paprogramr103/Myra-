@@ -23,6 +23,7 @@ class AccessibilityHelperService : AccessibilityService() {
     private val recordedSteps = mutableListOf<MacroStep>()
     private var recordingMacro = false
     private var replayingMacro = false
+    @Volatile private var whatsappUiEventVersion: Long = 0L
     private var macroName: String = ""
     private var macroPackage: String = ""
     private var pendingMacroName: String? = null
@@ -215,6 +216,9 @@ class AccessibilityHelperService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        if (event.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")) {
+            whatsappUiEventVersion++
+        }
         if (recordingMacro && !replayingMacro) {
             val eventPackage = event.packageName?.toString().orEmpty()
             if (eventPackage.isNotBlank() && eventPackage != packageName) {
@@ -536,6 +540,86 @@ class AccessibilityHelperService : AccessibilityService() {
         }
         return false
     }
+
+    /** Freshly resolves the WhatsApp search control; no coordinates or stale nodes are accepted. */
+    fun focusWhatsAppSearchField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val startVersion = whatsappUiEventVersion
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled) {
+                val label = listOf(node.text?.toString(), node.contentDescription?.toString(), node.hintText?.toString())
+                    .filterNotNull().joinToString(" ").lowercase()
+                val id = node.viewIdResourceName.orEmpty().substringAfterLast("/")
+                if (id.contains("search", true) || label == "search" || label.contains("search chats") ||
+                    label == "खोजें" || label.contains("चैट खोजें")) candidates += node
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        visit(root)
+        val node = candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull() ?: return false
+        if (whatsappUiEventVersion != startVersion || !node.refresh() || !node.isVisibleToUser || !node.isEnabled) return false
+        return if (node.isEditable) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        else clickNodeOrParent(node)
+    }
+
+    /** Called after the search field was focused and the UI had time to settle. */
+    fun typeWhatsAppSearchQuery(query: String): Boolean {
+        val safeQuery = query.trim().take(100)
+        if (safeQuery.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword) {
+                val label = listOf(node.hintText?.toString(), node.viewIdResourceName.orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(" ").lowercase()
+                if (label.contains("search") || label.contains("खोज")) candidates += node
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        visit(root)
+        val node = candidates.singleOrNull() ?: return false
+        if (!node.refresh() || !node.isVisibleToUser || !node.isEnabled || !node.isEditable || node.isPassword) return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, safeQuery)
+        }
+        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        return ok && rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+    }
+
+    /** Opens only one exact visible result after a fresh tree capture; ambiguity fails closed. */
+    fun openExactWhatsAppSearchResult(target: String): Boolean {
+        val expected = target.trim().replace(Regex("""\\s+"""), " ").lowercase()
+        if (expected.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val startVersion = whatsappUiEventVersion
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo) {
+            val text = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().joinToString(" ").trim().replace(Regex("""\\s+"""), " ").lowercase()
+            if (node.isVisibleToUser && text == expected) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        visit(root)
+        if (matches.size != 1 || whatsappUiEventVersion != startVersion) return false
+        var node: AccessibilityNodeInfo? = matches.single()
+        var depth = 0
+        while (node != null && depth < 6) {
+            if (node.isVisibleToUser && node.isEnabled && node.isClickable) {
+                if (whatsappUiEventVersion != startVersion || !node.refresh()) return false
+                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            node = node.parent
+            depth++
+        }
+        return false
+    }
+
+    fun isWhatsAppForeground(): Boolean =
+        rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
 
     fun typeText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
