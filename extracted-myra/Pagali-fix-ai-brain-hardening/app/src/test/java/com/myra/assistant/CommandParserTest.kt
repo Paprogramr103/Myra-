@@ -112,6 +112,12 @@ class CommandParserTest {
     }
 
     @Test
+    fun `parses visible social screen read requests`() {
+        assertEquals(AppCommand.SOCIAL_READ_SCREEN, CommandParser.parse("read social screen")?.type)
+        assertEquals(AppCommand.SOCIAL_READ_SCREEN, CommandParser.parse("इंस्टाग्राम स्क्रीन पढ़ो")?.type)
+    }
+
+    @Test
     fun `parses guarded social post Like requests in Hindi and English`() {
         assertEquals(AppCommand.SOCIAL_LIKE_POST, CommandParser.parse("like this post")?.type)
         assertEquals(AppCommand.SOCIAL_LIKE_POST, CommandParser.parse("post like karo")?.type)

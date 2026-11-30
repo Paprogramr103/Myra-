@@ -128,6 +128,15 @@ object CommandParser {
             if (dest.isNotEmpty()) return AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to dest))
         }
 
+        if (
+            lower.contains("read social screen") || lower.contains("what is on instagram") ||
+            lower.contains("what is on facebook") || lower.contains("screen pe kya hai") ||
+            lower.contains("screen par kya hai") || lower.contains("स्क्रीन पर क्या है") ||
+            lower.contains("इंस्टाग्राम स्क्रीन पढ़ो") || lower.contains("फेसबुक स्क्रीन पढ़ो")
+        ) {
+            return AppCommand(AppCommand.SOCIAL_READ_SCREEN)
+        }
+
         // Social-media Like is deliberately limited to the one unambiguous visible Like control.
         if (
             lower.contains("like this post") || lower.contains("like the post") ||

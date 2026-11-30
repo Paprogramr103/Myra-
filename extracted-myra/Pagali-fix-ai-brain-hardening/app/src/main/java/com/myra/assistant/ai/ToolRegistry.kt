@@ -34,6 +34,11 @@ object ToolRegistry {
             requiredParams = listOf("app_name"),
         ),
         ToolDefinition(
+            name = "read_visible_social_screen",
+            description = "Read a bounded snapshot of visible labels from the currently foreground Instagram or Facebook screen. Use only when the user asks what is on that social screen or before planning a supported action. Never infer hidden content, private messages not currently visible, or content behind login/verification screens.",
+            commandType = AppCommand.SOCIAL_READ_SCREEN,
+        ),
+        ToolDefinition(
             name = "like_visible_social_post",
             description = "Like the single currently visible post in the foreground Instagram or Facebook app. Requires MYRA Accessibility Service enabled and the social app already open on the intended post. The executor refuses login/verification screens and ambiguous screens with multiple Like controls. This action only activates one exact visible Like control; do not claim the like state changed unless the app UI is checked afterward.",
             commandType = AppCommand.SOCIAL_LIKE_POST,
@@ -317,6 +322,7 @@ object ToolRegistry {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "like_visible_social_post" -> AppCommand(AppCommand.SOCIAL_LIKE_POST)
+            "read_visible_social_screen" -> AppCommand(AppCommand.SOCIAL_READ_SCREEN)
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
             "make_call" -> AppCommand(
                 AppCommand.CALL,

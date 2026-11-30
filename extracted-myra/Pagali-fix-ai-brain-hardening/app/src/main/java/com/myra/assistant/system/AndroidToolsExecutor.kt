@@ -85,6 +85,19 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "WhatsApp send blocked: confirmation is not bound to this exact task.")
                 }
             }
+            AppCommand.SOCIAL_READ_SCREEN -> {
+                val service = AccessibilityHelperService.instance
+                if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+                    ToolExecutionResult(false, "MYRA Accessibility Service is OFF. Enable it and open Instagram or Facebook first.")
+                } else {
+                    val snapshot = withContext(Dispatchers.Main) { service.readVisibleSocialScreen() }
+                    if (snapshot.isNullOrBlank()) {
+                        ToolExecutionResult(false, "No readable Instagram/Facebook screen is currently in the foreground.")
+                    } else {
+                        ToolExecutionResult(true, "Visible social screen (only currently exposed labels):\n$snapshot")
+                    }
+                }
+            }
             AppCommand.SOCIAL_LIKE_POST -> {
                 val service = AccessibilityHelperService.instance
                 if (service == null || !AccessibilityHelperService.isEnabled(context)) {
