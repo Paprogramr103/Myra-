@@ -112,6 +112,13 @@ class CommandParserTest {
     }
 
     @Test
+    fun `parses guarded social post Like requests in Hindi and English`() {
+        assertEquals(AppCommand.SOCIAL_LIKE_POST, CommandParser.parse("like this post")?.type)
+        assertEquals(AppCommand.SOCIAL_LIKE_POST, CommandParser.parse("post like karo")?.type)
+        assertEquals(AppCommand.SOCIAL_LIKE_POST, CommandParser.parse("इस पोस्ट को लाइक करो")?.type)
+    }
+
+    @Test
     fun `parses device controls maps parking and scanner`() {
         assertEquals(AppCommand.FLASHLIGHT_ON, CommandParser.parse("torch on karo")?.type)
         assertEquals(AppCommand.FLASHLIGHT_OFF, CommandParser.parse("flashlight off")?.type)
