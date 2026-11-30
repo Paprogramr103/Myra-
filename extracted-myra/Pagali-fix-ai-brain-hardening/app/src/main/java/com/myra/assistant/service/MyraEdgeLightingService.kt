@@ -74,25 +74,44 @@ class MyraEdgeLightingService : Service() {
     private fun showEdges() {
         if (edgeViews.isNotEmpty()) return
         val density = resources.displayMetrics.density
-        val width = (5 * density).toInt().coerceAtLeast(3)
-        val colors = intArrayOf(0xFF06B6D4.toInt(), 0xFF3B82F6.toInt(), 0xFF8B5CF6.toInt(), 0xFF06B6D4.toInt())
-        listOf(Gravity.START, Gravity.END).forEach { side ->
+        // Keep every rail slim and consistent: 3dp on all four screen edges.
+        val thickness = (3 * density).toInt().coerceAtLeast(2)
+        val initialPalette = intArrayOf(
+            0xFF06B6D4.toInt(),
+            0xFF3B82F6.toInt(),
+            0xFF8B5CF6.toInt(),
+            0xFF06B6D4.toInt(),
+        )
+        val edges = listOf(
+            Triple(Gravity.START or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
+            Triple(Gravity.END or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
+            Triple(Gravity.TOP or Gravity.START, WindowManager.LayoutParams.MATCH_PARENT, thickness),
+            Triple(Gravity.BOTTOM or Gravity.START, WindowManager.LayoutParams.MATCH_PARENT, thickness),
+        )
+        edges.forEachIndexed { index, (gravity, width, height) ->
+            val horizontal = height == thickness
             val view = View(this).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (side == Gravity.START) colors else colors.reversedArray()).apply {
-                    cornerRadius = 8f * density
+                background = GradientDrawable(
+                    if (horizontal) GradientDrawable.Orientation.LEFT_RIGHT
+                    else GradientDrawable.Orientation.TOP_BOTTOM,
+                    if (index % 2 == 0) initialPalette else initialPalette.reversedArray(),
+                ).apply {
+                    cornerRadius = 3f * density
                 }
                 alpha = 0.72f
             }
             val params = WindowManager.LayoutParams(
-                width, WindowManager.LayoutParams.MATCH_PARENT,
+                width, height,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT,
-            ).apply { gravity = side or Gravity.TOP }
+            ).apply { this.gravity = gravity }
             windowManager?.addView(view, params)
             edgeViews += view
         }
-        animator = ValueAnimator.ofFloat(0.38f, 0.95f).apply {
+        animator = ValueAnimator.ofFloat(0.42f, 0.96f).apply {
             duration = 1150L
             repeatMode = ValueAnimator.REVERSE
             repeatCount = ValueAnimator.INFINITE
@@ -104,16 +123,19 @@ class MyraEdgeLightingService : Service() {
 
     private fun applyStateColors() {
         val palette = when (currentState) {
-            STATE_LISTENING -> intArrayOf(0xFF06B6D4.toInt(), 0xFF38BDF8.toInt(), 0xFF3B82F6.toInt())
-            STATE_THINKING -> intArrayOf(0xFF6366F1.toInt(), 0xFF8B5CF6.toInt(), 0xFFA78BFA.toInt())
-            STATE_SPEAKING -> intArrayOf(0xFF22C55E.toInt(), 0xFF06B6D4.toInt(), 0xFF38BDF8.toInt())
-            else -> intArrayOf(0xFF06B6D4.toInt(), 0xFF3B82F6.toInt(), 0xFF8B5CF6.toInt())
+            STATE_LISTENING -> intArrayOf(0xFF06B6D4.toInt(), 0xFF38BDF8.toInt(), 0xFF3B82F6.toInt(), 0xFF22D3EE.toInt())
+            STATE_THINKING -> intArrayOf(0xFF6366F1.toInt(), 0xFF8B5CF6.toInt(), 0xFFA78BFA.toInt(), 0xFF6366F1.toInt())
+            STATE_SPEAKING -> intArrayOf(0xFF22C55E.toInt(), 0xFF06B6D4.toInt(), 0xFF38BDF8.toInt(), 0xFF22C55E.toInt())
+            else -> intArrayOf(0xFF06B6D4.toInt(), 0xFF3B82F6.toInt(), 0xFF8B5CF6.toInt(), 0xFF06B6D4.toInt())
         }
+        val density = resources.displayMetrics.density
         edgeViews.forEachIndexed { index, view ->
+            val horizontal = index >= 2
             view.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                if (index == 0) palette else palette.reversedArray(),
-            ).apply { cornerRadius = 8f * resources.displayMetrics.density }
+                if (horizontal) GradientDrawable.Orientation.LEFT_RIGHT
+                else GradientDrawable.Orientation.TOP_BOTTOM,
+                if (index % 2 == 0) palette else palette.reversedArray(),
+            ).apply { cornerRadius = 3f * density }
         }
     }
 
