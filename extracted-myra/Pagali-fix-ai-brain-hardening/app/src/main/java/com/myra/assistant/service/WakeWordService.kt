@@ -299,8 +299,13 @@ class WakeWordService : Service() {
                 .onFailure { _statusNote.value = "Wake phrase detected. Tap the MYRA notification to respond." }
         } else {
             // Never wake the display or launch an Activity over the lock screen.
-            _statusNote.value = "Wake phrase detected while screen is off/locked. Tap notification to open MYRA."
-            updateNotification("Wake phrase detected. Unlock phone and tap to open MYRA.")
+            // If MainActivity is still resident (usual screen-off case), deliver an
+            // in-process trigger so its existing Gemini session can answer in place.
+            _statusNote.value = "Wake phrase detected while screen is off/locked. Activating background voice session."
+            updateNotification("Wake phrase detected. MYRA is activating voice response.")
+            sendBroadcast(
+                Intent(ACTION_WAKE_DETECTED).setPackage(packageName),
+            )
         }
         getSystemService(NotificationManager::class.java).notify(
             WAKE_ALERT_NOTIF_ID,
@@ -405,6 +410,7 @@ class WakeWordService : Service() {
         const val ACTION_STOP = "com.myra.STOP_WAKE_WORD"
         const val ACTION_PAUSE = "com.myra.PAUSE_WAKE_WORD"
         const val ACTION_RESUME = "com.myra.RESUME_WAKE_WORD"
+        const val ACTION_WAKE_DETECTED = "com.myra.WAKE_DETECTED"
         const val EXTRA_WAKE_TRIGGERED = "WAKE_TRIGGERED"
 
         @Volatile
