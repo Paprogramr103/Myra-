@@ -38,5 +38,8 @@ class WakeWordLanguageTest {
     fun rejectsSubstringFalsePositives() {
         assertFalse(isWakePhraseTranscript("this is myra"))
         assertFalse(isWakePhraseTranscript("say hi everyone"))
+        assertFalse(isWakePhraseTranscript("say hi myra"))
+        assertFalse(isWakePhraseTranscript("hey there myra"))
+        assertFalse(isWakePhraseTranscript("मैं मायरा से बात कर रहा हूँ"))
     }
 }
