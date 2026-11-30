@@ -647,6 +647,83 @@ class AccessibilityHelperService : AccessibilityService() {
     fun isWhatsAppForeground(): Boolean =
         rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
 
+    /**
+     * Returns a fresh, bounded snapshot of the currently visible Instagram/Facebook UI.
+     * No node references are retained between calls, so navigation cannot reuse stale nodes.
+     */
+    fun readVisibleSocialScreen(): String? {
+        val root = rootInActiveWindow ?: return null
+        if (root.packageName?.toString() !in SOCIAL_MEDIA_PACKAGES) return null
+        val lines = linkedSetOf<String>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || lines.size >= 180 || !node.isVisibleToUser) return
+            val label = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().trim() }
+                .firstOrNull { it.isNotBlank() }
+            if (!label.isNullOrBlank()) lines += label.take(180)
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return lines.joinToString("\n").take(6_000).ifBlank { null }
+    }
+
+    /**
+     * Performs only a narrowly allow-listed Like action on the current social app screen.
+     * It requires one unambiguous visible Like control and refuses login/verification gates.
+     * Sending DMs and publishing posts are deliberately not exposed through this primitive.
+     */
+    fun likeVisibleSocialPost(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in SOCIAL_MEDIA_PACKAGES) return false
+        if (hasSocialAuthenticationGate(root)) return false
+
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            val label = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().trim().lowercase(java.util.Locale.ROOT) }
+                .firstOrNull { it.isNotBlank() }
+            if (label in SOCIAL_LIKE_LABELS && node.isEnabled && (node.isClickable || node.parent?.isClickable == true)) {
+                candidates += node
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        // Ambiguous screens are a hard stop; never choose the first of several Like buttons.
+        if (candidates.size != 1) return false
+        return clickNodeOrParent(candidates.single())
+    }
+
+    private fun hasSocialAuthenticationGate(root: AccessibilityNodeInfo): Boolean {
+        var blocked = false
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (blocked || depth > 20 || !node.isVisibleToUser) return
+            if (node.isPassword) {
+                blocked = true
+                return
+            }
+            val label = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().lowercase(java.util.Locale.ROOT) }
+                .firstOrNull { it.isNotBlank() }.orEmpty()
+            if (label in SOCIAL_AUTH_GATE_LABELS) {
+                blocked = true
+                return
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return blocked
+    }
+
     fun typeText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val editable = findEditableNode(root) ?: return false
@@ -707,6 +784,13 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     companion object {
+        private val SOCIAL_MEDIA_PACKAGES = setOf("com.instagram.android", "com.facebook.katana")
+        private val SOCIAL_LIKE_LABELS = setOf("like", "नापसंद", "पसंद")
+        private val SOCIAL_AUTH_GATE_LABELS = setOf(
+            "log in", "login", "sign in", "password", "two-factor authentication",
+            "enter security code", "confirm your identity", "verify your account",
+            "captcha", "लॉग इन", "पासवर्ड", "सत्यापन कोड", "अपनी पहचान की पुष्टि करें",
+        )
         private const val MACRO_PREFS = "myra_macro_automation_v1"
         private const val MACRO_ITEMS = "saved_macros"
         private const val MAX_SAVED_MACROS = 10
