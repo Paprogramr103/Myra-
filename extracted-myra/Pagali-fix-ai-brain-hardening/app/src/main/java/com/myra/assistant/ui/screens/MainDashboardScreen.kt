@@ -51,6 +51,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -61,6 +65,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
@@ -76,6 +81,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -108,6 +116,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.myra.assistant.model.AppCommand
 import com.myra.assistant.model.ChatMessage
+import com.myra.assistant.model.ConnectionMode
 import com.myra.assistant.model.ConnectionState
 import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.model.OrbState
@@ -150,6 +159,8 @@ fun MainDashboardScreen(
     onOpenScanner: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenMacros: () -> Unit,
+    onOpenTools: () -> Unit,
+    isSecureStorageAvailable: Boolean,
 ) {
     val context = LocalContext.current
     var commandText by remember { mutableStateOf("") }
@@ -265,6 +276,7 @@ fun MainDashboardScreen(
             TopHudBar(
                 uiState = uiState,
                 settings = settings,
+                isSecureStorageAvailable = isSecureStorageAvailable,
                 onConnectionPillClick = {
                     if (uiState.connectionState == ConnectionState.CONNECTED) {
                         onDisconnectClick()
@@ -408,6 +420,21 @@ fun MainDashboardScreen(
                     }
                 }
             }
+            NavigationBar(
+                containerColor = MyraSurface.copy(alpha = 0.98f),
+                tonalElevation = 0.dp,
+                modifier = Modifier.testTag("myra_bottom_navigation"),
+            ) {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MyraCyan, selectedTextColor = MyraCyan,
+                    indicatorColor = MyraPrimeCard, unselectedIconColor = MyraTextSecondary,
+                    unselectedTextColor = MyraTextSecondary,
+                )
+                NavigationBarItem(true, onClick = {}, icon = { Icon(Icons.Default.Home, "Assistant") }, label = { Text("Assistant") }, colors = navColors)
+                NavigationBarItem(false, onClick = onOpenMacros, icon = { Icon(Icons.Default.TaskAlt, "Missions") }, label = { Text("Missions") }, colors = navColors)
+                NavigationBarItem(false, onClick = onOpenTools, icon = { Icon(Icons.Default.Build, "Tools") }, label = { Text("Tools") }, colors = navColors)
+                NavigationBarItem(false, onClick = onOpenSettings, icon = { Icon(Icons.Default.Settings, "Settings") }, label = { Text("Settings") }, colors = navColors)
+            }
         }
     }
 }
@@ -416,6 +443,7 @@ fun MainDashboardScreen(
 private fun TopHudBar(
     uiState: MainUiState,
     settings: MyraSettings,
+    isSecureStorageAvailable: Boolean,
     onConnectionPillClick: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenConnect: () -> Unit,
@@ -442,15 +470,25 @@ private fun TopHudBar(
                 style = MaterialTheme.typography.labelSmall,
                 color = MyraTextHint,
             )
+            val credentialReady = when (settings.connectionMode) {
+                ConnectionMode.DIRECT_USER_KEY -> settings.apiKey.isNotBlank()
+                ConnectionMode.BACKEND_PROXY -> settings.proxyUrl.isNotBlank() && settings.proxyAuthToken.isNotBlank()
+            }
+            val setupMessage = when {
+                !isSecureStorageAvailable -> "Secure credential storage unavailable. Check Diagnostics."
+                !credentialReady && settings.connectionMode == ConnectionMode.DIRECT_USER_KEY -> "Gemini API key missing. Open Settings to configure it."
+                !credentialReady -> "Proxy URL or access token missing. Open Settings to complete setup."
+                else -> "Credentials saved. Tap to connect to Gemini Live."
+            }
             val (dotColor, label) = when (uiState.connectionState) {
-                ConnectionState.CONNECTED -> MyraGreen to "${settings.voice.voiceId} • LIVE"
+                ConnectionState.CONNECTED -> MyraGreen to "CONNECTED • LIVE"
                 ConnectionState.CONNECTING -> MyraCyan to "CONNECTING"
                 ConnectionState.RECONNECTING -> MyraAmber to "RECONNECTING"
-                ConnectionState.ERROR -> MyraRed to "KEY/NET ERROR"
-                ConnectionState.DISCONNECTED -> if (uiState.statusText.contains("API Key", ignoreCase = true) || uiState.statusText.contains("Proxy", ignoreCase = true)) MyraAmber to "SETUP NEEDED" else MyraTextHint to "STANDBY"
+                ConnectionState.ERROR -> MyraRed to "CONNECTION ERROR"
+                ConnectionState.DISCONNECTED -> if (!credentialReady || !isSecureStorageAvailable) MyraAmber to "SETUP NEEDED" else MyraTextHint to "READY TO CONNECT"
             }
             Surface(
-                onClick = onConnectionPillClick,
+                onClick = if (!credentialReady || !isSecureStorageAvailable) onOpenSettings else onConnectionPillClick,
                 shape = RoundedCornerShape(50),
                 color = MyraSurface,
                 modifier = Modifier
@@ -475,6 +513,16 @@ private fun TopHudBar(
                         color = MyraTextPrimary,
                     )
                 }
+            }
+            if (uiState.connectionState != ConnectionState.CONNECTED) {
+                Text(
+                    text = setupMessage,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (!credentialReady || !isSecureStorageAvailable) MyraAmber else MyraTextHint,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    modifier = Modifier.widthIn(max = 230.dp).padding(top = 3.dp).testTag("setup_status_detail"),
+                )
             }
         }
 
@@ -591,6 +639,24 @@ private fun QuickActionsStrip(
             label = "Prime",
             testTag = "quick_prime_call",
             onClick = { onQuickCommand(AppCommand(AppCommand.PRIME_CALL, mapOf("index" to "0"))) },
+        )
+        QuickActionChip(
+            icon = Icons.Default.Call,
+            label = "Phone",
+            testTag = "quick_phone",
+            onClick = { onQuickCommand(AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to "Phone"))) },
+        )
+        QuickActionChip(
+            icon = Icons.Default.ChatBubbleOutline,
+            label = "WhatsApp",
+            testTag = "quick_whatsapp",
+            onClick = { onQuickCommand(AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to "WhatsApp"))) },
+        )
+        QuickActionChip(
+            icon = Icons.Default.MusicNote,
+            label = "Music",
+            testTag = "quick_music",
+            onClick = { onQuickCommand(AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to "YouTube Music"))) },
         )
     }
 }

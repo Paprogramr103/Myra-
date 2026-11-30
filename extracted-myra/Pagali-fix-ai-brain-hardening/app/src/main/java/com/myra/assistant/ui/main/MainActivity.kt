@@ -256,6 +256,8 @@ class MainActivity : ComponentActivity() {
                             onOpenConnect = { navController.navigate(RouteConnect) },
                             onOpenScanner = { navController.navigate(RouteScanner) },
                             onOpenCamera = { navController.navigate(RouteCameraVision) },
+                            onOpenTools = { navController.navigate(RouteDiagnostics) },
+                            isSecureStorageAvailable = viewModel.isSecureStorageAvailable,
                         )
                     }
 
