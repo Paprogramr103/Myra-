@@ -125,6 +125,24 @@ class CommandParserTest {
     }
 
     @Test
+    fun `parses guarded Instagram and Facebook direct messages`() {
+        val english = CommandParser.parse("send instagram message to Neha saying I will call you")
+        assertEquals(AppCommand.SOCIAL_SEND_MESSAGE, english?.type)
+        assertEquals("Neha", english?.params?.get("target"))
+        assertEquals("I will call you", english?.params?.get("message"))
+
+        val romanHindi = CommandParser.parse("Neha ko instagram par message bhejo ki main aa raha hoon")
+        assertEquals(AppCommand.SOCIAL_SEND_MESSAGE, romanHindi?.type)
+        assertEquals("Neha", romanHindi?.params?.get("target"))
+        assertEquals("main aa raha hoon", romanHindi?.params?.get("message"))
+
+        val hindi = CommandParser.parse("नेहा को इंस्टाग्राम पर मैसेज भेजो कि मैं आ रही हूँ")
+        assertEquals(AppCommand.SOCIAL_SEND_MESSAGE, hindi?.type)
+        assertEquals("नेहा", hindi?.params?.get("target"))
+        assertEquals("मैं आ रही हूँ", hindi?.params?.get("message"))
+    }
+
+    @Test
     fun `parses device controls maps parking and scanner`() {
         assertEquals(AppCommand.FLASHLIGHT_ON, CommandParser.parse("torch on karo")?.type)
         assertEquals(AppCommand.FLASHLIGHT_OFF, CommandParser.parse("flashlight off")?.type)

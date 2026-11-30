@@ -44,6 +44,16 @@ object ToolRegistry {
             commandType = AppCommand.SOCIAL_LIKE_POST,
         ),
         ToolDefinition(
+            name = "send_social_message",
+            description = "Stage a direct message for the exact currently open Instagram/Facebook conversation. Require the exact visible recipient name, read the exact message aloud, wait for one explicit yes/no confirmation, then recheck foreground app, recipient, composer text and one unique Send control. Send at most once. Report success only if the exact message newly appears in the visible conversation. Stop on login, password, OTP, verification, ambiguous recipient or screen change. Do not use for public posts or comments.",
+            commandType = AppCommand.SOCIAL_SEND_MESSAGE,
+            parameters = mapOf(
+                "target" to ("STRING" to "Exact visible conversation recipient name"),
+                "message" to ("STRING" to "Exact message body"),
+            ),
+            requiredParams = listOf("target", "message"),
+        ),
+        ToolDefinition(
             name = "close_app",
             description = "Close the current foreground application by returning to the home screen via Accessibility Service.",
             commandType = AppCommand.CLOSE_APP,
@@ -287,6 +297,11 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "send_social_message" -> {
+                if (args.optString("target").length > 80 || args.optString("message").length > 2000) {
+                    return "Social message recipient or message is too long."
+                }
+            }
             "manage_whatsapp_chat" -> {
                 if (args.optString("action").lowercase() !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) {
                     return "Argument 'action' must be open, search, read, mute, unmute, or mark_read."
@@ -322,6 +337,7 @@ object ToolRegistry {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "like_visible_social_post" -> AppCommand(AppCommand.SOCIAL_LIKE_POST)
+            "send_social_message" -> AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_visible_social_screen" -> AppCommand(AppCommand.SOCIAL_READ_SCREEN)
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
             "make_call" -> AppCommand(

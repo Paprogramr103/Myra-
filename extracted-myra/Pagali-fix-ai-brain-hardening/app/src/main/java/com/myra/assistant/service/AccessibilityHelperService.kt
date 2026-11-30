@@ -762,6 +762,103 @@ class AccessibilityHelperService : AccessibilityService() {
         return blocked
     }
 
+    /**
+     * Accepts only one exact recipient label in the current Instagram/Facebook screen.
+     * It never searches or selects approximate profile matches.
+     */
+    fun isExactSocialRecipientVisible(target: String): Boolean {
+        val cleanTarget = target.trim()
+        if (cleanTarget.isEmpty() || cleanTarget.length > 80) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in SOCIAL_MEDIA_PACKAGES || hasSocialAuthenticationGate(root)) return false
+        var exact = 0
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser || exact > 1) return
+            val labels = listOf(node.text?.toString(), node.contentDescription?.toString())
+            if (labels.any { it?.trim()?.equals(cleanTarget, ignoreCase = true) == true }) exact++
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return exact == 1 && rootInActiveWindow?.packageName?.toString() == root.packageName?.toString()
+    }
+
+    /**
+     * Types the exact message and taps one unique visible Send control.
+     * Caller must not retry if the result is ambiguous.
+     */
+    fun sendVisibleSocialMessage(target: String, message: String): Boolean {
+        val cleanTarget = target.trim()
+        if (message.isBlank() || message.length > 2000 || !isExactSocialRecipientVisible(cleanTarget)) return false
+        val rootBefore = rootInActiveWindow ?: return false
+        var duplicateAlreadyVisible = false
+        fun findExisting(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || duplicateAlreadyVisible || !node.isVisibleToUser) return
+            if (node.text?.toString()?.trim() == message || node.contentDescription?.toString()?.trim() == message) {
+                duplicateAlreadyVisible = true
+                return
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                findExisting(child, depth + 1)
+            }
+        }
+        findExisting(rootBefore, 0)
+        if (duplicateAlreadyVisible) return false
+
+        val editable = findEditableNode(rootBefore) ?: return false
+        val setArgs = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, message)
+        }
+        if (!editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)) return false
+
+        val freshRoot = rootInActiveWindow ?: return false
+        if (freshRoot.packageName?.toString() != rootBefore.packageName?.toString() ||
+            !isExactSocialRecipientVisible(cleanTarget)
+        ) return false
+        val freshEditable = findEditableNode(freshRoot) ?: return false
+        if (freshEditable.text?.toString() != message) return false
+
+        val sendLabels = setOf("send", "send message", "भेजें", "भेजो")
+        val sendNodes = mutableListOf<AccessibilityNodeInfo>()
+        fun collectSend(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            val label = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().trim().lowercase(java.util.Locale.ROOT) }
+                .firstOrNull { it.isNotBlank() }
+            if (label in sendLabels && node.isEnabled && (node.isClickable || node.parent?.isClickable == true)) {
+                sendNodes += node
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collectSend(child, depth + 1)
+            }
+        }
+        collectSend(freshRoot, 0)
+        if (sendNodes.size != 1 || rootInActiveWindow?.packageName?.toString() != rootBefore.packageName?.toString()) return false
+        val sendNode = sendNodes.single()
+        if (!sendNode.refresh() || !sendNode.isVisibleToUser || !sendNode.isEnabled) return false
+        return clickNodeOrParent(sendNode)
+    }
+
+    fun verifyVisibleSocialMessage(target: String, message: String): Boolean {
+        if (!isExactSocialRecipientVisible(target)) return false
+        val root = rootInActiveWindow ?: return false
+        var matches = 0
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser || matches > 1) return
+            if (node.text?.toString()?.trim() == message || node.contentDescription?.toString()?.trim() == message) matches++
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return matches == 1 && rootInActiveWindow?.packageName?.toString() == root.packageName?.toString()
+    }
+
     fun typeText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val editable = findEditableNode(root) ?: return false

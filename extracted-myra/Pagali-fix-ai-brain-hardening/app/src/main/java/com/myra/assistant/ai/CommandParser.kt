@@ -147,6 +147,21 @@ object CommandParser {
             return AppCommand(AppCommand.SOCIAL_LIKE_POST)
         }
 
+        // Social DMs are accepted only for an already-open exact recipient conversation.
+        val socialMessagePatterns = listOf(
+            Regex("""^(?:send\s+)?(?:instagram|facebook|insta|fb)\s+(?:dm|message|msg)\s+to\s+(.+?)\s+(?:saying|that)\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+ko\s+(?:instagram|facebook|insta|fb)\s+(?:par\s+)?(?:dm|message|msg)\s+(?:bhejo|bhej\s+do|send\s+karo)\s+(?:ki\s+)?(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:instagram|facebook|insta|fb)\s+(?:par|pe)\s+(.+?)\s+ko\s+(?:dm|message|msg)\s+(?:bhejo|bhej\s+do)\s+(?:ki\s+)?(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+को\s+(?:इंस्टाग्राम|फेसबुक)\s+पर\s+मैसेज\s+भेजो\s+कि\s+(.+)$"""),
+        )
+        socialMessagePatterns.firstNotNullOfOrNull { it.find(text) }?.let { match ->
+            val target = match.groupValues[1].trim()
+            val message = match.groupValues[2].trim()
+            if (target.isNotBlank() && message.isNotBlank() && target.length <= 80 && message.length <= 2000) {
+                return AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to target, "message" to message))
+            }
+        }
+
         // 8. Accessibility Close / Back / Scroll
         if (lower.contains("band karo") || lower.startsWith("close ")) {
             if (!lower.contains("torch") && !lower.contains("wifi") && !lower.contains("bluetooth")) {

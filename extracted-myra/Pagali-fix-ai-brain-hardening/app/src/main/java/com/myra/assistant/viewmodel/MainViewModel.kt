@@ -103,6 +103,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var callSpeechRecognizer: SpeechRecognizer? = null
     private data class PendingWhatsAppMessage(val target: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
     private var pendingWhatsAppMessage: PendingWhatsAppMessage? = null
+    private data class PendingSocialMessage(val target: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
+    private var pendingSocialMessage: PendingSocialMessage? = null
+    private var lastPromptedSocialMessage: PendingSocialMessage? = null
     private var lastPromptedWhatsAppMessage: PendingWhatsAppMessage? = null
     private val commandExecutionLock = Any()
     private val recentCommandExecutions = mutableMapOf<String, Long>()
@@ -516,6 +519,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             myraRepo.addChatMessage(safeChatHistoryText(text), isUser = true, source = "text")
 
+            if (handlePendingSocialConfirmation(text)) return@launch
             if (handlePendingWhatsAppConfirmation(text)) return@launch
 
             // 1. Fast local command router
@@ -594,6 +598,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun safeChatHistoryText(rawText: String): String {
         val parsedAsWhatsAppSend = runCatching { CommandParser.parse(rawText) }
             .getOrNull()?.type == AppCommand.WHATSAPP_MSG
+        val parsedAsSocialSend = runCatching { CommandParser.parse(rawText) }
+            .getOrNull()?.type == AppCommand.SOCIAL_SEND_MESSAGE
         val mentionsWhatsApp = Regex(
             """(?i)(whats\s*app|व्हाट्स.?एप|व्हाट्सऐप|व्हाट्सएप)""",
         ).containsMatchIn(rawText)
@@ -604,6 +610,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ).containsMatchIn(rawText)
         return when {
             isWhatsAppReadback -> "WhatsApp chat read (message content not stored)."
+            parsedAsSocialSend -> "Instagram/Facebook message request (message body not stored)."
             parsedAsWhatsAppSend || (mentionsWhatsApp && containsWhatsAppContent) ->
                 "WhatsApp message request (message body not stored)."
             else -> rawText
@@ -626,7 +633,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (userText.isNotEmpty()) {
                 latestUserUtterance = userText
                 myraRepo.addChatMessage(safeChatHistoryText(userText), isUser = true, source = "voice")
-                if (!handlePendingWhatsAppConfirmation(userText)) {
+                if (!handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
                     val parsed = CommandParser.parse(userText)
                     if (parsed != null) {
                         val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
@@ -752,7 +759,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         put("message", result.message)
                     },
                 )
-                if (cmd.type == AppCommand.WHATSAPP_MSG && result.success) {
+                if (cmd.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
+                    sendSocialReadbackPrompt(cmd)
+                } else if (cmd.type == AppCommand.WHATSAPP_MSG && result.success) {
                     // Send the readback only after the tool response clears Gemini's pending call.
                     sendWhatsAppReadbackPrompt(cmd)
                 }
@@ -792,6 +801,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         var result = if (command.type == AppCommand.WHATSAPP_MSG) {
             stageWhatsAppMessage(command)
+        } else if (command.type == AppCommand.SOCIAL_SEND_MESSAGE) {
+            stageSocialMessage(command)
         } else if (
             command.type == AppCommand.SEND_TO_PC &&
             app.pcCompanionServer.state.value.authenticatedClients.isEmpty()
@@ -846,7 +857,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         result.navigateRoute?.let { route ->
             _navigationRequests.tryEmit(route)
         }
-        if (command.type == AppCommand.WHATSAPP_MSG && result.success) {
+        if (command.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
+            if (promptWhatsApp) sendSocialReadbackPrompt(command)
+        } else if (command.type == AppCommand.WHATSAPP_MSG && result.success) {
             if (promptWhatsApp) sendWhatsAppReadbackPrompt(command)
         } else if (alsoTellGemini && geminiLive?.isConnected() == true) {
             geminiLive?.sendText("Tool '${command.type}' result: ${result.message}. Acknowledge briefly to the user.")
@@ -854,6 +867,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return result
     }
 
+    private suspend fun stageSocialMessage(command: AppCommand): ToolExecutionResult {
+        val target = command.params["target"].orEmpty().trim()
+        val message = command.params["message"].orEmpty().trim()
+        if (target.isBlank() || message.isBlank() || target.length > 80 || message.length > 2000) return ToolExecutionResult(false, "कृपया सही प्राप्तकर्ता और पूरा संदेश बताइए।")
+        if (geminiLive?.isConnected() != true) return ToolExecutionResult(false, "संदेश पढ़कर पुष्टि लेने के लिए MYRA को Gemini Live से कनेक्ट करें।")
+        val service = com.myra.assistant.service.AccessibilityHelperService.instance
+        if (service == null || !com.myra.assistant.service.AccessibilityHelperService.isEnabled(app)) return ToolExecutionResult(false, "MYRA Accessibility Service चालू नहीं है। कोई संदेश तैयार या भेजा नहीं गया।")
+        val recipientVisible = withContext(Dispatchers.Main) { service.isExactSocialRecipientVisible(target) }
+        if (!recipientVisible) return ToolExecutionResult(false, "Instagram/Facebook में पहले उसी व्यक्ति की बातचीत खोलें। स्क्रीन पर प्राप्तकर्ता का नाम बिल्कुल मिलना चाहिए; कोई संदेश नहीं भेजा गया।")
+        val old = pendingSocialMessage
+        val candidate = if (old != null && old.target == target && old.message == message && System.currentTimeMillis() - old.createdAtMs <= 90_000L) old else PendingSocialMessage(target, message)
+        if (pendingSocialMessage?.taskId != candidate.taskId) { pendingSocialMessage = candidate; lastPromptedSocialMessage = null }
+        return ToolExecutionResult(true, "Social message prepared for the exact visible conversation. Nothing has been sent; waiting for one explicit confirmation.")
+    }
+
+    private fun sendSocialReadbackPrompt(command: AppCommand) {
+        val target = command.params["target"].orEmpty().trim()
+        val message = command.params["message"].orEmpty().trim()
+        val pending = pendingSocialMessage ?: return
+        if (target != pending.target || message != pending.message || lastPromptedSocialMessage == pending || geminiLive?.isConnected() != true) return
+        val prompt = "Read this exact Instagram/Facebook direct message aloud in Hindi: मैं $target को यह संदेश भेजने जा रही हूँ: $message। क्या भेज दूँ? हाँ या नहीं बोलिए। Do not call any tool or send anything before explicit confirmation."
+        if (geminiLive?.sendText(prompt) == true) lastPromptedSocialMessage = pending
+    }
+
+    private suspend fun handlePendingSocialConfirmation(spokenText: String): Boolean {
+        val pending = pendingSocialMessage ?: return false
+        if (lastPromptedSocialMessage != pending) return false
+        if (System.currentTimeMillis() - pending.createdAtMs > 90_000L) {
+            pendingSocialMessage = null; lastPromptedSocialMessage = null
+            myraRepo.addChatMessage("Social message confirmation का समय समाप्त हो गया। कोई संदेश नहीं भेजा गया।", isUser = false, source = "local_tool")
+            return true
+        }
+        if (WhatsAppConfirmationPolicy.isNegative(spokenText)) {
+            pendingSocialMessage = null; lastPromptedSocialMessage = null
+            val reply = "ठीक है, Instagram/Facebook संदेश रद्द कर दिया। कुछ भी नहीं भेजा गया।"
+            myraRepo.addChatMessage(reply, isUser = false, source = "local_tool")
+            geminiLive?.sendText("Tell the user in Hindi: $reply")
+            return true
+        }
+        if (!WhatsAppConfirmationPolicy.isAffirmative(spokenText)) {
+            myraRepo.addChatMessage("अभी स्पष्ट पुष्टि नहीं मिली। संदेश नहीं भेजा गया है; हाँ भेज दो या नहीं कहें।", isUser = false, source = "local_tool")
+            return true
+        }
+        pendingSocialMessage = null; lastPromptedSocialMessage = null
+        val result = runCatching {
+            toolsExecutor.execute(AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to pending.target, "message" to pending.message, "taskId" to pending.taskId, "confirmedTaskId" to pending.taskId)))
+        }.getOrElse { ToolExecutionResult(false, it.message?.take(240) ?: "Social message action failed.") }
+        val reply = if (result.success) "आपकी पुष्टि के बाद कार्रवाई हुई। ${result.message}" else "आपकी पुष्टि मिली, लेकिन संदेश भेजने की पुष्टि नहीं हो सकी: ${result.message}"
+        myraRepo.log(if (result.success) "INFO" else "WARN", "Tool:SOCIAL_SEND_MESSAGE", reply)
+        myraRepo.recordActionOutcome(commandType = AppCommand.SOCIAL_SEND_MESSAGE, parameterNames = "target,message", success = result.success, resultSummary = reply)
+        myraRepo.addChatMessage(reply, isUser = false, source = "local_tool")
+        geminiLive?.sendText("Say this exact result briefly in Hindi. Do not claim delivery or read receipt: $reply")
+        return true
+    }
     private fun stageWhatsAppMessage(command: AppCommand): ToolExecutionResult {
         val target = command.params["target"].orEmpty().trim()
         val message = command.params["message"].orEmpty().trim()

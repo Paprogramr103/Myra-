@@ -85,6 +85,30 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "WhatsApp send blocked: confirmation is not bound to this exact task.")
                 }
             }
+            AppCommand.SOCIAL_SEND_MESSAGE -> {
+                val taskId = command.params["taskId"].orEmpty()
+                val confirmedTaskId = command.params["confirmedTaskId"].orEmpty()
+                val target = command.params["target"].orEmpty()
+                val message = command.params["message"].orEmpty()
+                if (taskId.isBlank() || taskId != confirmedTaskId) {
+                    ToolExecutionResult(false, "Social DM blocked: confirmation is not bound to this exact message.")
+                } else {
+                    val service = AccessibilityHelperService.instance
+                    if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+                        ToolExecutionResult(false, "MYRA Accessibility Service is OFF. No social message was sent.")
+                    } else {
+                        val activated = withContext(Dispatchers.Main) { service.sendVisibleSocialMessage(target, message) }
+                        if (!activated) {
+                            ToolExecutionResult(false, "Recipient, exact composer text, or one unique Send control could not be verified. No automatic retry was made.")
+                        } else {
+                            delay(900L)
+                            val verified = withContext(Dispatchers.Main) { service.verifyVisibleSocialMessage(target, message) }
+                            if (verified) ToolExecutionResult(true, "The exact message is visible in the verified conversation. This confirms visible appearance only, not delivery or read receipt.")
+                            else ToolExecutionResult(false, "Send was tapped once, but the exact message could not be verified. Delivery is unknown; MYRA will not retry.")
+                        }
+                    }
+                }
+            }
             AppCommand.SOCIAL_READ_SCREEN -> {
                 val service = AccessibilityHelperService.instance
                 if (service == null || !AccessibilityHelperService.isEnabled(context)) {
