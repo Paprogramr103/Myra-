@@ -131,6 +131,7 @@ class WakeWordService : Service() {
                 put("hey myra")
                 put("hi myra")
                 put("hello myra")
+                put("ok myra")
                 put("[unk]")
             }.toString()
             val activeRecognizer = Recognizer(activeModel, SAMPLE_RATE.toFloat(), grammar)
@@ -446,7 +447,7 @@ internal fun isWakePhraseTranscript(raw: String): Boolean {
     if (words.size != 2) return false
     val callWord = words[0]
     val name = words[1]
-    val validCall = callWord in setOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello")
+    val validCall = callWord in setOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello", "ok")
     val validName = name in setOf("मायरा", "मयरा", "myra", "mayra")
     return validCall && validName
 }
