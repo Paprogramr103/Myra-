@@ -697,7 +697,45 @@ class AccessibilityHelperService : AccessibilityService() {
         visit(root, 0)
         // Ambiguous screens are a hard stop; never choose the first of several Like buttons.
         if (candidates.size != 1) return false
-        return clickNodeOrParent(candidates.single())
+        val candidate = candidates.single()
+        if (!candidate.refresh() || !candidate.isVisibleToUser || !candidate.isEnabled) return false
+        // Re-check the foreground package immediately before acting; the tree may have changed.
+        if (rootInActiveWindow?.packageName?.toString() != root.packageName?.toString()) return false
+        return clickNodeOrParent(candidate)
+    }
+
+    /**
+     * Re-reads the live foreground social UI after a Like click.
+     * true = one explicit Unlike control (liked), false = one explicit Like control (not liked),
+     * null = state cannot be established safely. It never guesses from the click result.
+     */
+    fun verifyVisibleSocialLikeState(): Boolean? {
+        val root = rootInActiveWindow ?: return null
+        if (root.packageName?.toString() !in SOCIAL_MEDIA_PACKAGES || hasSocialAuthenticationGate(root)) return null
+        val likeCount = mutableListOf<String>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            val label = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().trim().lowercase(java.util.Locale.ROOT) }
+                .firstOrNull { it.isNotBlank() }
+            if (node.isEnabled && (node.isClickable || node.parent?.isClickable == true)) {
+                when (label) {
+                    in SOCIAL_UNLIKE_LABELS -> likeCount += "unlike"
+                    in SOCIAL_LIKE_LABELS -> likeCount += "like"
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        if (rootInActiveWindow?.packageName?.toString() != root.packageName?.toString()) return null
+        return when {
+            likeCount.size != 1 -> null
+            likeCount.single() == "unlike" -> true
+            else -> false
+        }
     }
 
     private fun hasSocialAuthenticationGate(root: AccessibilityNodeInfo): Boolean {
@@ -786,6 +824,7 @@ class AccessibilityHelperService : AccessibilityService() {
     companion object {
         private val SOCIAL_MEDIA_PACKAGES = setOf("com.instagram.android", "com.facebook.katana")
         private val SOCIAL_LIKE_LABELS = setOf("like")
+        private val SOCIAL_UNLIKE_LABELS = setOf("unlike", "unlike post")
         private val SOCIAL_AUTH_GATE_LABELS = setOf(
             "log in", "login", "sign in", "password", "two-factor authentication",
             "enter security code", "confirm your identity", "verify your account",

@@ -104,10 +104,18 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "MYRA Accessibility Service is OFF. Enable it in Android Accessibility settings, then open the intended Instagram/Facebook post.")
                 } else {
                     val activated = withContext(Dispatchers.Main) { service.likeVisibleSocialPost() }
-                    if (activated) {
-                        ToolExecutionResult(true, "The single visible Like control was activated. I cannot confirm the final like state from this click alone.")
-                    } else {
+                    if (!activated) {
                         ToolExecutionResult(false, "Like was not activated. Open Instagram or Facebook on the intended post; login/verification gates and ambiguous screens are blocked.")
+                    } else {
+                        // Allow the social app to update its accessibility tree, then verify
+                        // the visible control again instead of treating a successful click as proof.
+                        delay(700L)
+                        val liked = withContext(Dispatchers.Main) { service.verifyVisibleSocialLikeState() }
+                        when (liked) {
+                            true -> ToolExecutionResult(true, "Instagram/Facebook now exposes an Unlike control for the visible post; the Like state is verified.")
+                            false -> ToolExecutionResult(false, "The Like control was tapped, but the current screen still exposes Like. The post is not confirmed as liked.")
+                            null -> ToolExecutionResult(false, "The Like control was tapped, but the updated screen does not expose one unambiguous Like/Unlike state. The result is unverified.")
+                        }
                     }
                 }
             }
