@@ -98,6 +98,8 @@ class MyraRobolectricTest {
                     onOpenScanner = {},
                     onOpenCamera = {},
                     onOpenMacros = {},
+                    onOpenTools = {},
+                    isSecureStorageAvailable = true,
                 )
             }
         }
