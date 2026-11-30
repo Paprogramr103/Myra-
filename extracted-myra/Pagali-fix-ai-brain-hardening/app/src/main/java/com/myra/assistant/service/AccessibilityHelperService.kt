@@ -785,7 +785,7 @@ class AccessibilityHelperService : AccessibilityService() {
 
     companion object {
         private val SOCIAL_MEDIA_PACKAGES = setOf("com.instagram.android", "com.facebook.katana")
-        private val SOCIAL_LIKE_LABELS = setOf("like", "नापसंद", "पसंद")
+        private val SOCIAL_LIKE_LABELS = setOf("like")
         private val SOCIAL_AUTH_GATE_LABELS = setOf(
             "log in", "login", "sign in", "password", "two-factor authentication",
             "enter security code", "confirm your identity", "verify your account",
