@@ -443,11 +443,10 @@ internal fun isWakePhraseTranscript(raw: String): Boolean {
             }
         }
         .filter { it.isNotEmpty() }
-        .toSet()
-    if (words.isEmpty()) return false
-    val hasName = words.any { it in setOf("मायरा", "मयरा", "myra", "mayra") }
-    val hasCallWord = words.any {
-        it in setOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello")
-    }
-    return hasName && hasCallWord
+    if (words.size != 2) return false
+    val callWord = words[0]
+    val name = words[1]
+    val validCall = callWord in setOf("हे", "सुनो", "हाय", "हेलो", "hey", "hi", "hello")
+    val validName = name in setOf("मायरा", "मयरा", "myra", "mayra")
+    return validCall && validName
 }
