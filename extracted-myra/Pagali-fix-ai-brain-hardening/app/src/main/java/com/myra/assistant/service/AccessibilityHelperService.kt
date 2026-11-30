@@ -377,58 +377,72 @@ class AccessibilityHelperService : AccessibilityService() {
         return clickNodeOrParent(play)
     }
     /**
-     * Sends only when the WhatsApp composer contains the exact message that
-     * the user just confirmed, and the foreground package is WhatsApp.
+     * Performs one fail-closed Send tap only after revalidating the exact
+     * visible composer, WhatsApp foreground, security gates and unique Send control.
+     * A UI event or ambiguous control invalidates the attempt; this method never retries.
      */
     fun tapWhatsAppSendForExactMessage(expectedMessage: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val packageName = root.packageName?.toString().orEmpty()
-        if (packageName != "com.whatsapp" && packageName != "com.whatsapp.w4b") return false
+        if (packageName !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        if (hasWhatsAppUserActionGate()) return false
         val expected = expectedMessage.trim()
         if (expected.isEmpty()) return false
+        val startVersion = whatsappUiEventVersion
 
         fun normalizedMessage(value: CharSequence?): String =
-            value?.toString()?.replace(Regex("""\s+"""), " ")?.trim().orEmpty()
+            value?.toString()?.replace(Regex("""\\s+"""), " ")?.trim().orEmpty()
 
-        fun findExactComposer(node: AccessibilityNodeInfo): Boolean {
-            if (node.isEditable && normalizedMessage(node.text) == normalizedMessage(expected)) return true
+        val composers = mutableListOf<AccessibilityNodeInfo>()
+        fun collectComposers(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword &&
+                normalizedMessage(node.text) == normalizedMessage(expected)
+            ) composers += node
             for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                if (findExactComposer(child)) return true
+                node.getChild(index)?.let(::collectComposers)
             }
-            return false
         }
-        if (!findExactComposer(root)) return false
+        collectComposers(root)
+        if (composers.size != 1 || whatsappUiEventVersion != startVersion) return false
 
-        fun findSendButton(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").trim().lowercase()
-            val resourceId = node.viewIdResourceName.orEmpty().substringAfterLast("/")
-            val isSendLabel = label == "send" || label.contains("send message") ||
-                label == "भेजें" || label == "भेजो" || label.contains("संदेश भेजें")
-            // WhatsApp may expose its paper-plane button as an icon without a text label.
-            // Accept its known send resource id only after exact composer verification.
-            val isSendIcon = resourceId.equals("send", ignoreCase = true) ||
-                resourceId.equals("send_button", ignoreCase = true)
-            if ((isSendLabel || isSendIcon) && node.isClickable && !node.isEditable && node.isEnabled) return node
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                findSendButton(child)?.let { return it }
+        val sendButtons = mutableListOf<AccessibilityNodeInfo>()
+        fun collectSendButtons(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled && node.isClickable && !node.isEditable) {
+                val label = listOf(node.text?.toString(), node.contentDescription?.toString())
+                    .filterNotNull().joinToString(" ").trim().lowercase()
+                val resourceId = node.viewIdResourceName.orEmpty().substringAfterLast("/")
+                val isSendLabel = label in setOf("send", "भेजें", "भेजो") ||
+                    label.contains("send message") || label.contains("संदेश भेजें")
+                val isSendIcon = resourceId.equals("send", ignoreCase = true) ||
+                    resourceId.equals("send_button", ignoreCase = true)
+                if (isSendLabel || isSendIcon) sendButtons += node
             }
-            return null
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(::collectSendButtons)
+            }
         }
-        val button = findSendButton(root) ?: return false
-        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-        var parent = button.parent
-        var depth = 0
-        while (parent != null && depth < 4) {
-            if (parent.isClickable && parent.isEnabled &&
-                parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            ) return true
-            parent = parent.parent
-            depth++
+        collectSendButtons(root)
+        if (sendButtons.size != 1 || whatsappUiEventVersion != startVersion) return false
+
+        val currentRoot = rootInActiveWindow ?: return false
+        if (currentRoot.packageName?.toString() != packageName ||
+            whatsappUiEventVersion != startVersion
+        ) return false
+        val freshComposerCount = mutableListOf<AccessibilityNodeInfo>()
+        fun verifyComposer(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword &&
+                normalizedMessage(node.text) == normalizedMessage(expected)
+            ) freshComposerCount += node
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::verifyComposer)
         }
-        return false
+        verifyComposer(currentRoot)
+        if (freshComposerCount.size != 1 || whatsappUiEventVersion != startVersion) return false
+
+        val button = sendButtons.single()
+        if (!button.refresh() || !button.isVisibleToUser || !button.isEnabled ||
+            !button.isClickable || whatsappUiEventVersion != startVersion
+        ) return false
+        return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     /**
