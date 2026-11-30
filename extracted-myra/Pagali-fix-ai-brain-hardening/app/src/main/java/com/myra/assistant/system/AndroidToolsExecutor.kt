@@ -85,6 +85,19 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "WhatsApp send blocked: confirmation is not bound to this exact task.")
                 }
             }
+            AppCommand.SOCIAL_LIKE_POST -> {
+                val service = AccessibilityHelperService.instance
+                if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+                    ToolExecutionResult(false, "MYRA Accessibility Service is OFF. Enable it in Android Accessibility settings, then open the intended Instagram/Facebook post.")
+                } else {
+                    val activated = withContext(Dispatchers.Main) { service.likeVisibleSocialPost() }
+                    if (activated) {
+                        ToolExecutionResult(true, "The single visible Like control was activated. I cannot confirm the final like state from this click alone.")
+                    } else {
+                        ToolExecutionResult(false, "Like was not activated. Open Instagram or Facebook on the intended post; login/verification gates and ambiguous screens are blocked.")
+                    }
+                }
+            }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
             AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty(), command.params["limit"]?.toIntOrNull() ?: 3)
             AppCommand.WHATSAPP_CALL -> openWhatsApp(

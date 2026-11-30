@@ -128,6 +128,16 @@ object CommandParser {
             if (dest.isNotEmpty()) return AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to dest))
         }
 
+        // Social-media Like is deliberately limited to the one unambiguous visible Like control.
+        if (
+            lower.contains("like this post") || lower.contains("like the post") ||
+            lower.contains("post ko like") || lower.contains("post like karo") ||
+            lower.contains("पोस्ट लाइक") || lower.contains("पोस्ट को लाइक") ||
+            lower.contains("इस पोस्ट को लाइक")
+        ) {
+            return AppCommand(AppCommand.SOCIAL_LIKE_POST)
+        }
+
         // 8. Accessibility Close / Back / Scroll
         if (lower.contains("band karo") || lower.startsWith("close ")) {
             if (!lower.contains("torch") && !lower.contains("wifi") && !lower.contains("bluetooth")) {
