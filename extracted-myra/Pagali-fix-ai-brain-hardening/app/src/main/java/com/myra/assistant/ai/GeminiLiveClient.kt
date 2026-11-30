@@ -646,6 +646,7 @@ class GeminiLiveClient(
                 Current date & time: $nowStr
                 User's name: ${settings.userName}
                 $personalityBlock
+                ${MultiBrainRouter.SYSTEM_INSTRUCTIONS}
                 ${ConversationBehaviorPolicy.SYSTEM_INSTRUCTIONS}
                 Critical rules:
                 - You are speaking ALOUD — keep responses natural, warm, and conversational.
