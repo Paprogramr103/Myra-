@@ -598,7 +598,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo) {
             if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword) {
-                val label = listOf(node.hintText?.toString(), node.viewIdResourceName.orEmpty())
+                val label = listOfNotNull(node.hintText?.toString(), node.viewIdResourceName)
                     .filter { it.isNotBlank() }.joinToString(" ").lowercase()
                 if (label.contains("search") || label.contains("खोज")) candidates += node
             }
