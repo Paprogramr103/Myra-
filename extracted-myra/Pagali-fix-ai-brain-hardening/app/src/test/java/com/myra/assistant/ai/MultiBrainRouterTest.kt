@@ -1,51 +1,55 @@
 package com.myra.assistant.ai
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MultiBrainRouterTest {
 
     @Test
-    fun `routes technical requests to technology brain`() {
-        assertEquals(MultiBrainRouter.Brain.TECHNOLOGY, MultiBrainRouter.route("Android APK Gradle build error").brain)
+    fun `defines exactly eight specialist roles`() {
+        assertEquals(8, MultiBrainRouter.Brain.values().size)
     }
 
     @Test
-    fun `routes finance requests to business finance brain`() {
-        assertEquals(MultiBrainRouter.Brain.BUSINESS_FINANCE, MultiBrainRouter.route("Help me make a monthly budget and understand investment risk").brain)
+    fun `every specialist has a meaningful title and responsibility`() {
+        MultiBrainRouter.Brain.values().forEach { brain ->
+            assertTrue(brain.title.isNotBlank())
+            assertTrue(brain.responsibility.length > 35)
+        }
     }
 
     @Test
-    fun `routes creative requests to creativity brain`() {
-        assertEquals(MultiBrainRouter.Brain.CREATIVITY, MultiBrainRouter.route("एक सुंदर greeting card और कविता बनाओ").brain)
+    fun `system instruction describes all eight roles`() {
+        val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        MultiBrainRouter.Brain.values().forEach { brain ->
+            assertTrue("Missing role: ${brain.title}", prompt.contains(brain.title))
+        }
     }
 
     @Test
-    fun `routes translation requests to language brain`() {
-        assertEquals(MultiBrainRouter.Brain.LANGUAGE, MultiBrainRouter.route("इसका अंग्रेजी में अनुवाद करो").brain)
+    fun `master coordinator and semantic multilingual routing are explicit`() {
+        val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        assertTrue(prompt.contains("Master Coordinator"))
+        assertTrue(prompt.contains("Selection is semantic"))
+        assertTrue(prompt.contains("Hindi, Hinglish, English"))
+        assertTrue(prompt.contains("mixed-domain"))
     }
 
     @Test
-    fun `routes recall requests to memory brain`() {
-        assertEquals(MultiBrainRouter.Brain.MEMORY, MultiBrainRouter.route("पिछली बार मैंने क्या कहा था").brain)
+    fun `safety veto and permission gates are explicit`() {
+        val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        assertTrue(prompt.contains("veto unsafe"))
+        assertTrue(prompt.contains("confirmation gates"))
+        assertTrue(prompt.contains("consent-dependent"))
     }
 
     @Test
-    fun `safety takes priority when a request mixes domains`() {
-        assertEquals(MultiBrainRouter.Brain.SAFETY, MultiBrainRouter.route("Android app में OTP और privacy safety कैसे रखें").brain)
-    }
-
-    @Test
-    fun `unknown or blank input safely uses master coordinator`() {
-        assertEquals(MultiBrainRouter.Brain.MASTER, MultiBrainRouter.route("नमस्ते मायरा").brain)
-        assertEquals(MultiBrainRouter.Brain.MASTER, MultiBrainRouter.route("  ").brain)
-    }
-
-    @Test
-    fun `route exposes a nonempty signal for matched request`() {
-        val route = MultiBrainRouter.route("Explain science")
-        assertTrue(route.confidence > 0)
-        assertTrue(route.matchedSignals.isNotEmpty())
+    fun `architecture does not claim separate paid models`() {
+        val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        assertTrue(prompt.contains("one currently configured Gemini Live model"))
+        assertTrue(prompt.contains("Do not call extra paid APIs"))
+        assertFalse(prompt.contains("eight independent models"))
     }
 }
