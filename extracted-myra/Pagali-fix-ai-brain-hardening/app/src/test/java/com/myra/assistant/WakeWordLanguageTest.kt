@@ -26,6 +26,8 @@ class WakeWordLanguageTest {
     fun recognizesEnglishWakePhrasesWhenModelReturnsEnglishWords() {
         assertTrue(isWakePhraseTranscript("hey myra"))
         assertTrue(isWakePhraseTranscript("hello mayra"))
+        assertTrue(isWakePhraseTranscript("ok myra"))
+        assertTrue(isWakePhraseTranscript("OK MYRA"))
     }
 
     @Test
