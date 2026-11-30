@@ -175,10 +175,11 @@ class WakeWordService : Service() {
                     pcmBytes[index * 2 + 1] = ((sample shr 8) and 0xff).toByte()
                 }
                 val isFinal = activeRecognizer.acceptWaveForm(pcmBytes, count * 2)
-                val resultJson = if (isFinal) activeRecognizer.result else activeRecognizer.partialResult
+                // Partial hypotheses are unstable and caused ordinary speech to trigger MYRA.
+                // Only a completed Vosk utterance may activate the assistant.
+                if (!isFinal) continue
                 val recognized = runCatching {
-                    val result = org.json.JSONObject(resultJson)
-                    result.optString(if (isFinal) "text" else "partial")
+                    org.json.JSONObject(activeRecognizer.result).optString("text")
                 }.getOrDefault("")
                 if (isHindiWakePhrase(recognized)) {
                     val now = System.currentTimeMillis()
@@ -283,19 +284,27 @@ class WakeWordService : Service() {
     }
 
     private fun onWakePhraseDetected() {
-        _statusNote.value = "Hindi wake phrase detected. Opening the assistant; microphone capture has been released."
-        updateNotification("Hindi wake phrase detected — opening MYRA.")
+        val powerManager = getSystemService(PowerManager::class.java)
+        val keyguardManager = getSystemService(android.app.KeyguardManager::class.java)
+        val mayBringAssistantToFront = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
         val launch = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_WAKE_TRIGGERED, true)
+        }
+        if (mayBringAssistantToFront) {
+            _statusNote.value = "Wake phrase detected while phone is unlocked; opening MYRA."
+            updateNotification("Wake phrase detected — opening MYRA.")
+            runCatching { startActivity(launch) }
+                .onFailure { _statusNote.value = "Wake phrase detected. Tap the MYRA notification to respond." }
+        } else {
+            // Never wake the display or launch an Activity over the lock screen.
+            _statusNote.value = "Wake phrase detected while screen is off/locked. Tap notification to open MYRA."
+            updateNotification("Wake phrase detected. Unlock phone and tap to open MYRA.")
         }
         getSystemService(NotificationManager::class.java).notify(
             WAKE_ALERT_NOTIF_ID,
             buildWakeAlertNotification(launch),
         )
-        // Android may block background Activity launches on some versions/OEM builds.
-        // The high-priority notification remains the reliable user-visible fallback.
-        runCatching { startActivity(launch) }
     }
 
     override fun onDestroy() {
