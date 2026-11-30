@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.border
@@ -90,6 +91,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -226,6 +228,29 @@ fun MainDashboardScreen(
                 color = tint.copy(alpha = edgeAlpha * 0.30f),
                 topLeft = Offset(size.width - stripWidth, 0f),
                 size = Size(stripWidth, size.height),
+            )
+
+            // Complete perimeter frame: close the top and bottom as well as both side rails.
+            val frameAlpha = maxOf(edgeAlpha * 0.65f, 0.10f)
+            val frameInset = 2.dp.toPx()
+            val frameSize = Size(
+                (size.width - frameInset * 2f).coerceAtLeast(0f),
+                (size.height - frameInset * 2f).coerceAtLeast(0f),
+            )
+            val frameCorner = CornerRadius(24.dp.toPx(), 24.dp.toPx())
+            drawRoundRect(
+                color = tint.copy(alpha = frameAlpha * 0.28f),
+                topLeft = Offset(frameInset, frameInset),
+                size = frameSize,
+                cornerRadius = frameCorner,
+                style = Stroke(width = 8.dp.toPx()),
+            )
+            drawRoundRect(
+                color = tint.copy(alpha = frameAlpha),
+                topLeft = Offset(frameInset, frameInset),
+                size = frameSize,
+                cornerRadius = frameCorner,
+                style = Stroke(width = 1.25.dp.toPx()),
             )
         }
 
