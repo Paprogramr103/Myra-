@@ -597,7 +597,7 @@ class AccessibilityHelperService : AccessibilityService() {
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
         visit(root)
-        val node = candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull() ?: return false
+        val node = candidates.singleOrNull() ?: return false
         if (whatsappUiEventVersion != startVersion || !node.refresh() || !node.isVisibleToUser || !node.isEnabled) return false
         return if (node.isEditable) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         else clickNodeOrParent(node)
@@ -608,7 +608,9 @@ class AccessibilityHelperService : AccessibilityService() {
         val safeQuery = query.trim().take(100)
         if (safeQuery.isBlank()) return false
         val root = rootInActiveWindow ?: return false
-        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val packageName = root.packageName?.toString().orEmpty()
+        if (packageName !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val startVersion = whatsappUiEventVersion
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo) {
             if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword) {
@@ -620,13 +622,24 @@ class AccessibilityHelperService : AccessibilityService() {
         }
         visit(root)
         val node = candidates.singleOrNull() ?: return false
-        if (!node.refresh() || !node.isVisibleToUser || !node.isEnabled || !node.isEditable || node.isPassword) return false
+        if (whatsappUiEventVersion != startVersion || !node.refresh() ||
+            !node.isVisibleToUser || !node.isEnabled || !node.isEditable || node.isPassword
+        ) return false
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, safeQuery)
         }
-        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        val currentPackage = rootInActiveWindow?.packageName?.toString()
-        return ok && (currentPackage == "com.whatsapp" || currentPackage == "com.whatsapp.w4b")
+        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+        val freshRoot = rootInActiveWindow ?: return false
+        if (freshRoot.packageName?.toString() != packageName) return false
+        var exactVisibleQueryCount = 0
+        fun verify(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEditable && !node.isPassword &&
+                node.text?.toString()?.trim() == safeQuery
+            ) exactVisibleQueryCount++
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::verify)
+        }
+        verify(freshRoot)
+        return exactVisibleQueryCount == 1
     }
 
     /** Opens only one exact visible result after a fresh tree capture; ambiguity fails closed. */
