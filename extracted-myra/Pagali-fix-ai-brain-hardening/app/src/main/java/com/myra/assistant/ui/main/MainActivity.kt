@@ -17,7 +17,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.myra.assistant.MyraApplication
 import com.myra.assistant.service.CallMonitorService
 import com.myra.assistant.service.MyraOverlayService
 import com.myra.assistant.service.MyraEdgeLightingService
@@ -74,7 +74,7 @@ data class RouteCreativeStudio(val initialPrompt: String = "", val initialMode: 
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: MainViewModel by viewModels()
+    private val viewModel: MainViewModel by lazy(LazyThreadSafetyMode.NONE) { (application as MyraApplication).mainViewModel }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val permissionLauncher = registerForActivityResult(
@@ -102,23 +102,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val wakePhraseReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == WakeWordService.ACTION_WAKE_DETECTED) {
-                // Do not bring MYRA to the foreground. Reuse the resident ViewModel
-                // and its Gemini Live session to answer through the speaker.
-                viewModel.activateFromWakeWord()
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         registerCallEndedReceiver()
         registerIncomingCallReceiver()
-        registerWakePhraseReceiver()
         requestCoreRuntimePermissionsIfNeeded()
         val wakeTriggered = intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_TRIGGERED, false) == true
         val overlayTriggered = intent?.getBooleanExtra(MyraOverlayService.EXTRA_FROM_OVERLAY, false) == true
@@ -509,16 +498,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun registerWakePhraseReceiver() {
-        val filter = IntentFilter(WakeWordService.ACTION_WAKE_DETECTED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(wakePhraseReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(wakePhraseReceiver, filter)
-        }
-    }
-
     override fun onPause() {
         isActivityResumed = false
         viewModel.onAppPaused()
@@ -535,7 +514,6 @@ class MainActivity : ComponentActivity() {
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(callEndedReceiver) }
         runCatching { unregisterReceiver(incomingCallReceiver) }
-        runCatching { unregisterReceiver(wakePhraseReceiver) }
         super.onDestroy()
     }
 }
