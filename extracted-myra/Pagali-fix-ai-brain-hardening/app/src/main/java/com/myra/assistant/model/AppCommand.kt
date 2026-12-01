@@ -33,6 +33,7 @@ data class AppCommand(
         const val NAVIGATE_MAPS = "NAVIGATE_MAPS"
         const val GET_CURRENT_LOCATION = "GET_CURRENT_LOCATION"
         const val WEB_SEARCH = "WEB_SEARCH"
+        const val BUSINESS_PLAN_ANALYSIS = "BUSINESS_PLAN_ANALYSIS"
         const val GET_WEATHER = "GET_WEATHER"
         const val GET_LATEST_NEWS = "GET_LATEST_NEWS"
         const val SAVE_PARKING = "SAVE_PARKING"
