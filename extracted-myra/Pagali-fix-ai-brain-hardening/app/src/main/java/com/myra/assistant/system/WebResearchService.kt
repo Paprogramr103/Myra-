@@ -32,7 +32,7 @@ class WebResearchService {
         val url = HttpUrl.Builder().scheme("https").host("html.duckduckgo.com").addPathSegment("html")
             .addQueryParameter("q", query).build()
         val html = get(url.toString()) ?: return Result(false, "अभी इंटरनेट सर्च सेवा से जवाब नहीं मिला। नेटवर्क जाँचकर फिर कोशिश करें।")
-        val anchors = Regex("""(?is)<a\\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
+        val anchors = Regex("""(?is)<a\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
             .findAll(html).toList()
         val results = anchors.mapIndexedNotNull { index, match ->
             val attributes = match.groupValues[1]
