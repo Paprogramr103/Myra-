@@ -68,7 +68,7 @@ class WebResearchService {
      * API returns JSON and is not coupled to search-result page markup.
      */
     private fun searchWikipedia(query: String): List<Triple<String, String, String>> {
-        val languageHost = if (query.any { it in '\\u0900'..'\\u097F' }) "hi.wikipedia.org" else "en.wikipedia.org"
+        val languageHost = if (query.any { it.code in 0x0900..0x097F }) "hi.wikipedia.org" else "en.wikipedia.org"
         val url = HttpUrl.Builder().scheme("https").host(languageHost).addPathSegment("w").addPathSegment("api.php")
             .addQueryParameter("action", "query")
             .addQueryParameter("list", "search")
