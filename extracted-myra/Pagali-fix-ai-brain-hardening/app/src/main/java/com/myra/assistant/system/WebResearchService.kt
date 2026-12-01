@@ -44,8 +44,8 @@ class WebResearchService {
             val snippet = Regex("""(?is)class=["'][^"']*result__snippet[^"']*["'][^>]*>(.*?)</(?:a|div|td)>""")
                 .find(segment)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
             if (!href.isNullOrBlank() && title.isNotBlank() && href.startsWith("http")) Triple(title, snippet, href) else null
-        }.distinctBy { it.third }.take(5)
-        if (results.isEmpty()) return Result(false, "“$query” के लिए भरोसेमंद खोज परिणाम नहीं मिले। थोड़ा अलग शब्दों में पूछें।")
+        }.distinctBy { it.third }.take(5).ifEmpty { searchBing(query) }
+        if (results.isEmpty()) return Result(false, "“$query” के लिए भरोसेमंद खोज परिणाम नहीं मिले। DuckDuckGo और वैकल्पिक खोज दोनों से परिणाम नहीं मिले; इंटरनेट जाँचकर फिर कोशिश करें।")
         val text = buildString {
             append("इंटरनेट पर “").append(query).append("” के खोज परिणाम मिले। नीचे स्रोत लिंक हैं; जानकारी खोलकर तारीख और स्रोत जाँचें।")
             results.forEachIndexed { index, item ->
@@ -55,6 +55,25 @@ class WebResearchService {
             }
         }
         return Result(true, text)
+    }
+
+    /** Fallback public search provider used only when DuckDuckGo returns no parsable results. */
+    private fun searchBing(query: String): List<Triple<String, String, String>> {
+        val url = HttpUrl.Builder().scheme("https").host("www.bing.com").addPathSegment("search")
+            .addQueryParameter("q", query).build()
+        val html = get(url.toString()) ?: return emptyList()
+        val matches = Regex("""(?is)<h2[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""")
+            .findAll(html).toList()
+        return matches.mapNotNull { match ->
+            val href = Html.fromHtml(match.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
+            val title = cleanHtml(match.groupValues[2])
+            val next = matches.getOrNull(matches.indexOf(match) + 1)?.range?.first ?: html.length
+            val segment = html.substring(match.range.last + 1, next.coerceAtMost(html.length))
+            val snippet = Regex("""(?is)<p[^>]*>(.*?)</p>""").find(segment)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
+            if (href.startsWith("http") && title.isNotBlank() && !href.contains("bing.com/ck/")) {
+                Triple(title, snippet, href)
+            } else null
+        }.distinctBy { it.third }.take(5)
     }
 
     fun weather(rawLocation: String): Result {
