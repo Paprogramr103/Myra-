@@ -38,12 +38,13 @@ class MyraConnectService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         manager.start()
+        MyraServiceNotifications.markActive(this, "myra_connect", "MYRA Connect")
         return START_STICKY
     }
 
     override fun onDestroy() {
+        MyraServiceNotifications.markInactive(this, "myra_connect")
         manager.stop()
-        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -69,6 +70,9 @@ class MyraConnectService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setGroup(MyraServiceNotifications.GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA Connect is active")
             .setContentText("MYRA Connect service is running; confirm the local host status in the app.")
