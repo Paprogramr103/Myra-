@@ -243,18 +243,19 @@ fun MainDashboardScreen(
 
             // Complete perimeter frame: close the top and bottom as well as both side rails.
             val frameAlpha = maxOf(edgeAlpha * 0.65f, 0.10f)
-            val frameInset = 2.dp.toPx()
+            // Keep the full stroke inside the canvas so it cannot be clipped on narrow phone edges.
+            val frameInset = 7.dp.toPx()
             val frameSize = Size(
                 (size.width - frameInset * 2f).coerceAtLeast(0f),
                 (size.height - frameInset * 2f).coerceAtLeast(0f),
             )
-            val frameCorner = CornerRadius(24.dp.toPx(), 24.dp.toPx())
+            val frameCorner = CornerRadius(20.dp.toPx(), 20.dp.toPx())
             drawRoundRect(
                 color = tint.copy(alpha = frameAlpha * 0.28f),
                 topLeft = Offset(frameInset, frameInset),
                 size = frameSize,
                 cornerRadius = frameCorner,
-                style = Stroke(width = 8.dp.toPx()),
+                style = Stroke(width = 2.dp.toPx()),
             )
             drawRoundRect(
                 color = tint.copy(alpha = frameAlpha),
