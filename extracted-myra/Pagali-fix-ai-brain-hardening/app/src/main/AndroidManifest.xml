@@ -124,6 +124,7 @@
             android:name=".service.WakeWordService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="microphone" />
 
         <!-- Incoming Call Monitor Service -->
