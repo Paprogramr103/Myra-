@@ -48,7 +48,6 @@ class MyraApplication : Application(), ViewModelStoreOwner {
         }
     }
 
-
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     lateinit var settingsRepository: SecureSettingsRepository
@@ -113,7 +112,9 @@ class MyraApplication : Application(), ViewModelStoreOwner {
                 _incomingCompanionCommands.tryEmit("MYRA:$fromDevice" to text)
             },
         )
-    }    override fun onTerminate() {
+    }
+
+    override fun onTerminate() {
         runCatching { unregisterReceiver(wakePhraseReceiver) }
         processViewModelStore.clear()
         super.onTerminate()
