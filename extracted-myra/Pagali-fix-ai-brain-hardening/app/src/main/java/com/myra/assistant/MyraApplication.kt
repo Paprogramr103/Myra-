@@ -1,6 +1,16 @@
 package com.myra.assistant
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import com.myra.assistant.service.WakeWordService
+import com.myra.assistant.viewmodel.MainViewModel
 import com.myra.assistant.data.db.MyraDatabase
 import com.myra.assistant.data.preferences.SecureSettingsRepository
 import com.myra.assistant.data.repository.MyraRepository
@@ -15,7 +25,29 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
-class MyraApplication : Application() {
+class MyraApplication : Application(), ViewModelStoreOwner {
+
+    private val processViewModelStore = ViewModelStore()
+    override val viewModelStore: ViewModelStore
+        get() = processViewModelStore
+
+    /** Process-wide assistant controller survives Activity recreation and screen-off use. */
+    val mainViewModel: MainViewModel by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        ViewModelProvider(
+            this,
+            ViewModelProvider.AndroidViewModelFactory.getInstance(this),
+        )[MainViewModel::class.java]
+    }
+
+    private val wakePhraseReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == WakeWordService.ACTION_WAKE_DETECTED) {
+                // Handle wake events at process scope; MainActivity may not exist.
+                mainViewModel.activateFromWakeWord()
+            }
+        }
+    }
+
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -39,6 +71,12 @@ class MyraApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ContextCompat.registerReceiver(
+            this,
+            wakePhraseReceiver,
+            IntentFilter(WakeWordService.ACTION_WAKE_DETECTED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         settingsRepository = SecureSettingsRepository(this)
         database = MyraDatabase.getInstance(this)
         myraRepository = MyraRepository(database)
@@ -75,5 +113,9 @@ class MyraApplication : Application() {
                 _incomingCompanionCommands.tryEmit("MYRA:$fromDevice" to text)
             },
         )
+    }    override fun onTerminate() {
+        runCatching { unregisterReceiver(wakePhraseReceiver) }
+        processViewModelStore.clear()
+        super.onTerminate()
     }
 }
