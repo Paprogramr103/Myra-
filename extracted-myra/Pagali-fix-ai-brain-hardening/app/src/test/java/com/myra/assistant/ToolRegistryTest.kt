@@ -187,4 +187,30 @@ class ToolRegistryTest {
         assertEquals(AppCommand.WHATSAPP_UNREAD, command?.type)
     }
 
+    @Test
+    fun `business analysis tool validates all user supplied inputs and maps to native command`() {
+        val missing = JSONObject()
+        assertNotNull(ToolRegistry.validationError("analyze_business_numbers", missing))
+
+        val invalid = JSONObject()
+            .put("starting_budget_inr", "50000")
+            .put("monthly_fixed_costs_inr", "10000")
+            .put("unit_purchase_cost_inr", "50")
+            .put("unit_selling_price_inr", "40")
+            .put("expected_monthly_units", "500")
+        assertNotNull(ToolRegistry.validationError("analyze_business_numbers", invalid))
+
+        val valid = JSONObject()
+            .put("starting_budget_inr", "50000")
+            .put("monthly_fixed_costs_inr", "10000")
+            .put("unit_purchase_cost_inr", "50")
+            .put("unit_selling_price_inr", "80")
+            .put("expected_monthly_units", "500")
+        assertNull(ToolRegistry.validationError("analyze_business_numbers", valid))
+        val command = ToolRegistry.toAppCommand("analyze_business_numbers", valid)
+        assertEquals(AppCommand.BUSINESS_PLAN_ANALYSIS, command?.type)
+        assertEquals("50000", command?.params?.get("starting_budget_inr"))
+        assertEquals("500", command?.params?.get("expected_monthly_units"))
+    }
+
 }
