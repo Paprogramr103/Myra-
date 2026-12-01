@@ -85,6 +85,7 @@ class WakeWordService : Service() {
                 startForeground(NOTIF_ID, notification)
             }
             isRunning = true
+            MyraServiceNotifications.markActive(this, "wake_word", "Hey MYRA wake listening")
         } catch (error: Exception) {
             isRunning = false
             _statusNote.value = "Android blocked microphone foreground service: ${error.javaClass.simpleName}"
@@ -417,6 +418,7 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        MyraServiceNotifications.markInactive(this, "wake_word")
         stopListening()
         releaseCpuWakeLock()
         isRunning = false
@@ -490,6 +492,9 @@ class WakeWordService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setGroup(MyraServiceNotifications.GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA Offline Wake Word")
             .setContentText(contentText)
