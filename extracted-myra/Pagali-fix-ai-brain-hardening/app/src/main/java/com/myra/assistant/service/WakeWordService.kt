@@ -522,7 +522,7 @@ class WakeWordService : Service() {
             private set
 
         private val _statusNote = kotlinx.coroutines.flow.MutableStateFlow(
-            "Inactive (offline Hindi wake model is loaded by the app build)",
+            "Inactive (Hindi model bundled; English model downloads securely on first use)",
         )
         val statusNote: kotlinx.coroutines.flow.StateFlow<String> = _statusNote.asStateFlow()
     }
@@ -541,7 +541,7 @@ internal fun nextWakeRecognitionLanguage(current: String): String =
  * Match complete recognized words only. Substring checks such as "hi" in "this"
  * caused unrelated speech to be mistaken for a wake phrase.
  *
- * The bundled Vosk model is Hindi-only; English phrases remain best-effort.
+ * The selected language model must return the complete wake phrase; no partial matches are accepted.
  */
 internal fun isWakePhraseTranscript(raw: String): Boolean {
     // Kotlin's Unicode-aware character predicates keep Devanagari words intact
