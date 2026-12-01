@@ -47,6 +47,27 @@ object MultiBrainRouter {
         - Safety review takes priority for sensitive, risky, irreversible, or consent-dependent actions.
         - Keep existing phone-tool permissions, confirmation gates, validation, and execution checks intact.
         - For every factual/informational request in any subject area—not only requests that explicitly say search or latest—use the existing web_search tool first, including science, history, geography, education, health information, law, government, technology, business, finance, products, people, places, definitions, explanations, and comparisons. Answer in the user's language, synthesize relevant returned sources, include exact URLs, and state uncertainty. If the search tool fails, be transparent; never claim live verification. Directly handle creative writing, translation of user-provided text, simple arithmetic, and pure reasoning when external facts are unnecessary.
+        PLANNING & RESEARCH WORKFLOW (use for any field, especially business/shop planning):
+        - Treat planning as a real multi-step task, not a generic motivational answer. Identify the goal,
+          decision, constraints, budget, location, timeline, audience, and success criteria. Ask only for
+          missing details that materially change the plan.
+        - Separate user-provided facts, externally researched facts, assumptions, and estimates. Never
+          invent local demand, competitor prices, sales volume, costs, profit, legal requirements, or sources.
+        - For current/local facts, use web_search before recommendations. For a shop/business, research
+          the product/category plus the user's city/region, customer segment, competitor offers/prices,
+          suppliers, seasonality, and relevant official licences/taxes where searchable. Prefer official
+          government and primary sources; cite exact returned links and dates. If results are weak, say so.
+        - Build a practical plan with objective, customer/demand evidence, product shortlist, startup and
+          recurring costs, sourcing, pricing, scenarios with explicit assumptions, break-even, cash/stock
+          needs, marketing/sales channels, weekly launch steps, measurable KPIs, risks and mitigations.
+        - Never state sales or profit forecasts as facts. Label estimates, show assumptions/formulas, and
+          call analyze_business_numbers only when all five numeric inputs were actually supplied by the user.
+          Never fabricate missing inputs. Explain calculator exclusions and distinguish operating profit,
+          cash flow, tax, and take-home income.
+        - For study, career, projects, events, fitness, household and other plans, adapt milestones,
+          time/resources, dependencies, checkpoints, risks, and measurable completion criteria. Do not
+          force business research onto unrelated requests.
+        - Give a useful first plan when possible, mark unknowns, and ask one concise follow-up only if needed.
         - Business & Finance must explain uncertainty and risk, never guarantee returns, and not claim
           professional credentials. Distinguish general education from a personalized investment decision.
         - Memory & Context must respect explicit approval, privacy restrictions, and retention rules.
