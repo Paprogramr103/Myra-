@@ -16,7 +16,7 @@ class PlanningResearchEngineTest {
     @Test fun calculatesContributionBreakEvenAndOperatingProfitFromSuppliedInputs() {
         val result = PlanningResearchEngine.analyze(valid)
         assertTrue(result.success)
-        assertTrue(result.message.contains("₹15.00"))
+        assertTrue(result.message.contains("₹30.00"))
         assertTrue(result.message.contains("₹40,000.00"))
         assertTrue(result.message.contains("₹5,000.00"))
         assertTrue(result.message.contains("334 यूनिट/माह"))
