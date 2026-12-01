@@ -2,12 +2,27 @@ package com.myra.assistant
 
 import com.myra.assistant.service.isWakePhraseTranscript
 import com.myra.assistant.service.nextWakeRecognitionLanguage
+import com.myra.assistant.service.selectedWakeModelLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WakeWordLanguageTest {
+    @Test
+    fun selectsEnglishAcousticModelForEnglishDeviceLocales() {
+        assertEquals("en", selectedWakeModelLanguage("en"))
+        assertEquals("en", selectedWakeModelLanguage("en-IN"))
+        assertEquals("en", selectedWakeModelLanguage("en-US"))
+    }
+
+    @Test
+    fun selectsHindiAcousticModelForHindiAndOtherDeviceLocales() {
+        assertEquals("hi", selectedWakeModelLanguage("hi"))
+        assertEquals("hi", selectedWakeModelLanguage("hi-IN"))
+        assertEquals("hi", selectedWakeModelLanguage("fr-FR"))
+    }
+
     @Test
     fun alternatesEnglishAndHindiRecognitionLocales() {
         assertEquals("hi-IN", nextWakeRecognitionLanguage("en-IN"))
