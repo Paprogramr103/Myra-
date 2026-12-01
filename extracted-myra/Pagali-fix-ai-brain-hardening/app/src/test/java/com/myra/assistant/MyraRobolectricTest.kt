@@ -74,6 +74,7 @@ class MyraRobolectricTest {
 
     @Test
     fun `main dashboard renders orb waveform mic and text input`() {
+        // Keep every required dashboard callback and setup-state input explicit in this UI test.
         // Freeze the dashboard's intentional infinite orb animation for deterministic UI assertions.
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
