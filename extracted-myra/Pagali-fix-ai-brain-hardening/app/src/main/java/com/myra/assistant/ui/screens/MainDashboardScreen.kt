@@ -220,12 +220,18 @@ fun MainDashboardScreen(
         )
         val amplitudeBoost = 1f + uiState.amplitude.coerceIn(0f, 1f) * 0.16f
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val inset = 10.dp.toPx()
+            // Fit the frame to the actual available display canvas instead of
+            // assuming one fixed phone size. The inset and corner radius scale
+            // with the shorter screen dimension and stay inside the visible edge.
+            val shortSidePx = minOf(size.width, size.height)
+            val inset = (shortSidePx * 0.04f).coerceIn(12.dp.toPx(), 18.dp.toPx())
+            val frameStroke = (shortSidePx * 0.006f).coerceIn(2.dp.toPx(), 3.dp.toPx())
+            val cornerRadius = (shortSidePx * 0.09f).coerceIn(24.dp.toPx(), 42.dp.toPx())
             val frameSize = Size(
-                (size.width - inset * 2f).coerceAtLeast(1f),
-                (size.height - inset * 2f).coerceAtLeast(1f),
+                (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
+                (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
             )
-            val frameCorner = CornerRadius(26.dp.toPx(), 26.dp.toPx())
+            val frameCorner = CornerRadius(cornerRadius, cornerRadius)
             val pulseAlpha = (0.30f + pulse * 0.52f) * stateBrightness * amplitudeBoost
             val frameTopLeft = Offset(inset, inset)
 
@@ -235,14 +241,14 @@ fun MainDashboardScreen(
                 topLeft = frameTopLeft,
                 size = frameSize,
                 cornerRadius = frameCorner,
-                style = Stroke(width = 9.dp.toPx()),
+                style = Stroke(width = 8.dp.toPx()),
             )
             drawRoundRect(
                 color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
                 topLeft = frameTopLeft,
                 size = frameSize,
                 cornerRadius = frameCorner,
-                style = Stroke(width = 2.6.dp.toPx()),
+                style = Stroke(width = frameStroke),
             )
         }
 
