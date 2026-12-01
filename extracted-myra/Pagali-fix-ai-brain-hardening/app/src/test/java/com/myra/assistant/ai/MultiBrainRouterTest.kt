@@ -21,7 +21,7 @@ class MultiBrainRouterTest {
     }
 
     @Test
-    fun `system instruction describes all eight roles`() {
+    fun `system instruction describes all nine roles`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         MultiBrainRouter.Brain.values().forEach { brain ->
             assertTrue("Missing role: ${brain.title}", prompt.contains(brain.title))
