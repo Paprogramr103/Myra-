@@ -8,8 +8,8 @@ import org.junit.Test
 class MultiBrainRouterTest {
 
     @Test
-    fun `defines exactly eight specialist roles`() {
-        assertEquals(8, MultiBrainRouter.Brain.values().size)
+    fun `defines exactly nine specialist roles`() {
+        assertEquals(9, MultiBrainRouter.Brain.values().size)
     }
 
     @Test
@@ -49,8 +49,10 @@ class MultiBrainRouterTest {
     fun `architecture does not claim separate paid models`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         assertTrue(prompt.contains("one currently configured Gemini Live model"))
+        assertTrue(prompt.contains("nine specialist reasoning roles"))
+        assertTrue(prompt.contains("Advanced Planning & Research"))
         assertTrue(prompt.contains("Do not call extra paid APIs"))
-        assertFalse(prompt.contains("eight independent models"))
+        assertFalse(prompt.contains("nine independent models"))
     }
     @Test
     fun `planning workflow requires evidence assumptions milestones and calculator inputs`() {
