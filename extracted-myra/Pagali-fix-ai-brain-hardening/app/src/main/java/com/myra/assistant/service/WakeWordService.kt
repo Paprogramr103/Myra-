@@ -49,6 +49,7 @@ class WakeWordService : Service() {
     @Volatile private var workerThread: Thread? = null
     @Volatile private var cpuWakeLock: PowerManager.WakeLock? = null
     private var lastWakeTriggerAtMs = 0L
+    @Volatile private var nextListenerRetryDelayMs = LISTENER_RETRY_DELAY_MS
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -169,6 +170,7 @@ class WakeWordService : Service() {
             }
             audioRecord = recorder
             recorder.startRecording()
+            nextListenerRetryDelayMs = LISTENER_RETRY_DELAY_MS
             _statusNote.value = if (language == "hi") {
                 "Hindi offline wake listening active — कहें ‘हे मायरा’ या ‘सुनो मायरा’."
             } else {
@@ -227,9 +229,11 @@ class WakeWordService : Service() {
             // Recover from transient AudioRecord/OEM microphone interruptions.
             // Explicit pause/stop clears shouldListen, so it never restarts then.
             if (retryAfterFailure) {
+                val retryDelay = nextListenerRetryDelayMs
+                nextListenerRetryDelayMs = (retryDelay * 2L).coerceAtMost(MAX_LISTENER_RETRY_DELAY_MS)
                 mainHandler.postDelayed({
                     if (isRunning && !shouldListen.get()) startKeywordSpotting()
-                }, LISTENER_RETRY_DELAY_MS)
+                }, retryDelay)
             }
         }
 
@@ -506,6 +510,7 @@ class WakeWordService : Service() {
         private const val CHUNK_SAMPLES = 1_600
         private const val WAKE_TRIGGER_COOLDOWN_MS = 4_000L
         private const val LISTENER_RETRY_DELAY_MS = 15_000L
+        private const val MAX_LISTENER_RETRY_DELAY_MS = 5 * 60_000L
 
         const val CHANNEL_ID = "myra_wake_word_channel"
         const val NOTIF_ID = 2003
