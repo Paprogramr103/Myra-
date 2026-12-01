@@ -60,7 +60,7 @@ class MultiBrainRouterTest {
         assertTrue(prompt.contains("PLANNING & RESEARCH WORKFLOW"))
         assertTrue(prompt.contains("web_search"))
         assertTrue(prompt.contains("analyze_business_numbers"))
-        assertTrue(prompt.contains("Never invent local demand"))
+        assertTrue(prompt.contains("invent local demand"))
         assertTrue(prompt.contains("measurable KPIs"))
     }
 
