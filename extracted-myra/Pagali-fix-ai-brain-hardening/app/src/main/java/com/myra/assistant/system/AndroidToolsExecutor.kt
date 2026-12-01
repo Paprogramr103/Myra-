@@ -159,6 +159,7 @@ class AndroidToolsExecutor(
             AppCommand.NAVIGATE_MAPS -> navigateMaps(command.params["destination"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
+            AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).toToolExecutionResult()
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
             AppCommand.GET_LATEST_NEWS -> webResearch.news(command.params["topic"].orEmpty()).toToolExecutionResult()
             AppCommand.SAVE_PARKING -> saveParkingSpot(command.params["note"].orEmpty())
