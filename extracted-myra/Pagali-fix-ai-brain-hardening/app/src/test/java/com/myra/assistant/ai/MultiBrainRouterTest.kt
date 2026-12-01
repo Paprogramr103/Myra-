@@ -52,4 +52,14 @@ class MultiBrainRouterTest {
         assertTrue(prompt.contains("Do not call extra paid APIs"))
         assertFalse(prompt.contains("eight independent models"))
     }
+    @Test
+    fun `planning workflow requires evidence assumptions milestones and calculator inputs`() {
+        val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        assertTrue(prompt.contains("PLANNING & RESEARCH WORKFLOW"))
+        assertTrue(prompt.contains("web_search"))
+        assertTrue(prompt.contains("analyze_business_numbers"))
+        assertTrue(prompt.contains("Never invent local demand"))
+        assertTrue(prompt.contains("measurable KPIs"))
+    }
+
 }
