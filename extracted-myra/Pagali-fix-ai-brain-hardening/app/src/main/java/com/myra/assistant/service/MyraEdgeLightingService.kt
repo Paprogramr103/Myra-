@@ -62,6 +62,7 @@ class MyraEdgeLightingService : Service() {
             showEdges()
             applyStateColors()
             isRunning = true
+            MyraServiceNotifications.markActive(this, "edge_lighting", "Edge lighting")
         } catch (_: Exception) {
             removeEdges()
             isRunning = false
@@ -147,14 +148,17 @@ class MyraEdgeLightingService : Service() {
     }
 
     override fun onDestroy() {
+        MyraServiceNotifications.markInactive(this, "edge_lighting")
         removeEdges()
         isRunning = false
-        super.onDestroy()
     }
 
     private fun buildNotification(): Notification {
         val open = PendingIntent.getActivity(this, 22, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setGroup(MyraServiceNotifications.GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA Edge Lighting")
             .setContentText("Animated side lights are enabled. Tap to open MYRA.")
