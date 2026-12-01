@@ -31,7 +31,9 @@ class WebResearchService {
         if (query.isBlank()) return Result(false, "किस विषय की इंटरनेट पर खोज करनी है?")
         val url = HttpUrl.Builder().scheme("https").host("html.duckduckgo.com").addPathSegment("html")
             .addQueryParameter("q", query).build()
-        val html = get(url.toString()) ?: return Result(false, "अभी इंटरनेट सर्च सेवा से जवाब नहीं मिला। नेटवर्क जाँचकर फिर कोशिश करें।")
+        // A provider timeout/block must not stop the fallback chain. Treat a failed
+        // DuckDuckGo request as an empty result and continue with Bing and Wikipedia.
+        val html = get(url.toString()).orEmpty()
         val anchors = Regex("""(?is)<a\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
             .findAll(html).toList()
         val duckDuckGoResults = anchors.mapIndexedNotNull { index, match ->
@@ -68,7 +70,7 @@ class WebResearchService {
      * API returns JSON and is not coupled to search-result page markup.
      */
     private fun searchWikipedia(query: String): List<Triple<String, String, String>> {
-        val languageHost = if (query.any { it.code in 0x0900..0x097F }) "hi.wikipedia.org" else "en.wikipedia.org"
+        val languageHost = wikipediaHostForQuery(query)
         val url = HttpUrl.Builder().scheme("https").host(languageHost).addPathSegment("w").addPathSegment("api.php")
             .addQueryParameter("action", "query")
             .addQueryParameter("list", "search")
@@ -234,3 +236,8 @@ class WebResearchService {
         else -> "मौसम की स्थिति उपलब्ध"
     }
 }
+
+
+/** Selects the matching Wikipedia language for Hindi (Devanagari) or English queries. */
+internal fun wikipediaHostForQuery(query: String): String =
+    if (query.any { it.code in 0x0900..0x097F }) "hi.wikipedia.org" else "en.wikipedia.org"
