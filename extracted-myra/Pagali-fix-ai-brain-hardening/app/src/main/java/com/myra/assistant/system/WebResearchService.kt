@@ -34,7 +34,7 @@ class WebResearchService {
         val html = get(url.toString()) ?: return Result(false, "अभी इंटरनेट सर्च सेवा से जवाब नहीं मिला। नेटवर्क जाँचकर फिर कोशिश करें।")
         val anchors = Regex("""(?is)<a\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
             .findAll(html).toList()
-        val results = anchors.mapIndexedNotNull { index, match ->
+        val duckDuckGoResults = anchors.mapIndexedNotNull { index, match ->
             val attributes = match.groupValues[1]
             val rawHref = Regex("""(?is)href=["']([^"']+)["']""").find(attributes)?.groupValues?.get(1)
             val href = rawHref?.let(::resolveDuckDuckGoUrl)
@@ -44,8 +44,14 @@ class WebResearchService {
             val snippet = Regex("""(?is)class=["'][^"']*result__snippet[^"']*["'][^>]*>(.*?)</(?:a|div|td)>""")
                 .find(segment)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
             if (!href.isNullOrBlank() && title.isNotBlank() && href.startsWith("http")) Triple(title, snippet, href) else null
-        }.distinctBy { it.third }.take(5).ifEmpty { searchBing(query) }
-        if (results.isEmpty()) return Result(false, "“$query” के लिए भरोसेमंद खोज परिणाम नहीं मिले। DuckDuckGo और वैकल्पिक खोज दोनों से परिणाम नहीं मिले; इंटरनेट जाँचकर फिर कोशिश करें।")
+        }.distinctBy { it.third }.take(5)
+
+        // Provider fallback order: DuckDuckGo HTML, Bing HTML, then the stable
+        // MediaWiki search API. The final provider is useful when search-engine
+        // HTML changes or is blocked on a mobile network.
+        val results = duckDuckGoResults.ifEmpty { searchBing(query) }
+            .ifEmpty { searchWikipedia(query) }
+        if (results.isEmpty()) return Result(false, "“$query” के लिए DuckDuckGo, Bing और Wikipedia—तीनों से परिणाम नहीं मिले। इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।")
         val text = buildString {
             append("इंटरनेट पर “").append(query).append("” के खोज परिणाम मिले। नीचे स्रोत लिंक हैं; जानकारी खोलकर तारीख और स्रोत जाँचें।")
             results.forEachIndexed { index, item ->
@@ -57,7 +63,35 @@ class WebResearchService {
         return Result(true, text)
     }
 
-    /** Fallback public search provider used only when DuckDuckGo returns no parsable results. */
+    /**
+     * Structured, key-free fallback. Unlike the HTML providers above, the MediaWiki
+     * API returns JSON and is not coupled to search-result page markup.
+     */
+    private fun searchWikipedia(query: String): List<Triple<String, String, String>> {
+        val languageHost = if (query.any { it in '\\u0900'..'\\u097F' }) "hi.wikipedia.org" else "en.wikipedia.org"
+        val url = HttpUrl.Builder().scheme("https").host(languageHost).addPathSegment("w").addPathSegment("api.php")
+            .addQueryParameter("action", "query")
+            .addQueryParameter("list", "search")
+            .addQueryParameter("srsearch", query)
+            .addQueryParameter("srnamespace", "0")
+            .addQueryParameter("srlimit", "5")
+            .addQueryParameter("format", "json")
+            .addQueryParameter("utf8", "1")
+            .build()
+        val json = get(url.toString())?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return emptyList()
+        val items = json.optJSONObject("query")?.optJSONArray("search") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title").trim()
+            if (title.isBlank()) return@mapNotNull null
+            val snippet = cleanHtml(item.optString("snippet")).take(260)
+            val articleUrl = HttpUrl.Builder().scheme("https").host(languageHost)
+                .addPathSegment("wiki").addPathSegment(title.replace(' ', '_')).build().toString()
+            Triple(title, snippet, articleUrl)
+        }.distinctBy { it.third }.take(5)
+    }
+
+    /** Fallback public search provider used when DuckDuckGo returns no parsable results. */
     private fun searchBing(query: String): List<Triple<String, String, String>> {
         val url = HttpUrl.Builder().scheme("https").host("www.bing.com").addPathSegment("search")
             .addQueryParameter("q", query).build()
