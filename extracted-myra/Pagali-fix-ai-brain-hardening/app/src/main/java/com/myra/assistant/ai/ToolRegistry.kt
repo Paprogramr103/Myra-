@@ -158,6 +158,19 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "analyze_business_numbers",
+            description = "Run a deterministic India-rupee business unit-economics calculation using ONLY the user's supplied numbers. Requires starting budget, monthly fixed costs, unit purchase cost, unit selling price, and expected monthly units. Never invent missing inputs or demand. Returns revenue, contribution margin, gross profit, operating profit/loss, break-even units, and one-month stock plus fixed-cost cash requirement with explicit exclusions. For current market demand, competitor prices, licensing or local business facts, separately call web_search with the product/category and user-provided city/region before making recommendations.",
+            commandType = AppCommand.BUSINESS_PLAN_ANALYSIS,
+            parameters = mapOf(
+                "starting_budget_inr" to ("STRING" to "User-supplied total starting budget in Indian rupees"),
+                "monthly_fixed_costs_inr" to ("STRING" to "User-supplied monthly fixed costs in Indian rupees, including rent and recurring expenses"),
+                "unit_purchase_cost_inr" to ("STRING" to "User-supplied purchase cost for one unit in Indian rupees"),
+                "unit_selling_price_inr" to ("STRING" to "User-supplied selling price for one unit in Indian rupees"),
+                "expected_monthly_units" to ("STRING" to "User's estimated number of units sold per month as a whole number; not a researched demand figure"),
+            ),
+            requiredParams = listOf("starting_budget_inr", "monthly_fixed_costs_inr", "unit_purchase_cost_inr", "unit_selling_price_inr", "expected_monthly_units"),
+        ),
+        ToolDefinition(
             name = "get_weather",
             description = "Get current conditions and today's forecast from Open-Meteo. Pass the user's city or place name. If location is unknown, ask which city instead of guessing. Include temperature, feels-like, rain chance, wind and source URL.",
             commandType = AppCommand.GET_WEATHER,
@@ -324,6 +337,16 @@ object ToolRegistry {
             ) {
                 return "Argument 'index' must be a non-negative integer string."
             }
+            "analyze_business_numbers" -> {
+                val values = mapOf(
+                    "starting_budget_inr" to args.optString("starting_budget_inr"),
+                    "monthly_fixed_costs_inr" to args.optString("monthly_fixed_costs_inr"),
+                    "unit_purchase_cost_inr" to args.optString("unit_purchase_cost_inr"),
+                    "unit_selling_price_inr" to args.optString("unit_selling_price_inr"),
+                    "expected_monthly_units" to args.optString("expected_monthly_units"),
+                )
+                PlanningResearchEngine.validate(values)?.let { return it }
+            }
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
             }
@@ -359,6 +382,16 @@ object ToolRegistry {
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
+            "analyze_business_numbers" -> AppCommand(
+                AppCommand.BUSINESS_PLAN_ANALYSIS,
+                mapOf(
+                    "starting_budget_inr" to args.getString("starting_budget_inr"),
+                    "monthly_fixed_costs_inr" to args.getString("monthly_fixed_costs_inr"),
+                    "unit_purchase_cost_inr" to args.getString("unit_purchase_cost_inr"),
+                    "unit_selling_price_inr" to args.getString("unit_selling_price_inr"),
+                    "expected_monthly_units" to args.getString("expected_monthly_units"),
+                ),
+            )
             "get_weather" -> AppCommand(AppCommand.GET_WEATHER, mapOf("location" to args.getString("location")))
             "get_latest_news" -> AppCommand(AppCommand.GET_LATEST_NEWS, mapOf("topic" to args.optString("topic")))
             "save_parking_spot" -> AppCommand(AppCommand.SAVE_PARKING, mapOf("note" to args.optString("note")))
