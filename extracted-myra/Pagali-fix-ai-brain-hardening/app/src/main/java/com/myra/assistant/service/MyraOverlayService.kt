@@ -63,6 +63,7 @@ class MyraOverlayService : Service() {
                 startForeground(NOTIF_ID, notif)
             }
             isRunning = true
+            MyraServiceNotifications.markActive(this, "overlay", "Floating MYRA orb")
         } catch (_: Exception) {
             isRunning = false
             stopSelf()
@@ -163,8 +164,8 @@ class MyraOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        MyraServiceNotifications.markInactive(this, "overlay")
         isRunning = false
-        removeOverlayView()
         powerReceiver?.let { runCatching { unregisterReceiver(it) } }
         powerReceiver = null
         super.onDestroy()
@@ -187,6 +188,9 @@ class MyraOverlayService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setGroup(MyraServiceNotifications.GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA Floating Orb")
             .setContentText("Tap orb to open MYRA or double-toggle power button")
