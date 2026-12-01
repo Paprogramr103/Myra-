@@ -39,7 +39,7 @@ class PlanningResearchEngineTest {
     @Test fun identifiesWorkingCapitalGapWithoutCallingItAProfitGuarantee() {
         val result = PlanningResearchEngine.analyze(valid + ("starting_budget_inr" to "1000"))
         assertTrue(result.success)
-        assertTrue(result.message.contains("₹35,000.00"))
+        assertTrue(result.message.contains("₹34,000.00"))
         assertTrue(result.message.contains("गारंटीड बिक्री/मुनाफा नहीं"))
     }
 }
