@@ -3,7 +3,7 @@ package com.myra.assistant.ai
 /**
  * Nine specialist reasoning roles coordinated by the existing Gemini Live model.
  *
- * These are not eight separately hosted models. The current model performs semantic
+ * These are not nine separately hosted models. The current model performs semantic
  * role selection from the system instruction, avoiding extra API keys and paid services.
  */
 object MultiBrainRouter {
