@@ -7,7 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -190,79 +194,54 @@ fun MainDashboardScreen(
             )
         }
 
-        // State-reactive edge glow. This is UI-only and deliberately does not
-        // touch AudioEngine, GeminiLiveClient, voice selection, or audio routing.
+        // Full-screen edge frame with a continuous, restrained pulse.
+        // This is visual-only and does not modify microphone, Gemini, or audio routing.
         val edgeColor = when (uiState.orbState) {
-            OrbState.LISTENING -> MyraCyan
-            OrbState.THINKING -> MyraCyan
             OrbState.SPEAKING -> MyraPurple
-            OrbState.IDLE -> MyraCyan.copy(alpha = 0.18f)
+            OrbState.LISTENING, OrbState.THINKING -> MyraCyan
+            OrbState.IDLE -> MyraCyan
         }
-        val edgeAlpha by animateFloatAsState(
-            targetValue = when (uiState.orbState) {
-                OrbState.IDLE -> 0.018f
-                OrbState.LISTENING -> 0.20f
-                OrbState.THINKING -> 0.18f
-                OrbState.SPEAKING -> 0.32f
-            } * (0.75f + uiState.amplitude.coerceIn(0f, 1f) * 0.25f),
-            animationSpec = tween(durationMillis = 180),
-            label = "edge_lighting_alpha",
+        val stateBrightness = when (uiState.orbState) {
+            OrbState.IDLE -> 0.52f
+            OrbState.LISTENING -> 0.92f
+            OrbState.THINKING -> 0.78f
+            OrbState.SPEAKING -> 1.0f
+        }
+        val pulseTransition = rememberInfiniteTransition(label = "myra_edge_pulse")
+        val pulse by pulseTransition.animateFloat(
+            initialValue = 0.30f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "myra_edge_pulse_value",
         )
+        val amplitudeBoost = 1f + uiState.amplitude.coerceIn(0f, 1f) * 0.16f
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stripWidth = 3.dp.toPx()
-            val glowWidth = 16.dp.toPx()
-            val tint = edgeColor.copy(alpha = edgeAlpha)
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.12f), Color.Transparent),
-                    startX = 0f,
-                    endX = glowWidth,
-                ),
-                topLeft = Offset.Zero,
-                size = Size(glowWidth, size.height),
-            )
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, tint.copy(alpha = 0.12f), tint.copy(alpha = 0.55f)),
-                    startX = size.width - glowWidth,
-                    endX = size.width,
-                ),
-                topLeft = Offset(size.width - glowWidth, 0f),
-                size = Size(glowWidth, size.height),
-            )
-            drawRect(
-                color = tint.copy(alpha = edgeAlpha * 0.12f),
-                topLeft = Offset.Zero,
-                size = Size(stripWidth, size.height),
-            )
-            drawRect(
-                color = tint.copy(alpha = edgeAlpha * 0.30f),
-                topLeft = Offset(size.width - stripWidth, 0f),
-                size = Size(stripWidth, size.height),
-            )
-
-            // Complete perimeter frame: close the top and bottom as well as both side rails.
-            val frameAlpha = maxOf(edgeAlpha * 0.65f, 0.10f)
-            // Keep the full stroke inside the canvas so it cannot be clipped on narrow phone edges.
-            val frameInset = 7.dp.toPx()
+            val inset = 10.dp.toPx()
             val frameSize = Size(
-                (size.width - frameInset * 2f).coerceAtLeast(0f),
-                (size.height - frameInset * 2f).coerceAtLeast(0f),
+                (size.width - inset * 2f).coerceAtLeast(1f),
+                (size.height - inset * 2f).coerceAtLeast(1f),
             )
-            val frameCorner = CornerRadius(20.dp.toPx(), 20.dp.toPx())
+            val frameCorner = CornerRadius(26.dp.toPx(), 26.dp.toPx())
+            val pulseAlpha = (0.30f + pulse * 0.52f) * stateBrightness * amplitudeBoost
+            val frameTopLeft = Offset(inset, inset)
+
+            // Soft halo underneath the crisp line keeps all four sides visible.
             drawRoundRect(
-                color = tint.copy(alpha = frameAlpha * 0.28f),
-                topLeft = Offset(frameInset, frameInset),
+                color = edgeColor.copy(alpha = pulseAlpha * 0.22f),
+                topLeft = frameTopLeft,
                 size = frameSize,
                 cornerRadius = frameCorner,
-                style = Stroke(width = 2.dp.toPx()),
+                style = Stroke(width = 9.dp.toPx()),
             )
             drawRoundRect(
-                color = tint.copy(alpha = frameAlpha),
-                topLeft = Offset(frameInset, frameInset),
+                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
+                topLeft = frameTopLeft,
                 size = frameSize,
                 cornerRadius = frameCorner,
-                style = Stroke(width = 1.25.dp.toPx()),
+                style = Stroke(width = 2.6.dp.toPx()),
             )
         }
 
