@@ -62,7 +62,7 @@ class WebResearchService {
         val url = HttpUrl.Builder().scheme("https").host("www.bing.com").addPathSegment("search")
             .addQueryParameter("q", query).build()
         val html = get(url.toString()) ?: return emptyList()
-        val matches = Regex("""(?is)<h2[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""")
+        val matches = Regex("""(?is)<h2[^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""")
             .findAll(html).toList()
         return matches.mapNotNull { match ->
             val href = Html.fromHtml(match.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
