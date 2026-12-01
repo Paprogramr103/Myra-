@@ -22,6 +22,11 @@ import androidx.core.content.ContextCompat
 import com.myra.assistant.R
 import com.myra.assistant.ui.main.MainActivity
 import java.util.concurrent.atomic.AtomicBoolean
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.zip.ZipInputStream
 import org.vosk.Model
 import org.vosk.Recognizer
 import kotlin.concurrent.thread
@@ -31,9 +36,10 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Permission-based offline wake-word foreground service.
  *
- * A Hindi Vosk acoustic model is packaged into the CI-built APK and used for
- * offline Hindi phrase recognition. This service owns the microphone only while the app is in
- * the background. MainActivity pauses this service before Gemini Live takes the mic.
+ * Offline wake recognition uses a language-matched Vosk model. Hindi is bundled;
+ * the small English model is downloaded once, verified by SHA-256, and cached privately.
+ * The device language selects the model so one acoustic model owns the microphone at a time.
+ * MainActivity pauses this service before Gemini Live takes the mic.
  */
 class WakeWordService : Service() {
 
@@ -108,8 +114,9 @@ class WakeWordService : Service() {
         }
         acquireCpuWakeLock()
         shouldListen.set(true)
-        _statusNote.value = "Loading offline Hindi MYRA model..."
-        updateNotification("Loading offline Hindi wake-word model...")
+        val language = selectedWakeModelLanguage(Locale.getDefault().language)
+        _statusNote.value = "Loading offline ${language.uppercase(Locale.ROOT)} MYRA model..."
+        updateNotification("Loading offline ${language.uppercase(Locale.ROOT)} wake-word model...")
         workerThread = thread(name = "MYRA-Offline-WakeWord", isDaemon = true) {
             runKeywordSpotter()
         }
@@ -120,18 +127,22 @@ class WakeWordService : Service() {
         var recognizer: Recognizer? = null
         var detected = false
         try {
-            val modelDirectory = ensureHindiModelDirectory()
+            val language = selectedWakeModelLanguage(Locale.getDefault().language)
+            val modelDirectory = if (language == "en") ensureEnglishModelDirectory() else ensureHindiModelDirectory()
             val activeModel = Model(modelDirectory.absolutePath)
             model = activeModel
             val grammar = org.json.JSONArray().apply {
-                put("हे मायरा")
-                put("सुनो मायरा")
-                put("हाय मायरा")
-                put("हेलो मायरा")
-                put("hey myra")
-                put("hi myra")
-                put("hello myra")
-                put("ok myra")
+                if (language == "hi") {
+                    put("हे मायरा")
+                    put("सुनो मायरा")
+                    put("हाय मायरा")
+                    put("हेलो मायरा")
+                } else {
+                    put("hey myra")
+                    put("hi myra")
+                    put("hello myra")
+                    put("ok myra")
+                }
                 put("[unk]")
             }.toString()
             val activeRecognizer = Recognizer(activeModel, SAMPLE_RATE.toFloat(), grammar)
@@ -158,8 +169,12 @@ class WakeWordService : Service() {
             }
             audioRecord = recorder
             recorder.startRecording()
-            _statusNote.value = "Hindi offline wake listening active — कहें ‘हे मायरा’ या ‘सुनो मायरा’।"
-            updateNotification("Hindi offline listening: हे मायरा / सुनो मायरा")
+            _statusNote.value = if (language == "hi") {
+                "Hindi offline wake listening active — कहें ‘हे मायरा’ या ‘सुनो मायरा’."
+            } else {
+                "English offline wake listening active — say ‘Hey MYRA’."
+            }
+            updateNotification(if (language == "hi") "Hindi offline listening: हे मायरा / सुनो मायरा" else "English offline listening: Hey MYRA")
 
             val pcm = ShortArray(CHUNK_SAMPLES)
             val pcmBytes = ByteArray(CHUNK_SAMPLES * 2)
@@ -194,7 +209,7 @@ class WakeWordService : Service() {
             }
         } catch (error: Exception) {
             if (shouldListen.get()) {
-                _statusNote.value = "Hindi offline wake engine could not start: ${error.message ?: error.javaClass.simpleName}"
+                _statusNote.value = "Offline wake engine could not start: ${error.message ?: error.javaClass.simpleName}"
                 updateNotification("Wake listener error. Retrying automatically...")
             }
         } finally {
@@ -223,6 +238,94 @@ class WakeWordService : Service() {
         }
     }
 
+    /** Device locale selects the acoustic model; Vosk language models are not interchangeable. */
+    internal fun selectedWakeModelLanguage(deviceLanguage: String): String =
+        if (deviceLanguage.lowercase(Locale.ROOT).startsWith("en")) "en" else "hi"
+
+    private fun ensureEnglishModelDirectory(): java.io.File {
+        val modelName = ENGLISH_MODEL_DIR
+        val destination = java.io.File(filesDir, "models/$modelName")
+        if (java.io.File(destination, "am/final.mdl").isFile && java.io.File(destination, "conf/mfcc.conf").isFile) return destination
+        val modelsRoot = java.io.File(filesDir, "models").apply { mkdirs() }
+        val archive = java.io.File(cacheDir, "$modelName.zip")
+        val staging = java.io.File(modelsRoot, "$modelName.installing")
+        staging.deleteRecursively()
+        archive.delete()
+        val connection = (URL(ENGLISH_MODEL_URL).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 120_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "MYRA-Android/1.0")
+        }
+        try {
+            connection.connect()
+            check(connection.responseCode in 200..299) { "English wake model download failed (HTTP ${connection.responseCode})" }
+            val expectedLength = connection.contentLengthLong
+            check(expectedLength in 1..MAX_ENGLISH_ARCHIVE_BYTES) { "English wake model archive has an unexpected size" }
+            connection.inputStream.use { input ->
+                archive.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= MAX_ENGLISH_ARCHIVE_BYTES) { "English wake model archive is too large" }
+                        output.write(buffer, 0, count)
+                    }
+                    check(total == expectedLength) { "English wake model download was incomplete" }
+                }
+            }
+        } finally { connection.disconnect() }
+        val digest = MessageDigest.getInstance("SHA-256")
+        val actualHash = archive.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        check(actualHash.equals(ENGLISH_MODEL_SHA256, ignoreCase = true)) {
+            archive.delete()
+            "English wake model checksum verification failed"
+        }
+        staging.mkdirs()
+        var expandedBytes = 0L
+        ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val normalized = entry.name.replace('\\\\', '/')
+                val prefix = "$modelName/"
+                if (!normalized.startsWith(prefix)) { zip.closeEntry(); continue }
+                val relative = normalized.removePrefix(prefix)
+                if (relative.isBlank()) { zip.closeEntry(); continue }
+                val target = java.io.File(staging, relative)
+                val canonicalRoot = staging.canonicalFile
+                val canonicalTarget = target.canonicalFile
+                check(canonicalTarget.path.startsWith(canonicalRoot.path + java.io.File.separator)) { "Unsafe path in English wake model archive" }
+                if (entry.isDirectory) target.mkdirs() else {
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            expandedBytes += count
+                            check(expandedBytes <= MAX_ENGLISH_EXPANDED_BYTES) { "English wake model expands beyond the allowed size" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+        check(java.io.File(staging, "am/final.mdl").isFile && java.io.File(staging, "conf/mfcc.conf").isFile) {
+            "Downloaded English wake model is missing required files"
+        }
+        destination.deleteRecursively()
+        check(staging.renameTo(destination)) { "Could not install English wake model" }
+        archive.delete()
+        return destination
+    }
     private fun ensureHindiModelDirectory(): java.io.File {
         val destination = java.io.File(filesDir, "models/$MODEL_ASSET_DIR")
         val marker = java.io.File(destination, "uuid")
@@ -371,7 +474,7 @@ class WakeWordService : Service() {
     }
 
     private fun buildNotification(
-        contentText: String = "Hindi offline wake listening: हे मायरा / सुनो मायरा",
+        contentText: String = "Offline wake listening follows the Android device language.",
     ): Notification {
         val launchIntent = Intent(this, MainActivity::class.java)
         val openIntent = PendingIntent.getActivity(
@@ -398,6 +501,11 @@ class WakeWordService : Service() {
 
     companion object {
         private const val MODEL_ASSET_DIR = "vosk-model-small-hi-0.22"
+        private const val ENGLISH_MODEL_DIR = "vosk-model-small-en-us-0.15"
+        private const val ENGLISH_MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
+        private const val ENGLISH_MODEL_SHA256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+        private const val MAX_ENGLISH_ARCHIVE_BYTES = 60L * 1024L * 1024L
+        private const val MAX_ENGLISH_EXPANDED_BYTES = 120L * 1024L * 1024L
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 1_600
         private const val WAKE_TRIGGER_COOLDOWN_MS = 4_000L
