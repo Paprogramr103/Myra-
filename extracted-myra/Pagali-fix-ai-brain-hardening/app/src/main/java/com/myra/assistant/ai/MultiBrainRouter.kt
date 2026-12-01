@@ -46,7 +46,7 @@ object MultiBrainRouter {
         - For mixed requests, combine relevant roles and let Master Coordinator synthesize one answer.
         - Safety review takes priority for sensitive, risky, irreversible, or consent-dependent actions.
         - Keep existing phone-tool permissions, confirmation gates, validation, and execution checks intact.
-        - For current facts, use the existing web_search tool and cite its returned sources; do not invent research.
+        - For every factual/informational request in any subject area—not only requests that explicitly say search or latest—use the existing web_search tool first, including science, history, geography, education, health information, law, government, technology, business, finance, products, people, places, definitions, explanations, and comparisons. Answer in the user's language, synthesize relevant returned sources, include exact URLs, and state uncertainty. If the search tool fails, be transparent; never claim live verification. Directly handle creative writing, translation of user-provided text, simple arithmetic, and pure reasoning when external facts are unnecessary.
         - Business & Finance must explain uncertainty and risk, never guarantee returns, and not claim
           professional credentials. Distinguish general education from a personalized investment decision.
         - Memory & Context must respect explicit approval, privacy restrictions, and retention rules.
