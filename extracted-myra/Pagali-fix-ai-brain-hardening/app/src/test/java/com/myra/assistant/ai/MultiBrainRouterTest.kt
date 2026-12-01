@@ -49,7 +49,7 @@ class MultiBrainRouterTest {
     fun `architecture does not claim separate paid models`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         assertTrue(prompt.contains("one currently configured Gemini Live model"))
-        assertTrue(prompt.contains("nine specialist reasoning roles"))
+        assertTrue(prompt.contains("NINE SPECIALIST REASONING ROLES"))
         assertTrue(prompt.contains("Advanced Planning & Research"))
         assertTrue(prompt.contains("Do not call extra paid APIs"))
         assertFalse(prompt.contains("nine independent models"))
