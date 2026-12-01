@@ -54,6 +54,7 @@ class CallMonitorService : Service() {
                 startForeground(NOTIF_ID, notification)
             }
             isRunning = true
+            MyraServiceNotifications.markActive(this, "call_monitor", "Incoming call monitor")
         } catch (_: Exception) {
             isRunning = false
             stopSelf()
@@ -71,8 +72,8 @@ class CallMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        MyraServiceNotifications.markInactive(this, "call_monitor")
         isRunning = false
-        unregisterCallStateListener()
         getSystemService(NotificationManager::class.java).cancel(INCOMING_CALL_NOTIF_ID)
         super.onDestroy()
     }
@@ -238,6 +239,9 @@ class CallMonitorService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setGroup(MyraServiceNotifications.GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA Call Monitor Active")
             .setContentText("Ready to announce incoming calls")
