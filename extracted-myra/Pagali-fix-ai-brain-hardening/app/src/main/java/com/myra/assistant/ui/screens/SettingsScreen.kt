@@ -557,7 +557,7 @@ fun SettingsScreen(
                     )
                     ServiceToggleRow(
                         title = "Foreground Voice Trigger",
-                        subtitle = "Uses the bundled Vosk Hindi keyword model in a foreground service with a persistent notification ($wakeWordStatusNote). Screen-off reliability depends on Android battery settings and device restrictions. Open MYRA after reboot if Android stops the service.",
+                        subtitle = "Runs offline wake detection in a foreground service. Hindi model is bundled; English model downloads once on first use. Phone system language selects Hindi or English ($wakeWordStatusNote). Screen-off reliability depends on Android battery settings; open MYRA after reboot if Android stops the service.",
                         checked = settings.wakeWordEnabled || uiState.wakeWordRunning,
                         testTag = "toggle_wake_word",
                         onCheckedChange = onToggleWakeWord,
