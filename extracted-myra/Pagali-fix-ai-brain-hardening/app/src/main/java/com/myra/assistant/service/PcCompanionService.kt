@@ -38,6 +38,7 @@ class PcCompanionService : Service() {
                 startForeground(NOTIF_ID, notif)
             }
             isRunning = true
+            MyraServiceNotifications.markActive(this, "pc_companion", "PC Companion")
         } catch (_: Exception) {
             isRunning = false
             stopSelf()
@@ -51,8 +52,8 @@ class PcCompanionService : Service() {
     }
 
     override fun onDestroy() {
+        MyraServiceNotifications.markInactive(this, "pc_companion")
         isRunning = false
-        (application as? MyraApplication)?.pcCompanionServer?.stop()
         super.onDestroy()
     }
 
@@ -79,6 +80,9 @@ class PcCompanionService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setGroup(MyraServiceNotifications.GROUP_KEY)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA PC Companion Running")
             .setContentText("Starting local Wi-Fi WebSocket server; verify status in MYRA.")
