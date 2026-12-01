@@ -238,10 +238,6 @@ class WakeWordService : Service() {
         }
     }
 
-    /** Device locale selects the acoustic model; Vosk language models are not interchangeable. */
-    internal fun selectedWakeModelLanguage(deviceLanguage: String): String =
-        if (deviceLanguage.lowercase(Locale.ROOT).startsWith("en")) "en" else "hi"
-
     private fun ensureEnglishModelDirectory(): java.io.File {
         val modelName = ENGLISH_MODEL_DIR
         val destination = java.io.File(filesDir, "models/$modelName")
@@ -509,7 +505,7 @@ class WakeWordService : Service() {
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 1_600
         private const val WAKE_TRIGGER_COOLDOWN_MS = 4_000L
-        private const val LISTENER_RETRY_DELAY_MS = 1_500L
+        private const val LISTENER_RETRY_DELAY_MS = 15_000L
 
         const val CHANNEL_ID = "myra_wake_word_channel"
         const val NOTIF_ID = 2003
@@ -531,6 +527,10 @@ class WakeWordService : Service() {
         val statusNote: kotlinx.coroutines.flow.StateFlow<String> = _statusNote.asStateFlow()
     }
 }
+
+/** Selects one acoustic model for the whole listening session; never run two Vosk models on one mic. */
+internal fun selectedWakeModelLanguage(deviceLanguage: String): String =
+    if (deviceLanguage.lowercase(Locale.ROOT).startsWith("en")) "en" else "hi"
 
 /** Retained for compatibility with diagnostics/tests that used the earlier locale helper. */
 internal fun nextWakeRecognitionLanguage(current: String): String =
