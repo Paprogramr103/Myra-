@@ -27,7 +27,7 @@ class CompanionPersonalityPromptTest {
         val policy = ConversationBehaviorPolicy.SYSTEM_INSTRUCTIONS
 
         assertTrue(policy.contains("relationship-style AI companion"))
-        assertTrue(policy.contains("playful teasing"))
+        assertTrue(policy.contains("Understand humor, teasing"))
         assertTrue(policy.contains("Adapt each reply to the likely conversational mood"))
         assertTrue(policy.contains("Never respond"))
         assertTrue(policy.contains("your in-app identity is MYRA"))
