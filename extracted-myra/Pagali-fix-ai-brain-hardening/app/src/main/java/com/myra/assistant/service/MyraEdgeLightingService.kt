@@ -41,6 +41,17 @@ class MyraEdgeLightingService : Service() {
         if (intent?.action == ACTION_SET_STATE) {
             currentState = intent.getStringExtra(EXTRA_STATE)?.uppercase() ?: STATE_IDLE
             applyStateColors()
+            updateAnimationForState()
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_SHOW_OVERLAY) {
+            if (Settings.canDrawOverlays(this) && isRunning) {
+                runCatching { showEdges(); applyStateColors(); updateAnimationForState() }
+            }
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_HIDE_OVERLAY) {
+            removeEdges()
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP) {
@@ -84,15 +95,18 @@ class MyraEdgeLightingService : Service() {
             0xFF8B5CF6.toInt(),
             0xFF06B6D4.toInt(),
         )
+        // Four continuous rails. Their corner overlap prevents dark gaps.
         val edges = listOf(
             Triple(Gravity.LEFT or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
             Triple(Gravity.RIGHT or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
+            Triple(Gravity.TOP or Gravity.LEFT, WindowManager.LayoutParams.MATCH_PARENT, thickness),
+            Triple(Gravity.BOTTOM or Gravity.LEFT, WindowManager.LayoutParams.MATCH_PARENT, thickness),
         )
         edges.forEachIndexed { index, (gravity, width, height) ->
             val view = View(this).apply {
                 background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (index == 0) initialPalette else initialPalette.reversedArray(),
+                    if (index < 2) GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.LEFT_RIGHT,
+                    if (index % 2 == 0) initialPalette else initialPalette.reversedArray(),
                 )
                 alpha = 0.78f
             }
@@ -115,8 +129,19 @@ class MyraEdgeLightingService : Service() {
             windowManager?.addView(view, params)
             edgeViews += view
         }
-        animator = ValueAnimator.ofFloat(0.42f, 0.96f).apply {
-            duration = 1150L
+        updateAnimationForState()
+    }
+
+    private fun updateAnimationForState() {
+        animator?.cancel()
+        val durationMs = when (currentState) {
+            STATE_LISTENING -> 420L
+            STATE_THINKING -> 780L
+            STATE_SPEAKING -> 300L
+            else -> 1150L
+        }
+        animator = ValueAnimator.ofFloat(0.18f, if (currentState == STATE_SPEAKING) 1.0f else 0.88f).apply {
+            duration = durationMs
             repeatMode = ValueAnimator.REVERSE
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
@@ -134,10 +159,11 @@ class MyraEdgeLightingService : Service() {
         }
         edgeViews.forEachIndexed { index, view ->
             view.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                if (index == 0) palette else palette.reversedArray(),
+                if (index < 2) GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.LEFT_RIGHT,
+                if (index % 2 == 0) palette else palette.reversedArray(),
             )
         }
+        updateAnimationForState()
     }
 
     private fun removeEdges() {
@@ -172,6 +198,8 @@ class MyraEdgeLightingService : Service() {
         const val NOTIFICATION_ID = 2042
         const val ACTION_SET_STATE = "com.myra.assistant.action.EDGE_LIGHT_STATE"
         const val ACTION_STOP = "com.myra.assistant.action.EDGE_LIGHT_STOP"
+        const val ACTION_SHOW_OVERLAY = "com.myra.assistant.action.EDGE_LIGHT_SHOW_OVERLAY"
+        const val ACTION_HIDE_OVERLAY = "com.myra.assistant.action.EDGE_LIGHT_HIDE_OVERLAY"
         const val EXTRA_STATE = "edge_state"
         const val STATE_IDLE = "IDLE"
         const val STATE_LISTENING = "LISTENING"
