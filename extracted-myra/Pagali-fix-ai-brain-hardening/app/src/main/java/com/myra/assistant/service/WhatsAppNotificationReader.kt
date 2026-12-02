@@ -22,10 +22,27 @@ object WhatsAppNotificationReader {
         if (!supports(sbn.packageName)) return null
         val extras = sbn.notification.extras ?: return null
         val title = summary.title.trim().take(100)
+        val textLines = if (android.os.Build.VERSION.SDK_INT >= 24) {
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                ?.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotBlank) }
+                ?.takeLast(5)
+                .orEmpty()
+        } else emptyList()
         val rawPreview = summary.text.trim()
-        val preview = rawPreview.takeIf { it.isNotBlank() && !it.equals("1 new message", true) }?.take(500)
-        val conversation = title.ifBlank { "WhatsApp conversation" }
-        val isGroup = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.contains("group", true) == true ||
+        val genericSummary = Regex("""(?i)^\\d+\\s+(new\\s+)?messages?$""").matches(rawPreview)
+        val previewSource = when {
+            textLines.isNotEmpty() && (rawPreview.isBlank() || genericSummary) -> textLines.joinToString("। ")
+            else -> rawPreview
+        }
+        val preview = previewSource.takeIf {
+            it.isNotBlank() && !Regex("""(?i)^\\d+\\s+(new\\s+)?messages?$""").matches(it)
+        }?.take(500)
+        val conversationTitle = if (android.os.Build.VERSION.SDK_INT >= 24) {
+            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty().trim()
+        } else ""
+        val conversation = conversationTitle.ifBlank { title }.ifBlank { "WhatsApp conversation" }.take(100)
+        val isGroup = conversationTitle.isNotBlank() ||
+            extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.contains("group", true) == true ||
             extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()?.contains("group", true) == true
         return WhatsAppUnreadPreview(sbn.key, conversation, preview, sbn.postTime, isGroup)
     }
