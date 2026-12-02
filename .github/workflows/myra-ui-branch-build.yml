@@ -1,4 +1,5 @@
 name: MYRA UI branch build
+# Build verification for native productivity and safe screen-access additions.
 
 on:
   push:
