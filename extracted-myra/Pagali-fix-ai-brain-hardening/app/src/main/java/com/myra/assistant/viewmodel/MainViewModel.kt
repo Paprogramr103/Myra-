@@ -460,7 +460,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        if (!_uiState.value.isInCallMode && geminiLive?.isConnected() == true) {
+        if (_uiState.value.isInCallMode) return
+
+        // Recent-task removal or Android process reclamation can leave the
+        // process-wide controller with a stale CONNECTED/CONNECTING UI state
+        // even though its Gemini WebSocket is no longer alive. Reconcile the
+        // real socket state whenever the Activity returns to the foreground.
+        val liveClient = geminiLive
+        val socketAlive = liveClient?.isConnected() == true
+        val connectionAttemptAlive = liveClient?.hasActiveConnectionAttempt() == true
+
+        if (socketAlive) {
             audioEngine?.resumeAudio()
             audioEngine?.configureAudioRouting(force = true)
             audioEngine?.startPlayback()
@@ -468,6 +478,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 audioEngine?.startRecording()
                 audioEngine?.setMuted(false)
             }
+        } else if (!_uiState.value.isMuted && !connectionAttemptAlive) {
+            // Clear stale state first; connectLiveSession deliberately avoids
+            // duplicate attempts while CONNECTING/RECONNECTING is genuine.
+            _uiState.value = _uiState.value.copy(
+                connectionState = ConnectionState.DISCONNECTED,
+                connectionMessage = "Restoring MYRA Live connection...",
+                statusText = "Reconnecting to MYRA...",
+                orbState = OrbState.THINKING,
+            )
+            connectLiveSession()
         }
     }
 
