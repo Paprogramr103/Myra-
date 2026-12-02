@@ -19,6 +19,40 @@ import org.json.JSONObject
 
 class AccessibilityHelperService : AccessibilityService() {
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        activeInstance = this
+    }
+
+    override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
+        super.onDestroy()
+    }
+
+    /** Explicit read-only screen summary; excludes editable/password fields and finance apps. */
+    private fun readVisibleTextForUser(): String? {
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || isFinancialOrPaymentPackage(foreground)) return null
+        val output = mutableListOf<String>()
+        val blocked = listOf("otp", "verification code", "password", "passcode", "cvv", "upi pin", "ओटीपी", "पासवर्ड", "पिन")
+        fun walk(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 24 || output.size >= 120) return
+            if (node.isPassword || node.isEditable) return
+            val candidates = listOf(node.text?.toString()?.trim().orEmpty(), node.contentDescription?.toString()?.trim().orEmpty())
+            candidates.forEach { value ->
+                if (value.length !in 2..240) return@forEach
+                if (blocked.any { value.contains(it, ignoreCase = true) }) return@forEach
+                if (Regex(".*[0-9]{4,8}.*").matches(value)) return@forEach
+                if (output.none { it.equals(value, ignoreCase = true) }) output += value
+            }
+            for (index in 0 until minOf(node.childCount, 80)) walk(node.getChild(index), depth + 1)
+        }
+        walk(root, 0)
+        return output.joinToString("\n").take(6000).ifBlank { null }
+    }
+
+
     private data class MacroStep(val action: String, val value: String = "")
 
     private val macroHandler = Handler(Looper.getMainLooper())
@@ -1380,6 +1414,9 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     companion object {
+        @Volatile private var activeInstance: AccessibilityHelperService? = null
+        fun readCurrentScreenText(): String? = runCatching { activeInstance?.readVisibleTextForUser() }.getOrNull()
+
         private val SOCIAL_MEDIA_PACKAGES = setOf("com.instagram.android", "com.facebook.katana")
         private val SOCIAL_LIKE_LABELS = setOf("like")
         private val SOCIAL_UNLIKE_LABELS = setOf("unlike", "unlike post")
