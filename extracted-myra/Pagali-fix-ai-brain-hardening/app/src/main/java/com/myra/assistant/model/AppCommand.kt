@@ -50,5 +50,8 @@ data class AppCommand(
         const val SET_REMINDER = "SET_REMINDER"
         const val SEND_SOS_ALERT = "SEND_SOS_ALERT"
         const val SEND_TO_PC = "SEND_TO_PC"
+        const val SET_ALARM = "SET_ALARM"
+        const val SET_TIMER = "SET_TIMER"
+        const val COPY_TO_CLIPBOARD = "COPY_TO_CLIPBOARD"
     }
 }
