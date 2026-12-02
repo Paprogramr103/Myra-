@@ -162,6 +162,7 @@ class AndroidToolsExecutor(
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
+            AppCommand.SET_DEVICE_SETTING -> setDeviceSetting(command.params["setting"].orEmpty(), command.params["enabled"] == "true")
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
@@ -740,6 +741,75 @@ class AndroidToolsExecutor(
         }
     }
 
+    /**
+     * Uses the user-enabled Accessibility service to change a single supported
+     * Android system switch, then reads the switch again before reporting success.
+     */
+    private suspend fun setDeviceSetting(setting: String, enabled: Boolean): ToolExecutionResult {
+        val normalized = setting.trim().lowercase(Locale.ROOT)
+        val spec = when (normalized) {
+            "location" -> Triple(
+                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS),
+                listOf("Use location", "Location", "स्थान का उपयोग करें", "स्थान"),
+                "Location",
+            )
+            "wifi" -> Triple(
+                Intent(Settings.ACTION_WIFI_SETTINGS),
+                listOf("Wi-Fi", "Wi-Fi on", "Use Wi-Fi", "वाई-फ़ाई", "वाई फाई"),
+                "Wi-Fi",
+            )
+            "bluetooth" -> Triple(
+                Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+                listOf("Bluetooth", "Use Bluetooth", "ब्लूटूथ"),
+                "Bluetooth",
+            )
+            else -> return ToolExecutionResult(false, "यह setting समर्थित नहीं है। अभी Location, Wi-Fi और Bluetooth उपलब्ध हैं।")
+        }
+
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(
+                false,
+                "MYRA की Accessibility Service अभी चालू नहीं है। पहले Android Settings → Accessibility में MYRA को एक बार अनुमति दें; उसके बाद MYRA स्वयं समर्थित स्विच क्लिक और verify कर सकेगी।",
+            )
+        }
+        if (AccessibilityHelperService.instance == null) {
+            return ToolExecutionResult(false, "Accessibility अनुमति चालू दिख रही है, लेकिन MYRA service अभी जुड़ी नहीं है। MYRA को दोबारा खोलकर कोशिश करें।")
+        }
+
+        val opened = withContext(Dispatchers.Main) {
+            runCatching {
+                context.startActivity(spec.first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrElse { false }
+        }
+        if (!opened) return ToolExecutionResult(false, "${spec.third} settings नहीं खुल सकीं।")
+        delay(1100L)
+        val clicked = withContext(Dispatchers.Main) {
+            AccessibilityHelperService.instance?.setVisibleSystemToggle(spec.second, enabled)
+        }
+        if (clicked != true) {
+            return ToolExecutionResult(
+                false,
+                "${spec.third} स्क्रीन खुली, लेकिन MYRA को एक unique और सुरक्षित switch नहीं मिला। कोई अनुमानित क्लिक नहीं किया गया।",
+            )
+        }
+        delay(750L)
+        val verified = withContext(Dispatchers.Main) {
+            AccessibilityHelperService.instance?.readVisibleSystemToggle(spec.second)
+        }
+        return if (verified == enabled) {
+            ToolExecutionResult(
+                true,
+                "${spec.third} ${if (enabled) "ON" else "OFF"} हो गया है। MYRA ने स्क्रीन पर switch की स्थिति दोबारा पढ़कर verify की।",
+            )
+        } else {
+            ToolExecutionResult(
+                false,
+                "${spec.third} switch पर क्लिक करने की कोशिश हुई, लेकिन नई स्थिति verify नहीं हुई। MYRA इसे सफल नहीं बताएगी।",
+            )
+        }
+    }
+
     private suspend fun openLocationSettings(): ToolExecutionResult {
         return withContext(Dispatchers.Main) {
             runCatching {
@@ -874,11 +944,20 @@ class AndroidToolsExecutor(
             }
         }.getOrDefault(false)
         if (!locationEnabled) {
-            val opened = openLocationSettings()
-            return ToolExecutionResult(
-                opened.success,
-                if (opened.success) "आपके फोन की Location बंद है। मैंने Location settings खोल दी हैं। इसे ON करें, फिर मुझसे कहें: 'मायरा, मेरी लोकेशन बताओ'।" else opened.message,
-            )
+            val enabledResult = setDeviceSetting("location", true)
+            if (!enabledResult.success) return enabledResult
+            val nowEnabled = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    locationManager?.isLocationEnabled == true
+                } else {
+                    @Suppress("DEPRECATION")
+                    (locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true ||
+                        locationManager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true)
+                }
+            }.getOrDefault(false)
+            if (!nowEnabled) {
+                return ToolExecutionResult(false, "MYRA ने Location switch की UI स्थिति verify की, लेकिन Android Location service अभी चालू नहीं दिखा। लोकेशन नहीं बताई गई।")
+            }
         }
         val location = runCatching { getBestCurrentLocation() }.getOrNull()
             ?: return ToolExecutionResult(false, "Location चालू है, लेकिन अभी GPS fix नहीं मिला। खुले आसमान में कुछ देर बाद फिर कोशिश करें।")
