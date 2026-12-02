@@ -705,6 +705,24 @@ class AccessibilityHelperService : AccessibilityService() {
         return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
+    /** Fresh chat-screen probe; true only when the foreground WhatsApp conversation exposes its compose field. */
+    fun isWhatsAppChatOpen(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b") || hasWhatsAppUserActionGate()) return false
+        var found = false
+        fun visit(node: AccessibilityNodeInfo) {
+            if (found) return
+            if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword) {
+                val label = listOfNotNull(node.hintText?.toString(), node.contentDescription?.toString()).joinToString(" ").lowercase()
+                val id = node.viewIdResourceName.orEmpty().lowercase()
+                if (label.contains("message") || label.contains("संदेश") || id.contains("entry") || id.contains("compose")) found = true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        visit(root)
+        return found && rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+    }
+
     /** Focuses the unique visible WhatsApp message composer without reading its current contents. */
     fun focusWhatsAppComposer(): Boolean {
         val root = rootInActiveWindow ?: return false
