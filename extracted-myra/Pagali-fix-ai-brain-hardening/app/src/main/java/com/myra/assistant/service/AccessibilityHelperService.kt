@@ -360,6 +360,96 @@ class AccessibilityHelperService : AccessibilityService() {
         return toggle.isChecked
     }
 
+    /**
+     * Privacy-aware snapshot of visible clickable controls. Editable fields are never read.
+     * Authentication/OTP screens are refused.
+     */
+    fun inspectForegroundAppScreen(maxItems: Int = 45): String? {
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName) return null
+        val labels = mutableListOf<String>()
+        val sensitive = listOf("password", "passcode", "otp", "verification code", "security code", "upi pin", "cvv", "पासवर्ड", "ओटीपी", "सत्यापन कोड")
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22 || labels.size >= maxItems || !node.isVisibleToUser) return
+            if (!node.isEditable) {
+                val label = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim()
+                if (label.isNotBlank()) {
+                    if (sensitive.any { label.contains(it, ignoreCase = true) }) {
+                        labels.clear()
+                        labels += "[संवेदनशील प्रमाणीकरण स्क्रीन; सामग्री नहीं पढ़ी गई]"
+                        return
+                    }
+                    if ((node.isClickable || node.isCheckable) && label !in labels) labels += label.take(100)
+                }
+            }
+            for (i in 0 until node.childCount) {
+                if (labels.firstOrNull()?.startsWith("[संवेदनशील") == true) return
+                node.getChild(i)?.let { visit(it, depth + 1) }
+            }
+        }
+        visit(root, 0)
+        if (labels.firstOrNull()?.startsWith("[संवेदनशील") == true) return foreground + "\\n" + labels.first()
+        if (rootInActiveWindow?.packageName?.toString() != foreground) return null
+        return buildString {
+            append("ऐप: ").append(foreground)
+            if (labels.isEmpty()) append("\\nकोई पढ़ने योग्य clickable विकल्प नहीं मिला।")
+            else labels.forEach { append("\\n• ").append(it) }
+        }
+    }
+
+    /** Click only one uniquely matching, non-destructive visible control in a third-party app. */
+    fun clickUniqueVisibleAppControl(label: String): Boolean {
+        val query = label.trim()
+        if (query.isBlank() || query.length > 100) return false
+        val root = rootInActiveWindow ?: return false
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName ||
+            foreground in setOf("com.android.settings", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")) return false
+        val blocked = listOf("send", "submit", "delete", "remove", "purchase", "buy", "pay", "payment", "transfer", "logout", "log out", "call", "message", "post", "share", "confirm", "otp", "password", "भेज", "हटाएं", "भुगतान", "खरीद", "कॉल", "पासवर्ड", "ओटीपी")
+        if (blocked.any { query.contains(it, ignoreCase = true) }) return false
+        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("\\\\s+"), " ").orEmpty()
+        val wanted = norm(query)
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22 || !node.isVisibleToUser || !node.isEnabled) return
+            val text = norm(node.text).ifBlank { norm(node.contentDescription) }
+            if (node.isClickable && text == wanted) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return false
+        return matches.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Toggle one uniquely labelled switch and return the observed resulting state. */
+    fun setUniqueVisibleAppToggle(label: String, enabled: Boolean): Boolean? {
+        val query = label.trim()
+        if (query.isBlank() || query.length > 100) return null
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName ||
+            foreground in setOf("com.android.settings", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")) return null
+        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("[^\\\\p{L}\\\\p{N}]"), "").orEmpty()
+        val wanted = norm(query)
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22 || !node.isVisibleToUser || !node.isEnabled) return
+            val cls = node.className?.toString().orEmpty()
+            val toggle = node.isCheckable || cls.contains("Switch", true) || cls.contains("CompoundButton", true)
+            val parent = node.parent
+            val labels = listOf(norm(node.text), norm(node.contentDescription), norm(parent?.text), norm(parent?.contentDescription))
+            if (toggle && labels.any { it == wanted }) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return null
+        val node = matches.single()
+        if (!node.refresh() || !node.isCheckable || !node.isEnabled) return null
+        if (node.isChecked != enabled && !node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return null
+        return node.isChecked.takeIf { rootInActiveWindow?.packageName?.toString() == foreground }
+    }
+
     fun clickOnText(query: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val matches = root.findAccessibilityNodeInfosByText(query)
