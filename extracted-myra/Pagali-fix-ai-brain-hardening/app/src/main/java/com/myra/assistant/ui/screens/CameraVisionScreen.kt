@@ -49,7 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner\nimport androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.myra.assistant.ui.theme.MyraCyan
@@ -91,7 +91,7 @@ fun CameraVisionScreen(
     var errorText by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner) {
-        val owner = lifecycleOwner ?: return@DisposableEffect onDispose { }
+        val owner = lifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -103,7 +103,7 @@ fun CameraVisionScreen(
     }
 
     LaunchedEffect(hasPermission, lifecycleOwner) {
-        if (!hasPermission || lifecycleOwner == null) return@LaunchedEffect
+        if (!hasPermission) return@LaunchedEffect
         try {
             val future = ProcessCameraProvider.getInstance(context)
             val provider = withContext(Dispatchers.IO) { future.get() }
