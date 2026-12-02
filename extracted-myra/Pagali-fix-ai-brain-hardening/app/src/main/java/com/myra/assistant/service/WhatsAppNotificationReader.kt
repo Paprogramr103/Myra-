@@ -29,13 +29,13 @@ object WhatsAppNotificationReader {
                 .orEmpty()
         } else emptyList()
         val rawPreview = summary.text.trim()
-        val genericSummary = Regex("""(?i)^\\d+\\s+(new\\s+)?messages?$""").matches(rawPreview)
+        val genericSummary = Regex("""(?i)^\d+\s+(new\s+)?messages?$""").matches(rawPreview)
         val previewSource = when {
             textLines.isNotEmpty() && (rawPreview.isBlank() || genericSummary) -> textLines.joinToString("। ")
             else -> rawPreview
         }
         val preview = previewSource.takeIf {
-            it.isNotBlank() && !Regex("""(?i)^\\d+\\s+(new\\s+)?messages?$""").matches(it)
+            it.isNotBlank() && !Regex("""(?i)^\d+\s+(new\s+)?messages?$""").matches(it)
         }?.take(500)
         val conversationTitle = if (android.os.Build.VERSION.SDK_INT >= 24) {
             extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty().trim()
