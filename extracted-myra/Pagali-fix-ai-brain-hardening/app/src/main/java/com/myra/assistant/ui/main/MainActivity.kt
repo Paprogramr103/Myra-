@@ -43,6 +43,7 @@ import com.myra.assistant.ui.screens.ConnectAndCompanionScreen
 import com.myra.assistant.ui.screens.DiagnosticsAndPermissionsScreen
 import com.myra.assistant.ui.screens.MainDashboardScreen
 import com.myra.assistant.ui.screens.ProductivityToolsScreen
+import com.myra.assistant.ui.screens.GpsMonitoringScreen
 import com.myra.assistant.ui.screens.MacroAutomationScreen
 import com.myra.assistant.ui.screens.SettingsScreen
 import com.myra.assistant.ui.theme.MyraTheme
@@ -63,6 +64,9 @@ object RouteDiagnostics
 
 @Serializable
 object RouteConnect
+
+@Serializable
+object RouteGpsMonitoring
 
 @Serializable
 object RouteProductivityTools
@@ -226,6 +230,7 @@ class MainActivity : ComponentActivity() {
                                     navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
                                 } else when (target) {
                                     "productivity" -> navController.navigate(RouteProductivityTools)
+                                    "gps" -> navController.navigate(RouteGpsMonitoring)
                                     "settings" -> navController.navigate(RouteSettings)
                                     "diagnostics" -> navController.navigate(RouteDiagnostics)
                                     "connect" -> navController.navigate(RouteConnect)
@@ -260,8 +265,15 @@ class MainActivity : ComponentActivity() {
                             onOpenConnect = { navController.navigate(RouteConnect) },
                             onOpenScanner = { navController.navigate(RouteScanner) },
                             onOpenCamera = { navController.navigate(RouteCameraVision) },
-                            onOpenTools = { navController.navigate(RouteProductivityTools) },
+                            onOpenTools = { navController.navigate(RouteGpsMonitoring) },
                             isSecureStorageAvailable = viewModel.isSecureStorageAvailable,
+                        )
+                    }
+
+                    composable<RouteGpsMonitoring> {
+                        GpsMonitoringScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenProductivity = { navController.navigate(RouteProductivityTools) },
                         )
                     }
 
