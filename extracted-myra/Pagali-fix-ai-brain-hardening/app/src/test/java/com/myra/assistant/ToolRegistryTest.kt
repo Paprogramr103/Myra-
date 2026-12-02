@@ -111,6 +111,14 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `opens productivity workspace without arguments`() {
+        assertNull(ToolRegistry.validationError("open_productivity_tools", JSONObject()))
+        val command = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject())
+        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, command?.type)
+        assertTrue(command?.params?.isEmpty() == true)
+    }
+
+    @Test
     fun `validates and maps explicit dual SIM call selection`() {
         assertNotNull(
             ToolRegistry.validationError(
