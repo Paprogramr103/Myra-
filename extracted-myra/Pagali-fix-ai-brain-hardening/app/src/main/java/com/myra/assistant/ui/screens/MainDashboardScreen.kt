@@ -195,63 +195,6 @@ fun MainDashboardScreen(
             )
         }
 
-        // Full-screen edge frame with a continuous, restrained pulse.
-        // This is visual-only and does not modify microphone, Gemini, or audio routing.
-        val edgeColor = when (uiState.orbState) {
-            OrbState.SPEAKING -> MyraPurple
-            OrbState.LISTENING, OrbState.THINKING -> MyraCyan
-            OrbState.IDLE -> MyraCyan
-        }
-        val stateBrightness = when (uiState.orbState) {
-            OrbState.IDLE -> 0.52f
-            OrbState.LISTENING -> 0.92f
-            OrbState.THINKING -> 0.78f
-            OrbState.SPEAKING -> 1.0f
-        }
-        val pulseTransition = rememberInfiniteTransition(label = "myra_edge_pulse")
-        val pulse by pulseTransition.animateFloat(
-            initialValue = 0.30f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "myra_edge_pulse_value",
-        )
-        val amplitudeBoost = 1f + uiState.amplitude.coerceIn(0f, 1f) * 0.16f
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // Fit the frame to the actual available display canvas instead of
-            // assuming one fixed phone size. The inset and corner radius scale
-            // with the shorter screen dimension and stay inside the visible edge.
-            val shortSidePx = minOf(size.width, size.height)
-            val inset = (shortSidePx * 0.04f).coerceIn(12.dp.toPx(), 18.dp.toPx())
-            val frameStroke = (shortSidePx * 0.006f).coerceIn(2.dp.toPx(), 3.dp.toPx())
-            val cornerRadius = (shortSidePx * 0.09f).coerceIn(24.dp.toPx(), 42.dp.toPx())
-            val frameSize = Size(
-                (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
-                (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
-            )
-            val frameCorner = CornerRadius(cornerRadius, cornerRadius)
-            val pulseAlpha = (0.30f + pulse * 0.52f) * stateBrightness * amplitudeBoost
-            val frameTopLeft = Offset(inset, inset)
-
-            // Soft halo underneath the crisp line keeps all four sides visible.
-            drawRoundRect(
-                color = edgeColor.copy(alpha = pulseAlpha * 0.22f),
-                topLeft = frameTopLeft,
-                size = frameSize,
-                cornerRadius = frameCorner,
-                style = Stroke(width = 8.dp.toPx()),
-            )
-            drawRoundRect(
-                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
-                topLeft = frameTopLeft,
-                size = frameSize,
-                cornerRadius = frameCorner,
-                style = Stroke(width = frameStroke),
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -336,14 +279,7 @@ fun MainDashboardScreen(
                                 .weight(1.05f)
                                 .fillMaxHeight(),
                         ) {
-                            QuickActionsStrip(
-                                isTorchOn = uiState.systemStatus.isTorchOn,
-                                onQuickCommand = onQuickCommand,
-                                onOpenScanner = onOpenScanner,
-                                onOpenCamera = onOpenCamera,
-                                onOpenConnect = onOpenConnect,
-                                onOpenMacros = onOpenMacros,
-                            )
+                            
                             Spacer(modifier = Modifier.height(8.dp))
                             ChatHistoryList(
                                 messages = chatMessages,
@@ -372,14 +308,7 @@ fun MainDashboardScreen(
                     ) {
                         OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize)
                         Spacer(modifier = Modifier.height(8.dp))
-                        QuickActionsStrip(
-                            isTorchOn = uiState.systemStatus.isTorchOn,
-                            onQuickCommand = onQuickCommand,
-                            onOpenScanner = onOpenScanner,
-                            onOpenCamera = onOpenCamera,
-                            onOpenConnect = onOpenConnect,
-                            onOpenMacros = onOpenMacros,
-                        )
+                        
                         Spacer(modifier = Modifier.height(8.dp))
                         ChatHistoryList(
                             messages = chatMessages,
@@ -574,14 +503,7 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
 }
 
 @Composable
-private fun QuickActionsStrip(
-    isTorchOn: Boolean,
-    onQuickCommand: (AppCommand) -> Unit,
-    onOpenScanner: () -> Unit,
-    onOpenCamera: () -> Unit,
-    onOpenConnect: () -> Unit,
-    onOpenMacros: () -> Unit,
-) {
+private fun  {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -984,5 +906,65 @@ private fun IncomingCallBanner(
                 Text("Reject")
             }
         }
+
+        // Draw the complete frame last so the bottom navigation cannot cover its lower corners.
+        // Full-screen edge frame with a continuous, restrained pulse.
+        // This is visual-only and does not modify microphone, Gemini, or audio routing.
+        val edgeColor = when (uiState.orbState) {
+            OrbState.SPEAKING -> MyraPurple
+            OrbState.LISTENING, OrbState.THINKING -> MyraCyan
+            OrbState.IDLE -> MyraCyan
+        }
+        val stateBrightness = when (uiState.orbState) {
+            OrbState.IDLE -> 0.52f
+            OrbState.LISTENING -> 0.92f
+            OrbState.THINKING -> 0.78f
+            OrbState.SPEAKING -> 1.0f
+        }
+        val pulseTransition = rememberInfiniteTransition(label = "myra_edge_pulse")
+        val pulse by pulseTransition.animateFloat(
+            initialValue = 0.30f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "myra_edge_pulse_value",
+        )
+        val visualAmplitude = (uiState.amplitude * 5f).coerceIn(0f, 1f)
+        val amplitudeBoost = 1f + visualAmplitude * 0.62f
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Fit the frame to the actual available display canvas instead of
+            // assuming one fixed phone size. The inset and corner radius scale
+            // with the shorter screen dimension and stay inside the visible edge.
+            val shortSidePx = minOf(size.width, size.height)
+            val inset = (shortSidePx * 0.04f).coerceIn(12.dp.toPx(), 18.dp.toPx())
+            val frameStroke = (shortSidePx * 0.006f).coerceIn(2.dp.toPx(), 3.dp.toPx())
+            val cornerRadius = (shortSidePx * 0.09f).coerceIn(24.dp.toPx(), 42.dp.toPx())
+            val frameSize = Size(
+                (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
+                (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
+            )
+            val frameCorner = CornerRadius(cornerRadius, cornerRadius)
+            val pulseAlpha = (0.38f + pulse * 0.56f) * stateBrightness * amplitudeBoost
+            val frameTopLeft = Offset(inset, inset)
+
+            // Soft halo underneath the crisp line keeps all four sides visible.
+            drawRoundRect(
+                color = edgeColor.copy(alpha = pulseAlpha * 0.22f),
+                topLeft = frameTopLeft,
+                size = frameSize,
+                cornerRadius = frameCorner,
+                style = Stroke(width = 8.dp.toPx()),
+            )
+            drawRoundRect(
+                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
+                topLeft = frameTopLeft,
+                size = frameSize,
+                cornerRadius = frameCorner,
+                style = Stroke(width = frameStroke),
+            )
+        }
+
     }
 }
