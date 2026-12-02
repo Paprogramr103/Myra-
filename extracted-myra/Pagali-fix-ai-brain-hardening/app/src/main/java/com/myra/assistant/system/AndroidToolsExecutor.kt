@@ -546,7 +546,7 @@ class AndroidToolsExecutor(
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify who to call.")
         val resolved = resolvePhoneNumber(clean)
         return if (resolved != null) {
-            dialOrCallNumber(resolvedName, resolved.second, simSlot)
+            dialOrCallNumber(resolved.first, resolved.second, simSlot)
         } else {
             ToolExecutionResult(false, "Could not find contact '$clean' or Contacts permission is missing.")
         }
