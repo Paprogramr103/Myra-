@@ -87,7 +87,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
             "com.canara.mobility", "com.idbi.mpassbook", "com.indusind.mobile",
             "com.yesbank.mobile", "com.federalbank.mobile", "com.rblbank.mobank",
             "com.bandhan.bank", "com.payzapp",
-        )
+        ).map { it.lowercase(java.util.Locale.ROOT) }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
