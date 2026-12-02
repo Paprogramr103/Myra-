@@ -602,113 +602,109 @@ class AndroidToolsExecutor(
 
     private suspend fun openWhatsApp(target: String, message: String, voiceCallHandoff: Boolean = false): ToolExecutionResult {
         val clean = target.trim()
-        if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify WhatsApp contact.")
+        if (clean.isEmpty()) return ToolExecutionResult(false, "कृपया WhatsApp संपर्क का नाम बताइए।")
         val resolved = resolvePhoneNumber(clean)
-            ?: return ToolExecutionResult(false, "MYRA को इस नाम के लिए एक निश्चित WhatsApp contact नहीं मिला। Contacts permission जाँचें या पूरा सही नाम/नंबर दें। सुरक्षा के लिए कोई message नहीं भेजा गया।")
-        val digits = resolved.second.filter { it.isDigit() || it == '+' }.removePrefix("+")
-        val encodedMsg = URLEncoder.encode(message, "UTF-8")
-        val uri = if (message.isNotBlank()) {
-            Uri.parse("https://wa.me/$digits?text=$encodedMsg")
-        } else {
-            Uri.parse("https://wa.me/$digits")
+            ?: return ToolExecutionResult(false, "MYRA को '$clean' नाम का एक निश्चित संपर्क नहीं मिला। Contacts permission जाँचें या पूरा नाम बताइए। कोई संदेश नहीं भेजा गया।")
+        val service = AccessibilityHelperService.instance
+        if (!AccessibilityHelperService.isEnabled(context) || service == null) {
+            return ToolExecutionResult(false, "WhatsApp के अंदर संपर्क खोजने और संदेश लिखने के लिए MYRA Accessibility अनुमति चालू करें।")
         }
+        val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
+            context.packageManager.getLaunchIntentForPackage(it) != null
+        } ?: return ToolExecutionResult(false, "इस फोन में WhatsApp या WhatsApp Business इंस्टॉल नहीं मिला।")
         return withContext(Dispatchers.Main) {
             runCatching {
-                // Target the installed WhatsApp app directly. Opening a wa.me
-                // link in a browser can leave MYRA unable to verify the composer,
-                // which previously caused a prepared message to stop at the browser.
-                val whatsappPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
-                var openedWhatsApp = false
-                var lastOpenError: Throwable? = null
-                for (packageName in whatsappPackages) {
-                    val appIntent = Intent(Intent.ACTION_VIEW, uri).apply {
-                        setPackage(packageName)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    try {
-                        context.startActivity(appIntent)
-                        openedWhatsApp = true
+                val launchIntent = context.packageManager.getLaunchIntentForPackage(whatsappPackage)
+                    ?: return@runCatching ToolExecutionResult(false, "WhatsApp का launch activity उपलब्ध नहीं है।")
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launchIntent)
+
+                var foreground = false
+                for (attempt in 0 until 30) {
+                    delay(300L)
+                    val current = AccessibilityHelperService.instance ?: break
+                    if (current.isWhatsAppForeground()) {
+                        foreground = true
+                        if (current.hasWhatsAppUserActionGate()) {
+                            return@runCatching ToolExecutionResult(false, "WhatsApp ने login/verification/security screen दिखाई है। इसे स्वयं पूरा करें; MYRA आगे नहीं बढ़ेगी।")
+                        }
                         break
-                    } catch (error: Exception) {
-                        lastOpenError = error
                     }
                 }
-                if (!openedWhatsApp) {
-                    return@runCatching ToolExecutionResult(
-                        false,
-                        "WhatsApp app नहीं खुल पाया। कृपया WhatsApp या WhatsApp Business इंस्टॉल/अपडेट करें। ${lastOpenError?.message.orEmpty()}",
-                    )
+                if (!foreground) return@runCatching ToolExecutionResult(false, "WhatsApp foreground में नहीं आया; कोई संपर्क या संदेश नहीं चुना गया।")
+
+                val current = AccessibilityHelperService.instance
+                    ?: return@runCatching ToolExecutionResult(false, "MYRA Accessibility service उपलब्ध नहीं है।")
+                var searchFocused = false
+                for (attempt in 0 until 15) {
+                    if (!current.isWhatsAppForeground() || current.hasWhatsAppUserActionGate()) break
+                    if (current.focusWhatsAppSearchField()) {
+                        searchFocused = true
+                        break
+                    }
+                    delay(350L)
+                }
+                if (!searchFocused) return@runCatching ToolExecutionResult(false, "WhatsApp का Search control इस version/screen पर uniquely verify नहीं हुआ। कोई गलत chat नहीं खोली गई।")
+                delay(300L)
+                val searchQuery = resolved.first.ifBlank { clean }
+                if (!current.typeWhatsAppSearchQuery(searchQuery)) {
+                    return@runCatching ToolExecutionResult(false, "WhatsApp Search field में '$searchQuery' सुरक्षित तरीके से नहीं डाला जा सका।")
+                }
+
+                var chatOpened = false
+                for (attempt in 0 until 20) {
+                    delay(350L)
+                    if (!current.isWhatsAppForeground() || current.hasWhatsAppUserActionGate()) break
+                    if (current.openExactWhatsAppSearchResult(searchQuery)) {
+                        chatOpened = true
+                        break
+                    }
+                }
+                if (!chatOpened) {
+                    return@runCatching ToolExecutionResult(false, "Search में '$searchQuery' का एक ही exact contact result नहीं मिला। कृपया संपर्क का पूरा/अलग नाम बताइए; कोई संदेश नहीं भेजा गया।")
+                }
+                delay(500L)
+                if (!current.isWhatsAppForeground() || current.hasWhatsAppUserActionGate()) {
+                    return@runCatching ToolExecutionResult(false, "Chat खोलने के बाद WhatsApp screen बदल गई या सुरक्षा जाँच आई। कार्रवाई रोक दी गई।")
                 }
                 if (voiceCallHandoff) {
-                    return@runCatching ToolExecutionResult(
-                        true,
-                        "WhatsApp chat खुल गई। Voice call शुरू करने के लिए WhatsApp का call button स्वयं दबाएँ; MYRA ने call नहीं लगाया है.",
-                    )
+                    return@runCatching ToolExecutionResult(true, "'\${resolved.first}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
                 }
                 if (message.isBlank()) {
-                    return@runCatching ToolExecutionResult(true, "WhatsApp chat खुल गई।")
+                    return@runCatching ToolExecutionResult(true, "'\${resolved.first}' की WhatsApp chat खुल गई।")
                 }
 
-                if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
-                    return@runCatching ToolExecutionResult(
-                        false,
-                        "WhatsApp chat खुल गई और पूरा message तैयार है, लेकिन MYRA Accessibility अनुमति बंद है। Send अपने-आप नहीं दबाया गया।",
-                    )
+                if (!current.focusWhatsAppComposer()) {
+                    return@runCatching ToolExecutionResult(false, "WhatsApp का message composer uniquely नहीं मिला। कोई message type या send नहीं किया गया।")
                 }
-
-                // Wait for WhatsApp's exact composer to become available before one Send attempt.
-                // A failed readiness probe never taps Send; after a tap, never retry.
-                var composerReady = false
-                for (attempt in 0 until 30) {
-                    delay(500L)
-                    val service = AccessibilityHelperService.instance ?: break
-                    if (!service.isWhatsAppForeground()) break
-                    if (service.hasWhatsAppUserActionGate()) {
-                        return@runCatching ToolExecutionResult(false, "WhatsApp ने security/verification gate दिखाया। कृपया इसे स्वयं पूरा करें; कोई message नहीं भेजा गया।")
-                    }
-                    if (service.isWhatsAppComposerReadyForExactMessage(message)) {
-                        composerReady = true
+                delay(200L)
+                if (!current.typeTextIntoFocusedSafeField(message)) {
+                    return@runCatching ToolExecutionResult(false, "WhatsApp के सुरक्षित message field में पूरा dictated text नहीं डाला जा सका। कोई message send नहीं किया गया।")
+                }
+                if (!current.isWhatsAppComposerReadyForExactMessage(message)) {
+                    return@runCatching ToolExecutionResult(false, "Composer में exact message verify नहीं हुआ। Send नहीं दबाया गया; WhatsApp में draft जाँचें।")
+                }
+                val sentButtonTapped = current.tapWhatsAppSendForExactMessage(message)
+                if (!sentButtonTapped) {
+                    return@runCatching ToolExecutionResult(false, "Exact message और unique Send control की अंतिम जाँच सफल नहीं हुई। Send नहीं दबाया गया।")
+                }
+                var bubbleVerified = false
+                for (attempt in 0 until 12) {
+                    delay(400L)
+                    val fresh = AccessibilityHelperService.instance ?: break
+                    if (!fresh.isWhatsAppForeground()) break
+                    if (fresh.verifyVisibleWhatsAppMessage(message)) {
+                        bubbleVerified = true
                         break
                     }
                 }
-                if (!composerReady) {
-                    return@runCatching ToolExecutionResult(
-                        false,
-                        "WhatsApp खुला है, लेकिन exact dictated message composer में verify नहीं हुआ। MYRA ने Send नहीं दबाया; message भेजा हुआ नहीं माना जाए।",
-                    )
-                }
-                val sentButtonTapped =
-                    AccessibilityHelperService.instance?.tapWhatsAppSendForExactMessage(message) == true
-                if (!sentButtonTapped) {
-                    ToolExecutionResult(
-                        false,
-                        "Exact message और एक unique Send control की अंतिम जाँच सफल नहीं हुई। MYRA ने Send नहीं दबाया।",
-                    )
+                if (bubbleVerified) {
+                    ToolExecutionResult(true, "आपकी पुष्टि के बाद message WhatsApp chat में दिखाई दे रहा है। Delivery/read ticks की पुष्टि अलग से नहीं हुई है।")
                 } else {
-                    var bubbleVerified = false
-                    for (attempt in 0 until 10) {
-                        delay(500L)
-                        val service = AccessibilityHelperService.instance ?: break
-                        if (!service.isWhatsAppForeground()) break
-                        if (service.verifyVisibleWhatsAppMessage(message)) {
-                            bubbleVerified = true
-                            break
-                        }
-                    }
-                    if (bubbleVerified) {
-                        ToolExecutionResult(
-                            true,
-                            "संदेश WhatsApp chat में दिखाई दे रहा है। यह दृश्य पुष्टि है; delivery/read ticks की पुष्टि अलग से नहीं हुई है।",
-                        )
-                    } else {
-                        ToolExecutionResult(
-                            false,
-                            "Send control एक बार दबाया गया, लेकिन message bubble की पुष्टि नहीं मिली। Delivery अनिश्चित है; duplicate से बचने के लिए MYRA दोबारा Send नहीं करेगी। WhatsApp में जाँचें।",
-                        )
-                    }
+                    ToolExecutionResult(false, "Send एक बार दबाया गया, लेकिन message bubble verify नहीं हुआ। Duplicate से बचने के लिए दोबारा Send नहीं किया। WhatsApp में जाँचें।")
                 }
             }.getOrElse {
-                ToolExecutionResult(false, "Could not open or send WhatsApp message: ${it.message}")
+                ToolExecutionResult(false, "WhatsApp कार्रवाई पूरी नहीं हो सकी: \${it.message?.take(180).orEmpty()}")
             }
         }
     }
