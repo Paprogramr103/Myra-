@@ -408,7 +408,7 @@ class AccessibilityHelperService : AccessibilityService() {
             foreground in setOf("com.android.settings", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")) return false
         val blocked = listOf("send", "submit", "delete", "remove", "purchase", "buy", "pay", "payment", "transfer", "logout", "log out", "call", "message", "post", "share", "confirm", "otp", "password", "भेज", "हटाएं", "भुगतान", "खरीद", "कॉल", "पासवर्ड", "ओटीपी")
         if (blocked.any { query.contains(it, ignoreCase = true) }) return false
-        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("\\\\s+"), " ").orEmpty()
+        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("\\s+"), " ").orEmpty()
         val wanted = norm(query)
         val matches = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
@@ -430,7 +430,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val foreground = root.packageName?.toString().orEmpty()
         if (foreground.isBlank() || foreground == packageName ||
             foreground in setOf("com.android.settings", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")) return null
-        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("[^\\\\p{L}\\\\p{N}]"), "").orEmpty()
+        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("[^\\p{L}\\p{N}]"), "").orEmpty()
         val wanted = norm(query)
         val matches = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
