@@ -86,7 +86,7 @@ fun MyraOrbCanvas(
     )
 
     val smoothAmplitude by animateFloatAsState(
-        targetValue = amplitude.coerceIn(0f, 1f),
+        targetValue = (amplitude * 5f).coerceIn(0f, 1f),
         animationSpec = tween(90),
         label = "amp",
     )
@@ -101,10 +101,10 @@ fun MyraOrbCanvas(
     Canvas(modifier = modifier.size(orbSize)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val baseRadius = (minOf(size.width, size.height) * 0.27f) * (pulseScale + smoothAmplitude * 0.14f)
+        val baseRadius = (minOf(size.width, size.height) * 0.27f) * (pulseScale + smoothAmplitude * 0.30f)
 
         // 1. Radial outer glow (1.6x)
-        val glowRadius = baseRadius * 1.65f
+        val glowRadius = baseRadius * (1.65f + smoothAmplitude * 0.35f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(primary.copy(alpha = glowAlpha * 0.55f), Color.Transparent),
@@ -127,7 +127,7 @@ fun MyraOrbCanvas(
         )
 
         // 3. Three rotating dashed rings
-        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(22f, 14f), 0f)
+        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), 0f)
         for (i in 1..3) {
             val r = baseRadius * (1.12f + i * 0.14f)
             val dir = if (i % 2 == 0) -1f else 1f
@@ -147,11 +147,11 @@ fun MyraOrbCanvas(
             if (orbState == OrbState.SPEAKING) 2f else 1f
         for (ring in 0..1) {
             val waveR = baseRadius * (1.06f + ring * 0.15f + smoothAmplitude * 0.2f)
-            val alpha = (0.55f - ring * 0.2f).coerceAtLeast(0.18f)
+            val alpha = (0.68f - ring * 0.18f + smoothAmplitude * 0.18f).coerceIn(0.18f, 0.95f)
             var prev: Offset? = null
             for (deg in 0..360 step 12) {
                 val rad = Math.toRadians(deg.toDouble()).toFloat()
-                val mod = sin(rad * 6f + wavePhase + ring) * (3f + smoothAmplitude * 14f)
+                val mod = sin(rad * 6f + wavePhase + ring) * (4f + smoothAmplitude * 24f)
                 val pt = Offset(cx + (waveR + mod) * cos(rad), cy + (waveR + mod) * sin(rad))
                 prev?.let { p ->
                     drawLine(
