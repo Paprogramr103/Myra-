@@ -710,9 +710,17 @@ class AndroidToolsExecutor(
                 if (!chatOpened) {
                     return@runCatching ToolExecutionResult(false, "Search में '$searchQuery' का एक ही exact contact result नहीं मिला। कृपया संपर्क का पूरा/अलग नाम बताइए; कोई संदेश नहीं भेजा गया।")
                 }
-                delay(500L)
-                if (!current.isWhatsAppForeground() || current.hasWhatsAppUserActionGate()) {
-                    return@runCatching ToolExecutionResult(false, "Chat खोलने के बाद WhatsApp screen बदल गई या सुरक्षा जाँच आई। कार्रवाई रोक दी गई।")
+                var chatReady = false
+                for (attempt in 0 until 20) {
+                    delay(250L)
+                    if (!current.isWhatsAppForeground() || current.hasWhatsAppUserActionGate()) break
+                    if (current.isWhatsAppChatOpen()) {
+                        chatReady = true
+                        break
+                    }
+                }
+                if (!chatReady) {
+                    return@runCatching ToolExecutionResult(false, "Search result चुनने के बाद नई WhatsApp conversation verify नहीं हुई। कोई message type या send नहीं किया गया।")
                 }
                 if (voiceCallHandoff) {
                     return@runCatching ToolExecutionResult(true, "'${resolved.first}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
