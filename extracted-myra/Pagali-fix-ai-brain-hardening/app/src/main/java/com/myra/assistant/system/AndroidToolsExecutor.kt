@@ -160,6 +160,8 @@ class AndroidToolsExecutor(
             AppCommand.BLUETOOTH_SETTINGS -> openBluetoothSettings()
             AppCommand.NAVIGATE_MAPS -> navigateMaps(command.params["destination"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
+            AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
+            AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
@@ -738,6 +740,62 @@ class AndroidToolsExecutor(
         }
     }
 
+    private suspend fun openLocationSettings(): ToolExecutionResult {
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                ToolExecutionResult(
+                    true,
+                    "Android Location settings खुल गई हैं। Location/GPS को ON करें; Android इस सिस्टम स्विच के लिए आपकी पुष्टि मांगता है।",
+                )
+            }.getOrElse {
+                ToolExecutionResult(false, "Location settings नहीं खुल सकीं: ${it.message}")
+            }
+        }
+    }
+
+    private suspend fun openAppSettings(rawName: String): ToolExecutionResult {
+        val query = rawName.trim().lowercase(Locale.ROOT)
+        if (query.isBlank()) return ToolExecutionResult(false, "किस ऐप की सेटिंग खोलनी है?")
+        val pm = context.packageManager
+        val knownPackage = KNOWN_APP_PACKAGES.entries.firstOrNull { (name, _) ->
+            query == name || query.contains(name)
+        }?.value
+        val packageName = knownPackage?.takeIf { pkg ->
+            runCatching { pm.getApplicationInfo(pkg, 0) }.isSuccess
+        } ?: run {
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(launcherIntent, 0)
+            }
+            activities.firstOrNull { info ->
+                val label = info.loadLabel(pm).toString().lowercase(Locale.ROOT)
+                label == query || label.contains(query) || query.contains(label)
+            }?.activityInfo?.packageName
+        } ?: return ToolExecutionResult(false, "'$rawName' नाम का इंस्टॉल ऐप नहीं मिला।")
+
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                ToolExecutionResult(
+                    true,
+                    "$rawName की Android App Info खुल गई है। यहाँ Permissions, Notifications और अन्य उपलब्ध सेटिंग्स बदल सकते हैं। बदलाव आपको Android में पुष्टि करके करना होगा।",
+                )
+            }.getOrElse {
+                ToolExecutionResult(false, "$rawName की सेटिंग नहीं खुल सकी: ${it.message}")
+            }
+        }
+    }
+
     private suspend fun openWifiPanel(): ToolExecutionResult {
         return withContext(Dispatchers.Main) {
             runCatching {
@@ -805,8 +863,25 @@ class AndroidToolsExecutor(
         if (!hasFine && !hasCoarse) {
             return ToolExecutionResult(false, "MYRA को आपकी लोकेशन की अनुमति नहीं मिली है। Android Settings में MYRA → Permissions → Location को Allow while using the app करें।")
         }
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        val locationEnabled = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                locationManager?.isLocationEnabled == true
+            } else {
+                @Suppress("DEPRECATION")
+                (locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true ||
+                    locationManager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true)
+            }
+        }.getOrDefault(false)
+        if (!locationEnabled) {
+            val opened = openLocationSettings()
+            return ToolExecutionResult(
+                opened.success,
+                if (opened.success) "आपके फोन की Location बंद है। मैंने Location settings खोल दी हैं। इसे ON करें, फिर मुझसे कहें: 'मायरा, मेरी लोकेशन बताओ'।" else opened.message,
+            )
+        }
         val location = runCatching { getBestCurrentLocation() }.getOrNull()
-            ?: return ToolExecutionResult(false, "अभी GPS लोकेशन नहीं मिल रही है। फोन की Location चालू करें और फिर कोशिश करें।")
+            ?: return ToolExecutionResult(false, "Location चालू है, लेकिन अभी GPS fix नहीं मिला। खुले आसमान में कुछ देर बाद फिर कोशिश करें।")
         val address = runCatching {
             if (Geocoder.isPresent()) {
                 @Suppress("DEPRECATION")
