@@ -430,8 +430,17 @@ class AccessibilityHelperService : AccessibilityService() {
         if (sensitiveScreen) {
             return "ऐप: $foreground\n[संवेदनशील लॉगिन/प्रमाणीकरण जानकारी का संकेत मिला; पूरी स्क्रीन की सामग्री पढ़ना रोक दिया गया।]"
         }
+        val appLabel = runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getApplicationInfo(foreground, android.content.pm.PackageManager.ApplicationInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(foreground, 0)
+            }
+            packageManager.getApplicationLabel(info).toString()
+        }.getOrDefault(foreground)
         return buildString {
-            append("ऐप: ").append(foreground)
+            append("ऐप: ").append(appLabel).append(" (").append(foreground).append(")")
             if (labels.isEmpty()) append("\nइस स्क्रीन का पढ़ने योग्य टेक्स्ट Android ने उपलब्ध नहीं कराया।")
             else labels.forEach { append("\n• ").append(it) }
         }
