@@ -156,6 +156,17 @@ object ToolRegistry {
             commandType = AppCommand.OPEN_LOCATION_SETTINGS,
         ),
         ToolDefinition(
+            name = "automate_app_screen",
+            description = "Universal foreground-app automation for installed third-party apps. First use action=inspect to read only visible clickable labels (never editable text). Then, only when the user clearly requested it, use action=click with the exact visible label for one unique safe non-destructive control, or action=toggle with the exact visible switch label and enabled=true/false. The executor rechecks the foreground UI and verifies switch state. It refuses ambiguous controls, login/OTP/password screens, system settings, and destructive, financial, calling, sending, posting, or sharing actions. It cannot bypass app permissions, paywalls, captchas, or Android security. Do not claim an action succeeded unless the tool reports verification.",
+            commandType = AppCommand.AUTOMATE_APP_SCREEN,
+            parameters = mapOf(
+                "action" to ("STRING" to "inspect, click, or toggle"),
+                "label" to ("STRING" to "Exact visible button or switch label; required for click/toggle"),
+                "enabled" to ("BOOLEAN" to "Required for toggle: true to turn ON, false to turn OFF"),
+            ),
+            requiredParams = listOf("action"),
+        ),
+        ToolDefinition(
             name = "set_device_setting",
             description = "Use MYRA Accessibility Service to change one explicitly requested Android system toggle. Supported setting values are location, wifi, bluetooth. Open the matching Android settings screen, locate the unique visible switch, click only if its current state differs, then verify the switch state. Requires MYRA Accessibility Service already enabled. Never claim success unless the resulting state is verified; stop if the control is missing or ambiguous.",
             commandType = AppCommand.SET_DEVICE_SETTING,
