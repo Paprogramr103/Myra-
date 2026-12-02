@@ -384,15 +384,17 @@ fun MainDashboardScreen(
             // assuming one fixed phone size. The inset and corner radius scale
             // with the shorter screen dimension and stay inside the visible edge.
             val shortSidePx = minOf(size.width, size.height)
-            val inset = (shortSidePx * 0.04f).coerceIn(12.dp.toPx(), 18.dp.toPx())
-            val frameStroke = (shortSidePx * 0.006f).coerceIn(2.dp.toPx(), 3.dp.toPx())
-            val cornerRadius = (shortSidePx * 0.09f).coerceIn(24.dp.toPx(), 42.dp.toPx())
+            // Keep the frame close to the app-window edge; the old 4% inset
+            // made the border look detached and incomplete on tall phones.
+            val inset = 2.dp.toPx()
+            val frameStroke = 2.5.dp.toPx()
+            val cornerRadius = 28.dp.toPx()
             val frameSize = Size(
                 (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
                 (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
             )
             val frameCorner = CornerRadius(cornerRadius, cornerRadius)
-            val pulseAlpha = (0.38f + pulse * 0.56f) * stateBrightness * amplitudeBoost
+            val pulseAlpha = (0.28f + pulse * 0.68f) * stateBrightness * amplitudeBoost
             val frameTopLeft = Offset(inset, inset)
 
             // Soft halo underneath the crisp line keeps all four sides visible.
