@@ -288,6 +288,13 @@ object ToolRegistry {
             requiredParams = listOf("text"),
         ),
         ToolDefinition(
+            name = "open_productivity_tools",
+            description = "Open MYRA's local productivity workspace for private notes, PDF reading and creation, PowerPoint creation, user-selected file access, safe screen reading, and explicit private screen capture.",
+            commandType = AppCommand.OPEN_PRODUCTIVITY_TOOLS,
+            parameters = emptyMap(),
+            requiredParams = emptyList(),
+        ),
+        ToolDefinition(
             name = "set_reminder",
             description = "Set a one-time reminder on this device. Use a concise reminder title and delay_minutes from 1 to 10080 (seven days). The reminder is scheduled locally and restored after reboot. Do not claim it is exact to the second; Android may defer background alarms.",
             commandType = AppCommand.SET_REMINDER,
