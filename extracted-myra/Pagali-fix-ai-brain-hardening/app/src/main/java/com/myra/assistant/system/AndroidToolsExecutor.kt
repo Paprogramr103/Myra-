@@ -203,6 +203,7 @@ class AndroidToolsExecutor(
             AppCommand.SET_ALARM -> setAlarm(command.params["hour"]?.toIntOrNull() ?: -1, command.params["minute"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
+            AppCommand.OPEN_PRODUCTIVITY_TOOLS -> ToolExecutionResult(true, "MYRA Productivity workspace खोल रहा हूँ।", navigateRoute = "productivity")
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
                 val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
