@@ -85,13 +85,7 @@ class GeminiImageGenerationService(
                     JSONObject(responseText).optJSONObject("error")?.optString("message")
                 }.getOrNull().orEmpty()
                 throw IOException(
-                    when (response.code) {
-                        400 -> "Gemini अनुरोध स्वीकार नहीं हुआ: ${message.ifBlank { "विवरण जाँचें।" }}"
-                        401, 403 -> "Gemini API Key अमान्य है या Image model की अनुमति नहीं है।"
-                        429 -> "Gemini की सीमा/कोटा पूरी है। थोड़ी देर बाद कोशिश करें।"
-                        404 -> "Gemini Image model अभी इस API Key के लिए उपलब्ध नहीं है।"
-                        else -> "Gemini सेवा त्रुटि (${response.code}): ${message.take(220)}"
-                    },
+                    describeApiError(response.code, responseText, message),
                 )
             }
             val root = JSONObject(responseText)
@@ -123,6 +117,45 @@ class GeminiImageGenerationService(
                 "Gemini ने image नहीं लौटाई। मॉडल की उपलब्धता और API quota जाँचें।",
             )
             return Result(image!!, description)
+        }
+    }
+
+    private fun describeApiError(code: Int, responseText: String, message: String): String {
+        val error = runCatching { JSONObject(responseText).optJSONObject("error") }.getOrNull()
+        val status = error?.optString("status").orEmpty()
+        val details = error?.optJSONArray("details")
+        var retryDelay: String? = null
+        var quotaMetric: String? = null
+        if (details != null) {
+            for (i in 0 until details.length()) {
+                val detail = details.optJSONObject(i) ?: continue
+                val type = detail.optString("@type")
+                if (type.endsWith("RetryInfo")) {
+                    retryDelay = detail.optString("retryDelay").takeIf { it.isNotBlank() }
+                }
+                val violations = detail.optJSONArray("violations")
+                if (violations != null) {
+                    for (j in 0 until violations.length()) {
+                        val metric = violations.optJSONObject(j)?.optString("quotaMetric").orEmpty()
+                        if (metric.isNotBlank()) quotaMetric = metric
+                    }
+                }
+            }
+        }
+        return when {
+            code == 429 || status == "RESOURCE_EXHAUSTED" -> buildString {
+                append("Gemini Image API का quota/rate limit पूरा हो गया है। ")
+                append("यह MYRA की स्क्रीन या prompt की गलती नहीं है। ")
+                if (!retryDelay.isNullOrBlank()) append("Google द्वारा दिया गया retry समय: $retryDelay. ")
+                if (!quotaMetric.isNullOrBlank()) append("सीमा: $quotaMetric. ")
+                append("Quota reset होने तक प्रतीक्षा करें या Google AI Studio में इसी API Key की billing और image-model quota जाँचें।")
+            }
+            code == 400 -> "Gemini ने अनुरोध स्वीकार नहीं किया: ${message.ifBlank { "Prompt या image settings जाँचें।" }.take(240)}"
+            code == 401 -> "Gemini API Key अमान्य है। MYRA Settings में सही key सेव करें।"
+            code == 403 -> "API Key को Image model की अनुमति नहीं है या project policy ने अनुरोध रोका है। Google AI Studio में key और API access जाँचें।"
+            code == 404 -> "Gemini Image model इस API Key/project के लिए उपलब्ध नहीं है। Model access जाँचें।"
+            code in 500..599 -> "Google Gemini की सेवा में अस्थायी समस्या है ($code)। कुछ देर बाद फिर कोशिश करें।"
+            else -> "Gemini सेवा त्रुटि ($code): ${message.take(220)}"
         }
     }
 
