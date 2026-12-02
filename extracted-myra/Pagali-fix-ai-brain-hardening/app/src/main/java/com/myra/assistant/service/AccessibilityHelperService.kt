@@ -644,7 +644,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val startVersion = whatsappUiEventVersion
 
         fun normalizedMessage(value: CharSequence?): String =
-            value?.toString()?.replace(Regex("""\\s+"""), " ")?.trim().orEmpty()
+            value?.toString()?.replace(Regex("""\s+"""), " ")?.trim().orEmpty()
 
         val composers = mutableListOf<AccessibilityNodeInfo>()
         fun collectComposers(node: AccessibilityNodeInfo) {
@@ -696,6 +696,44 @@ class AccessibilityHelperService : AccessibilityService() {
             !button.isClickable || whatsappUiEventVersion != startVersion
         ) return false
         return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Wait-loop probe: confirm only the exact dictated text is in the WhatsApp composer. */
+    fun isWhatsAppComposerReadyForExactMessage(expectedMessage: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b") || hasWhatsAppUserActionGate()) return false
+        val expected = expectedMessage.replace(Regex("""\s+"""), " ").trim()
+        if (expected.isBlank()) return false
+        var matches = 0
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword &&
+                node.text?.toString()?.replace(Regex("""\s+"""), " ")?.trim() == expected
+            ) matches++
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        return matches == 1 && rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+    }
+
+    /** Confirms the exact text appears as a non-editable chat item after the composer cleared. */
+    fun verifyVisibleWhatsAppMessage(expectedMessage: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val expected = expectedMessage.replace(Regex("""\s+"""), " ").trim()
+        if (expected.isBlank()) return false
+        var composerStillContainsMessage = false
+        var visibleMessageBubbleCount = 0
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser) {
+                val text = node.text?.toString()?.replace(Regex("""\s+"""), " ")?.trim()
+                if (node.isEditable && !node.isPassword && text == expected) composerStillContainsMessage = true
+                if (!node.isEditable && text == expected) visibleMessageBubbleCount++
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        visit(root)
+        return !composerStillContainsMessage && visibleMessageBubbleCount == 1 &&
+            rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
     }
 
     /**
