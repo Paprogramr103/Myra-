@@ -134,6 +134,8 @@ class MyraEdgeLightingService : Service() {
 
     private fun updateAnimationForState() {
         animator?.cancel()
+        animator = null
+        if (edgeViews.isEmpty()) return
         val durationMs = when (currentState) {
             STATE_LISTENING -> 420L
             STATE_THINKING -> 780L
