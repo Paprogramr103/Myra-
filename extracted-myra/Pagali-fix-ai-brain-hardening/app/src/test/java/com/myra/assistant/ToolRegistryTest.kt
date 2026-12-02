@@ -213,4 +213,12 @@ class ToolRegistryTest {
         assertEquals("500", command?.params?.get("expected_monthly_units"))
     }
 
+
+    @Test
+    fun `permission audit tool maps to read only command without arguments`() {
+        assertNull(ToolRegistry.validationError("check_myra_permissions", JSONObject()))
+        val command = ToolRegistry.toAppCommand("check_myra_permissions", JSONObject())
+        assertEquals(AppCommand.CHECK_MYRA_PERMISSIONS, command?.type)
+        assertTrue(command?.params?.isEmpty() == true)
+    }
 }
