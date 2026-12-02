@@ -177,6 +177,11 @@ object ToolRegistry {
             requiredParams = listOf("setting", "enabled"),
         ),
         ToolDefinition(
+            name = "check_myra_permissions",
+            description = "Read-only audit of MYRA runtime permissions and special access: microphone, camera, contacts, calls, precise location, notifications, gallery, Bluetooth, Accessibility, Notification access, overlay, and device Location switch. Does not open permission prompts or change settings. Explain how to open Android settings for missing access; never claim permissions can be silently granted.",
+            commandType = AppCommand.CHECK_MYRA_PERMISSIONS,
+        ),
+        ToolDefinition(
             name = "open_app_settings",
             description = "Open the Android App Info/settings page for the named installed app so the user can manage that app's permissions, notifications, battery and other settings. Do not claim a permission or switch was changed; the user must confirm it in Android settings.",
             commandType = AppCommand.OPEN_APP_SETTINGS,
@@ -420,6 +425,7 @@ object ToolRegistry {
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "set_device_setting" -> AppCommand(AppCommand.SET_DEVICE_SETTING, mapOf("setting" to args.getString("setting").lowercase(), "enabled" to args.getBoolean("enabled").toString()))
             "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
+            "check_myra_permissions" -> AppCommand(AppCommand.CHECK_MYRA_PERMISSIONS)
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
             "analyze_business_numbers" -> AppCommand(
                 AppCommand.BUSINESS_PLAN_ANALYSIS,
