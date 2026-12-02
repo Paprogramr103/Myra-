@@ -94,7 +94,7 @@ class AccessibilityHelperService : AccessibilityService() {
     fun beginMacroRecording(name: String): Boolean {
         val packageName = rootInActiveWindow?.packageName?.toString().orEmpty()
         val safeName = name.trim().take(40)
-        if (packageName.isBlank() || safeName.isBlank() || replayingMacro) return false
+        if (packageName.isBlank() || safeName.isBlank() || replayingMacro || isFinancialOrPaymentPackage(packageName)) return false
         recordedSteps.clear()
         macroName = safeName
         macroPackage = packageName
@@ -364,38 +364,97 @@ class AccessibilityHelperService : AccessibilityService() {
      * Privacy-aware snapshot of visible clickable controls. Editable fields are never read.
      * Authentication/OTP screens are refused.
      */
-    fun inspectForegroundAppScreen(maxItems: Int = 45): String? {
+    /**
+     * Reads visible, non-editable screen text for user-requested explanations.
+     * Financial apps and authentication/secret screens are denied before any
+     * node text is inspected. Editable values are never read.
+     */
+    fun inspectForegroundAppScreen(maxItems: Int = 100): String? {
         val root = rootInActiveWindow ?: return null
         val foreground = root.packageName?.toString().orEmpty()
         if (foreground.isBlank() || foreground == packageName) return null
-        val labels = mutableListOf<String>()
-        val sensitive = listOf("password", "passcode", "otp", "verification code", "security code", "upi pin", "cvv", "पासवर्ड", "ओटीपी", "सत्यापन कोड")
+        if (isFinancialOrPaymentPackage(foreground)) {
+            return "ऐप: $foreground\\n[बैंकिंग/भुगतान ऐप की स्क्रीन MYRA के लिए ब्लॉक है; कोई सामग्री नहीं पढ़ी गई।]"
+        }
+
+        val labels = linkedSetOf<String>()
+        val sensitivePatterns = listOf(
+            Regex("""(?i)\\b(password|passcode|one[- ]?time\\s*password|otp|verification\\s*code|security\\s*code|upi\\s*pin|cvv|cvc|card\\s*number|account\\s*number|ifsc|net\\s*banking|debit\\s*card|credit\\s*card)\\b"""),
+            Regex("""(?i)(पासवर्ड|पिन|ओटीपी|वन टाइम पासवर्ड|सत्यापन कोड|सुरक्षा कोड|सीवीवी|बैंक खाता|खाता संख्या|डेबिट कार्ड|क्रेडिट कार्ड|यूपीआई)"""),
+        )
+        var sensitiveScreen = false
+        var characters = 0
+        val maxCharacters = 12_000
+        val itemLimit = maxItems.coerceIn(1, 150)
+
+        fun addCandidate(raw: CharSequence?) {
+            if (sensitiveScreen || raw == null) return
+            val value = raw.toString().replace(Regex("\\s+"), " ").trim()
+            if (value.isBlank()) return
+            if (sensitivePatterns.any { it.containsMatchIn(value) }) {
+                sensitiveScreen = true
+                labels.clear()
+                return
+            }
+            // Never retain strings that look like standalone authentication codes.
+            if (Regex("""(?i)^\\d{4,8}$""").matches(value)) return
+            if (value !in labels && labels.size < itemLimit && characters < maxCharacters) {
+                val safe = value.take(240)
+                labels.add(safe)
+                characters += safe.length
+            }
+        }
+
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 22 || labels.size >= maxItems || !node.isVisibleToUser) return
+            if (sensitiveScreen || depth > 28 || labels.size >= itemLimit ||
+                characters >= maxCharacters || !node.isVisibleToUser) return
             if (!node.isEditable) {
-                val label = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim()
-                if (label.isNotBlank()) {
-                    if (sensitive.any { label.contains(it, ignoreCase = true) }) {
-                        labels.clear()
-                        labels += "[संवेदनशील प्रमाणीकरण स्क्रीन; सामग्री नहीं पढ़ी गई]"
-                        return
-                    }
-                    if ((node.isClickable || node.isCheckable) && label !in labels) labels += label.take(100)
+                addCandidate(node.text)
+                addCandidate(node.contentDescription)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    addCandidate(node.hintText)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    addCandidate(node.stateDescription)
                 }
             }
             for (i in 0 until node.childCount) {
-                if (labels.firstOrNull()?.startsWith("[संवेदनशील") == true) return
-                node.getChild(i)?.let { visit(it, depth + 1) }
+                val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
+                visit(child, depth + 1)
+                if (sensitiveScreen || labels.size >= itemLimit || characters >= maxCharacters) break
             }
         }
-        visit(root, 0)
-        if (labels.firstOrNull()?.startsWith("[संवेदनशील") == true) return foreground + "\\n" + labels.first()
+
+        runCatching { visit(root, 0) }
         if (rootInActiveWindow?.packageName?.toString() != foreground) return null
+        if (sensitiveScreen) {
+            return "ऐप: $foreground\\n[संवेदनशील लॉगिन/प्रमाणीकरण जानकारी का संकेत मिला; पूरी स्क्रीन की सामग्री पढ़ना रोक दिया गया।]"
+        }
         return buildString {
             append("ऐप: ").append(foreground)
-            if (labels.isEmpty()) append("\\nकोई पढ़ने योग्य clickable विकल्प नहीं मिला।")
+            if (labels.isEmpty()) append("\\nइस स्क्रीन का पढ़ने योग्य टेक्स्ट Android ने उपलब्ध नहीं कराया।")
             else labels.forEach { append("\\n• ").append(it) }
         }
+    }
+
+    /** Deny screen inspection and UI automation for known banking/payment apps. */
+    private fun isFinancialOrPaymentPackage(packageName: String): Boolean {
+        val p = packageName.lowercase(java.util.Locale.ROOT)
+        val exact = setOf(
+            "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user",
+            "in.org.npci.upiapp", "com.sbi.SBIFreedom", "com.sbi.lotusintouch",
+            "com.sbi.SBAnywhere", "com.axis.mobile", "com.axis.mobilebanking",
+            "com.icicibank.imobile", "com.icici.bank.imobile", "com.hdfcbank.hdfcnow",
+            "com.hdfcbank.mobilebanking", "com.kotak811", "com.kotak.bank.mobile",
+            "com.bob.bobworld", "com.unionbank.mbanking", "com.pnb.pnbone",
+            "com.canara.mobility", "com.idbi.mpassbook", "com.indusind.mobile",
+            "com.yesbank.mobile", "com.federalbank.mobile", "com.rblbank.mobank",
+            "com.bandhan.bank", "com.payzapp",
+        )
+        return p in exact || listOf(
+            "banking", "mobilebank", "netbank", "upi", "wallet", "payment",
+            "paytm", "phonepe", "gpay", "googlepay", "bhim", "cred",
+        ).any { p.contains(it) }
     }
 
     /** Click only one uniquely matching, non-destructive visible control in a third-party app. */
