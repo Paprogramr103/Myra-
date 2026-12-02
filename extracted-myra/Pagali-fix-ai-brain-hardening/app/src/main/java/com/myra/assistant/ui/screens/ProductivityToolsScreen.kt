@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.myra.assistant.service.AccessibilityHelperService
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
@@ -126,6 +127,23 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                     if (exportText.isBlank()) status = "PPT बनाने के लिए सामग्री लिखें।"
                     else pptCreator.launch(safeFileName(exportTitle) + ".pptx")
                 }, modifier = Modifier.fillMaxWidth()) { Text("PowerPoint बनाएँ") }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Screen Reading और Secure Capture", style = MaterialTheme.typography.titleLarge)
+                Text("ये सुविधाएँ MYRA की Accessibility अनुमति चालू होने पर चलेंगी। बैंकिंग/पेमेंट ऐप, editable fields और password fields का टेक्स्ट पढ़ने से रोकने के लिए फ़िल्टर है।")
+                Button(onClick = {
+                    val visible = AccessibilityHelperService.readCurrentScreenText()
+                    status = visible?.let { "वर्तमान स्क्रीन का सुरक्षित टेक्स्ट:\n" + it.take(4000) } ?: "स्क्रीन पढ़ने के लिए Accessibility Service चालू करें या पढ़ने योग्य टेक्स्ट उपलब्ध नहीं है।"
+                }, modifier = Modifier.fillMaxWidth()) { Text("वर्तमान स्क्रीन पढ़ें") }
+                Button(onClick = {
+                    AccessibilityHelperService.captureCurrentScreen { fileName ->
+                        status = if (fileName != null) "स्क्रीनशॉट MYRA के private cache में अस्थायी रूप से सेव हुआ: $fileName" else "Screen Capture उपलब्ध नहीं हुआ। Android 11+ और MYRA Accessibility अनुमति जाँचें।"
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("मेरी अनुमति से स्क्रीन कैप्चर करें") }
+                Text("स्क्रीनशॉट private cache में रहता है; MYRA उसे अपने-आप upload या share नहीं करती।")
             }
         }
 
