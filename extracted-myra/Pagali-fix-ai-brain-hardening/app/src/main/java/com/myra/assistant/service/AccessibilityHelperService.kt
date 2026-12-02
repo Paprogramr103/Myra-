@@ -3,6 +3,7 @@ package com.myra.assistant.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Rect
 import com.myra.assistant.ai.WhatsAppSelectors
 import android.os.Bundle
 import android.os.Build
@@ -1008,26 +1009,35 @@ class AccessibilityHelperService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
         val startVersion = whatsappUiEventVersion
-        val matches = mutableListOf<AccessibilityNodeInfo>()
+        // Several nested TextView/container nodes may expose the same contact label.
+        // Collapse them to their nearest clickable row, but keep distinct rows ambiguous.
+        val rows = linkedMapOf<String, AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo) {
             val text = listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().joinToString("\n").trim()
-            if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(text, target)) matches += node
+            if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(text, target)) {
+                var row: AccessibilityNodeInfo? = node
+                var depth = 0
+                while (row != null && depth < 6 && !(row.isVisibleToUser && row.isEnabled && row.isClickable)) {
+                    row = row.parent
+                    depth++
+                }
+                if (row != null && row.isVisibleToUser && row.isEnabled && row.isClickable) {
+                    val bounds = Rect()
+                    row.getBoundsInScreen(bounds)
+                    val key = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+                    rows.putIfAbsent(key, row)
+                }
+            }
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
         visit(root)
-        if (matches.size != 1 || whatsappUiEventVersion != startVersion) return false
-        var node: AccessibilityNodeInfo? = matches.single()
-        var depth = 0
-        while (node != null && depth < 6) {
-            if (node.isVisibleToUser && node.isEnabled && node.isClickable) {
-                if (whatsappUiEventVersion != startVersion || !node.refresh()) return false
-                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-            node = node.parent
-            depth++
-        }
-        return false
+        if (rows.size != 1 || whatsappUiEventVersion != startVersion) return false
+        val row = rows.values.single()
+        if (whatsappUiEventVersion != startVersion || !row.refresh() ||
+            !row.isVisibleToUser || !row.isEnabled || !row.isClickable
+        ) return false
+        return row.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     fun isWhatsAppForeground(): Boolean =
