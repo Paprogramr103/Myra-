@@ -901,26 +901,33 @@ class AccessibilityHelperService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
         val startVersion = whatsappUiEventVersion
-        val matches = mutableListOf<AccessibilityNodeInfo>()
+        val rows = linkedMapOf<String, AccessibilityNodeInfo>()
         fun find(node: AccessibilityNodeInfo) {
             val label = listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().joinToString("\n").trim()
-            if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(label, target)) matches += node
+            if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(label, target)) {
+                var row: AccessibilityNodeInfo? = node
+                var depth = 0
+                while (row != null && depth < 5 && !(row.isVisibleToUser && row.isEnabled && row.isLongClickable)) {
+                    row = row.parent
+                    depth++
+                }
+                if (row != null && row.isVisibleToUser && row.isEnabled && row.isLongClickable) {
+                    val bounds = Rect()
+                    row.getBoundsInScreen(bounds)
+                    val key = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+                    rows.putIfAbsent(key, row)
+                }
+            }
             for (i in 0 until node.childCount) node.getChild(i)?.let(::find)
         }
         find(root)
-        if (matches.size != 1 || whatsappUiEventVersion != startVersion) return false
-        var candidate: AccessibilityNodeInfo? = matches.single()
-        var depth = 0
-        while (candidate != null && depth < 5) {
-            if (candidate.isVisibleToUser && candidate.isEnabled && candidate.isLongClickable) {
-                if (whatsappUiEventVersion != startVersion || !candidate.refresh()) return false
-                return candidate.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
-            }
-            candidate = candidate.parent
-            depth++
-        }
-        return false
+        if (rows.size != 1 || whatsappUiEventVersion != startVersion) return false
+        val row = rows.values.single()
+        if (whatsappUiEventVersion != startVersion || !row.refresh() ||
+            !row.isVisibleToUser || !row.isEnabled || !row.isLongClickable
+        ) return false
+        return row.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
     }
 
     fun focusWhatsAppSearchField(): Boolean {
