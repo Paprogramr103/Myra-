@@ -389,7 +389,7 @@ class AccessibilityHelperService : AccessibilityService() {
 
         fun addCandidate(raw: CharSequence?) {
             if (sensitiveScreen || raw == null) return
-            val value = raw.toString().replace(Regex("\s+"), " ").trim()
+            val value = raw.toString().replace(Regex("\\s+"), " ").trim()
             if (value.isBlank()) return
             if (sensitivePatterns.any { it.containsMatchIn(value) }) {
                 sensitiveScreen = true
