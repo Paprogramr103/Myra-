@@ -204,6 +204,7 @@ class AndroidToolsExecutor(
             AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
             AppCommand.OPEN_PRODUCTIVITY_TOOLS -> ToolExecutionResult(true, "MYRA Productivity workspace खोल रहा हूँ।", navigateRoute = "productivity")
+            AppCommand.OPEN_GPS_MONITOR -> ToolExecutionResult(true, "MYRA GPS Monitoring स्क्रीन खोल रही हूँ। ट्रैकिंग आपकी अनुमति और Start बटन के बाद ही शुरू होगी।", navigateRoute = "gps")
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
                 val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
