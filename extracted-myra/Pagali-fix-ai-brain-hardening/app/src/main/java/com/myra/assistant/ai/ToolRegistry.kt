@@ -288,6 +288,11 @@ object ToolRegistry {
             requiredParams = listOf("text"),
         ),
         ToolDefinition(
+            name = "open_gps_monitor",
+            description = "Open MYRA Advanced GPS monitoring dashboard when the user asks to monitor or view this phone's GPS. Do not start tracking automatically; the user must press Start and grant Android location permission.",
+            commandType = AppCommand.OPEN_GPS_MONITOR,
+        ),
+        ToolDefinition(
             name = "open_productivity_tools",
             description = "Open MYRA's local productivity workspace for private notes, PDF reading and creation, PowerPoint creation, user-selected file access, safe screen reading, and explicit private screen capture.",
             commandType = AppCommand.OPEN_PRODUCTIVITY_TOOLS,
@@ -481,6 +486,7 @@ object ToolRegistry {
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
+            "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "automate_app_screen" -> AppCommand(
                 AppCommand.AUTOMATE_APP_SCREEN,
