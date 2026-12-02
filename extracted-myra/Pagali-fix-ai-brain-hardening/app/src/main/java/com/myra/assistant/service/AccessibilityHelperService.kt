@@ -609,16 +609,22 @@ class AccessibilityHelperService : AccessibilityService() {
         val hasWatchPage = labels.any { label ->
             label == "comments" || label.contains("comments") ||
                 label == "subscribe" || label.contains("subscribe") ||
-                label == "description" || label.contains("share")
+                label == "description" || label.contains("share") ||
+                label.contains("टिप्पण") || label.contains("सदस्यता") ||
+                label.contains("विवरण") || label.contains("शेयर") ||
+                label.contains("कमेन्ट") || label.contains("कमेंट")
         }
         if (!hasWatchPage) return false
-        if (labels.any { it == "pause" || it == "pause video" || it == "pause playback" }) return true
+        if (labels.any { it == "pause" || it == "pause video" || it == "pause playback" ||
+                it.contains("वीडियो रोक") || it == "रोकें" || it == "रोकिये" || it == "पॉज़" }) return true
 
         fun findPlayControl(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             val label = listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().joinToString(" ").trim().lowercase()
             val isPlay = label == "play" || label == "play video" ||
-                label == "चलाएं" || label == "चलाएँ" || label == "वीडियो चलाएं" || label == "प्ले"
+                label == "चलाएं" || label == "चलाएँ" || label == "वीडियो चलाएं" ||
+                label == "वीडियो चलाएँ" || label == "प्ले" || label == "चलाएं वीडियो" ||
+                label == "वीडियो चलाने के लिए टैप करें"
             if (isPlay && node.isVisibleToUser && node.isEnabled) return node
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
