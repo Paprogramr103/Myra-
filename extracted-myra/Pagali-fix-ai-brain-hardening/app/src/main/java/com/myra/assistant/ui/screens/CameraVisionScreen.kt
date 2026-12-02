@@ -49,7 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleOwner\nimport androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.myra.assistant.ui.theme.MyraCyan
@@ -71,13 +71,7 @@ fun CameraVisionScreen(
     onRequestCameraPermission: () -> Unit,
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = remember(context) {
-        var candidate: Context? = context
-        while (candidate != null && candidate !is LifecycleOwner) {
-            candidate = (candidate as? ContextWrapper)?.baseContext
-        }
-        candidate as? LifecycleOwner
-    }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
