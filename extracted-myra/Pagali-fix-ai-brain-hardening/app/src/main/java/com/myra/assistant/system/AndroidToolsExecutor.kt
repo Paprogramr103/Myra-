@@ -319,8 +319,8 @@ class AndroidToolsExecutor(
 
                 if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
                     return@runCatching ToolExecutionResult(
-                        true,
-                        "YouTube search खुल गया। MYRA को Accessibility अनुमति दें तो matching result खुद चुन सकेगी।",
+                        false,
+                        "YouTube search खुल गया, लेकिन MYRA Accessibility सेवा सक्रिय नहीं है। गाना अपने-आप चुनकर चलाया नहीं गया। पहले Accessibility चालू करें, फिर दोबारा बोलें।",
                     )
                 }
 
