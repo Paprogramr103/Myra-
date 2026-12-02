@@ -192,6 +192,16 @@ class MainActivity : ComponentActivity() {
                 val pcState by viewModel.pcCompanionState.collectAsStateWithLifecycle()
                 val connectState by viewModel.myraConnectState.collectAsStateWithLifecycle()
 
+                LaunchedEffect(uiState.orbState) {
+                    if (MyraEdgeLightingService.isRunning) {
+                        val stateIntent = Intent(this@MainActivity, MyraEdgeLightingService::class.java).apply {
+                            action = MyraEdgeLightingService.ACTION_SET_STATE
+                            putExtra(MyraEdgeLightingService.EXTRA_STATE, uiState.orbState.name)
+                        }
+                        runCatching { startService(stateIntent) }
+                    }
+                }
+
                 LaunchedEffect(Unit) {
                     viewModel.toastMessages.collect { msg ->
                         Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
@@ -500,6 +510,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         isActivityResumed = false
+        // Use overlay only when MYRA is actually in the background.
+        if (MyraEdgeLightingService.isRunning) {
+            runCatching {
+                startService(Intent(this, MyraEdgeLightingService::class.java).setAction(MyraEdgeLightingService.ACTION_SHOW_OVERLAY))
+            }
+        }
         viewModel.onAppPaused()
         super.onPause()
     }
@@ -507,6 +523,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         isActivityResumed = true
+        // Compose draws the in-app frame, so hide the overlay to prevent duplication.
+        if (MyraEdgeLightingService.isRunning) {
+            runCatching {
+                startService(Intent(this, MyraEdgeLightingService::class.java).setAction(MyraEdgeLightingService.ACTION_HIDE_OVERLAY))
+            }
+        }
         viewModel.onAppResumed()
     }
 
