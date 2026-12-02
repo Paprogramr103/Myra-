@@ -154,7 +154,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val macro = savedMacros[name] ?: return false
         if (recordingMacro || replayingMacro) return false
         val (expectedPackage, steps) = macro
-        if (steps.isEmpty() || steps.size > maxMacroSteps) return false
+        if (steps.isEmpty() || steps.size > maxMacroSteps || isFinancialOrPaymentPackage(rootInActiveWindow?.packageName?.toString().orEmpty())) return false
         replayingMacro = true
         var index = 0
         fun runNext() {
@@ -198,7 +198,7 @@ class AccessibilityHelperService : AccessibilityService() {
             if (blocked.any { value.contains(it, ignoreCase = true) }) return
         }
         val currentPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
-        if (currentPackage.isBlank()) return
+        if (currentPackage.isBlank() || isFinancialOrPaymentPackage(currentPackage)) return
         // Recording may be started from MYRA before opening the target app.
         // Bind the macro to the first app in which a recordable action occurs.
         if (macroPackage == packageName && currentPackage != packageName) {
@@ -374,12 +374,12 @@ class AccessibilityHelperService : AccessibilityService() {
         val foreground = root.packageName?.toString().orEmpty()
         if (foreground.isBlank() || foreground == packageName) return null
         if (isFinancialOrPaymentPackage(foreground)) {
-            return "ऐप: $foreground\\n[बैंकिंग/भुगतान ऐप की स्क्रीन MYRA के लिए ब्लॉक है; कोई सामग्री नहीं पढ़ी गई।]"
+            return "ऐप: $foreground\n[बैंकिंग/भुगतान ऐप की स्क्रीन MYRA के लिए ब्लॉक है; कोई सामग्री नहीं पढ़ी गई।]"
         }
 
         val labels = linkedSetOf<String>()
         val sensitivePatterns = listOf(
-            Regex("""(?i)\\b(password|passcode|one[- ]?time\\s*password|otp|verification\\s*code|security\\s*code|upi\\s*pin|cvv|cvc|card\\s*number|account\\s*number|ifsc|net\\s*banking|debit\\s*card|credit\\s*card)\\b"""),
+            Regex("""(?i)\b(password|passcode|one[- ]?time\s*password|otp|verification\s*code|security\s*code|upi\s*pin|cvv|cvc|card\s*number|account\s*number|ifsc|net\s*banking|debit\s*card|credit\s*card)\b"""),
             Regex("""(?i)(पासवर्ड|पिन|ओटीपी|वन टाइम पासवर्ड|सत्यापन कोड|सुरक्षा कोड|सीवीवी|बैंक खाता|खाता संख्या|डेबिट कार्ड|क्रेडिट कार्ड|यूपीआई)"""),
         )
         var sensitiveScreen = false
@@ -389,7 +389,7 @@ class AccessibilityHelperService : AccessibilityService() {
 
         fun addCandidate(raw: CharSequence?) {
             if (sensitiveScreen || raw == null) return
-            val value = raw.toString().replace(Regex("\\s+"), " ").trim()
+            val value = raw.toString().replace(Regex("\s+"), " ").trim()
             if (value.isBlank()) return
             if (sensitivePatterns.any { it.containsMatchIn(value) }) {
                 sensitiveScreen = true
@@ -397,7 +397,7 @@ class AccessibilityHelperService : AccessibilityService() {
                 return
             }
             // Never retain strings that look like standalone authentication codes.
-            if (Regex("""(?i)^\\d{4,8}$""").matches(value)) return
+            if (Regex("""(?i)^\d{4,8}$""").matches(value)) return
             if (value !in labels && labels.size < itemLimit && characters < maxCharacters) {
                 val safe = value.take(240)
                 labels.add(safe)
@@ -428,12 +428,12 @@ class AccessibilityHelperService : AccessibilityService() {
         runCatching { visit(root, 0) }
         if (rootInActiveWindow?.packageName?.toString() != foreground) return null
         if (sensitiveScreen) {
-            return "ऐप: $foreground\\n[संवेदनशील लॉगिन/प्रमाणीकरण जानकारी का संकेत मिला; पूरी स्क्रीन की सामग्री पढ़ना रोक दिया गया।]"
+            return "ऐप: $foreground\n[संवेदनशील लॉगिन/प्रमाणीकरण जानकारी का संकेत मिला; पूरी स्क्रीन की सामग्री पढ़ना रोक दिया गया।]"
         }
         return buildString {
             append("ऐप: ").append(foreground)
-            if (labels.isEmpty()) append("\\nइस स्क्रीन का पढ़ने योग्य टेक्स्ट Android ने उपलब्ध नहीं कराया।")
-            else labels.forEach { append("\\n• ").append(it) }
+            if (labels.isEmpty()) append("\nइस स्क्रीन का पढ़ने योग्य टेक्स्ट Android ने उपलब्ध नहीं कराया।")
+            else labels.forEach { append("\n• ").append(it) }
         }
     }
 
