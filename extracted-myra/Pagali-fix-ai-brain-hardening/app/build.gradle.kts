@@ -63,10 +63,14 @@ android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
-      // Robolectric fetches Android framework jars at test runtime. Use Maven Central's
-      // canonical hostname to avoid repo1.maven.org redirect/proxy failures on CI runners.
+      // Robolectric fetches Android framework jars directly at test runtime (outside Gradle
+      // dependency resolution). Use Google's Maven Central mirror to avoid intermittent
+      // Maven Central connection failures on hosted CI runners.
       all {
-        it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+        it.systemProperty(
+          "robolectric.dependency.repo.url",
+          "https://maven-central.storage-download.googleapis.com/maven2"
+        )
       }
     }
   }
