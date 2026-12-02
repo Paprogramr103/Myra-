@@ -89,10 +89,25 @@ class GeminiImageGenerationService(
                 )
             }
             val root = JSONObject(responseText)
+            val blockReason = root.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+            if (blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED") {
+                throw IOException("Gemini ने safety filter के कारण इस image request को रोका ($blockReason)। कृपया prompt बदलकर फिर कोशिश करें।")
+            }
             val candidates = root.optJSONArray("candidates")
                 ?: throw IOException("Gemini ने image candidate नहीं लौटाया।")
             val first = candidates.optJSONObject(0)
                 ?: throw IOException("Gemini का image response खाली है।")
+            val finishReason = first.optString("finishReason").orEmpty()
+            if (finishReason.isNotBlank() && finishReason != "STOP" && finishReason != "FINISH_REASON_UNSPECIFIED") {
+                val detail = first.optString("finishMessage").takeIf { it.isNotBlank() }
+                throw IOException(
+                    when (finishReason) {
+                        "SAFETY", "IMAGE_SAFETY" -> "Gemini ने safety filter के कारण तस्वीर नहीं बनाई। कृपया prompt बदलें।"
+                        "RECITATION" -> "Gemini ने इस अनुरोध को content policy के कारण रोक दिया। नया prompt दें।"
+                        else -> "Gemini ने तस्वीर पूरी नहीं की ($finishReason)" + (detail?.let { ": $it" } ?: "") + "। फिर कोशिश करें।"
+                    },
+                )
+            }
             val content = first.optJSONObject("content")
                 ?: throw IOException("Gemini response में content नहीं मिला।")
             val responseParts = content.optJSONArray("parts")
