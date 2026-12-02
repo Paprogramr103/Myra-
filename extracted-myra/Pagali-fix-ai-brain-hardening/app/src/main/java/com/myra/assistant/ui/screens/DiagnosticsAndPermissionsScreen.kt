@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -72,231 +70,201 @@ fun DiagnosticsAndPermissionsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MyraVoid)
-            .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .background(MyraVoid)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.size(48.dp).testTag("diagnostics_back_button"),
+                modifier = Modifier.size(46.dp).testTag("diagnostics_back_button"),
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MyraTextPrimary)
             }
-            Text("PERMISSIONS & DIAGNOSTICS", style = MaterialTheme.typography.titleLarge, color = MyraRed)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("PERMISSIONS & DIAGNOSTICS", style = MaterialTheme.typography.titleMedium, color = MyraRed)
+                Text("Device access • Privacy • System status", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+            }
         }
 
         LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 1. Runtime & Special Permissions Matrix
             item {
-                DiagCard(title = "PERMISSION MANAGER") {
-                    val p = uiState.permissions
-                    PermissionRow("Microphone (16kHz PCM)", p.microphone)
-                    PermissionRow("Contacts (Caller & Dial Lookup)", p.contacts)
-                    PermissionRow("Phone Call (ACTION_CALL)", p.phoneCall)
-                    PermissionRow("Phone State (Incoming Ring)", p.phoneState)
-                    PermissionRow("Answer / Reject Calls (API 28+)", p.answerCalls)
-                    PermissionRow("Camera (Torch & Barcode)", p.camera)
-                    PermissionRow("Location (Parking Spot)", p.location)
-                    PermissionRow("Notifications (FGS)", p.notifications)
-                    PermissionRow("Overlay (Floating Orb)", p.overlay)
-                    PermissionRow("Accessibility Service", p.accessibility)
-                    PermissionRow("Notification Listener (OTP Guard)", p.notificationListener)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MyraSurface),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().border(1.dp, MyraBorderSubtle, RoundedCornerShape(18.dp)),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+                        SectionHeading("PERMISSION MANAGER", "App access and special permissions")
+                        Spacer(Modifier.height(8.dp))
+                        val p = uiState.permissions
+                        PermissionRow("Microphone · 16 kHz audio", p.microphone)
+                        PermissionRow("Contacts · caller lookup", p.contacts)
+                        PermissionRow("Phone call", p.phoneCall)
+                        PermissionRow("Phone state · incoming calls", p.phoneState)
+                        PermissionRow("Answer / reject calls", p.answerCalls)
+                        PermissionRow("Camera · torch and barcode", p.camera)
+                        PermissionRow("Location · parking", p.location)
+                        PermissionRow("Notifications · foreground service", p.notifications)
+                        PermissionRow("Floating orb · overlay", p.overlay)
+                        PermissionRow("Accessibility service", p.accessibility)
+                        PermissionRow("Notification listener · OTP guard", p.notificationListener)
 
-                    Text(
-                        text = "Android 13+ पर APK बाहर से install होने पर Accessibility या Notification Access के लिए Restricted Settings रोक सकती है। App Settings खोलें → ऊपर ⋮ → Allow restricted settings चुनें; फिर वापस आकर Accessibility / Notification Access चालू करें। MYRA इसे सुरक्षा कारणों से खुद ON नहीं कर सकती।",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MyraAmber,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = onRequestRuntimePermissions,
-                        colors = ButtonDefaults.buttonColors(containerColor = MyraRed),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("request_permissions_button"),
-                    ) {
-                        Text("Request Runtime Permissions")
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text("Accessibility", maxLines = 1)
-                        }
-                        OutlinedButton(onClick = onOpenOverlaySettings, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text("Overlay", maxLines = 1)
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = onOpenNotificationListenerSettings, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text("Notif Access", maxLines = 1)
-                        }
-                        OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text("App Settings", maxLines = 1)
-                        }
-                    }
-                }
-            }
-
-            // 2. Security, Limitations & Engine Diagnostics
-            item {
-                DiagCard(title = "SYSTEM & SECURITY AUDIT") {
-                    Text(
-                        text = "• Credential Storage: ${if (isEncryptedStorage) "Android Keystore AES-256 EncryptedSharedPreferences (hardware backing depends on device)" else "Fallback private preferences — secrets are not saved while secure storage is unavailable"}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isEncryptedStorage) MyraGreen else MyraAmber,
-                    )
-                    Text(
-                        text = "• Chat & Memory Database: SQLCipher AES-256 encrypted Room database; its random key is wrapped by Android Keystore. If the key cannot be recovered, MYRA fails closed instead of creating a blank database.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MyraAmber,
-                    )
-                    Text(
-                        text = "• Android Cloud Backup: Disabled for this app. Use MYRA's password-encrypted manual backup to move your data.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MyraGreen,
-                    )
-                    Text(
-                        text = "• Microphone Privacy: Raw microphone audio is not saved to the MYRA database by default; recognized conversation text may be saved in chat history.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MyraCyan,
-                    )
-                    Text(
-                        text = "• OTP Safety: Local volatile RAM only (60s TTL). Excluded from DB, Logs, Gemini, and PC/Device Sync.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MyraGreen,
-                    )
-                    Text(
-                        text = "• Wi-Fi / Bluetooth: Opens official Android Settings Panels (silent toggle restricted on Android 10+).",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MyraCyan,
-                    )
-                    Text(
-                        text = "• Wake Word Engine: $wakeWordStatusNote",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MyraAmber,
-                    )
-                    Text(
-                        text = "• Services: Overlay=${uiState.overlayRunning} | CallMon=${uiState.callMonitorRunning} | Wake=${uiState.wakeWordRunning} | PC=${uiState.pcCompanionRunning}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MyraTextSecondary,
-                    )
-                }
-            }
-
-            // 3. Saved Parking Spot
-            item {
-                DiagCard(title = "PARKING MEMORY") {
-                    if (parkingSpot == null) {
-                        Text("No parking coordinates saved.", style = MaterialTheme.typography.bodyMedium, color = MyraTextSecondary)
-                    } else {
                         Text(
-                            "Lat: ${"%.5f".format(parkingSpot.latitude)}, Lng: ${"%.5f".format(parkingSpot.longitude)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MyraGreen,
+                            "Android 13+ पर बाहर से install किए APK में Restricted Settings लग सकती हैं। App Settings → ⋮ → Allow restricted settings चुनें, फिर Accessibility या Notification Access चालू करें। MYRA इन्हें खुद ON नहीं कर सकती।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MyraAmber,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
                         )
-                        Text(parkingSpot.note, style = MaterialTheme.typography.bodyMedium, color = MyraTextPrimary)
-                        TextButton(onClick = onClearParking) { Text("Clear Saved Parking", color = MyraRed) }
-                    }
-                }
-            }
+                        Button(
+                            onClick = onRequestRuntimePermissions,
+                            colors = ButtonDefaults.buttonColors(containerColor = MyraRed),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("request_permissions_button"),
+                        ) { Text("Request Runtime Permissions") }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                                Text("Accessibility", maxLines = 1)
+                            }
+                            OutlinedButton(onClick = onOpenOverlaySettings, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                                Text("Overlay", maxLines = 1)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onOpenNotificationListenerSettings, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                                Text("Notification Access", maxLines = 1)
+                            }
+                            OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                                Text("App Settings", maxLines = 1)
+                            }
+                        }
 
-            // 4. Recent Non-OTP Notifications
-            item {
-                DiagCard(title = "NON-OTP NOTIFICATIONS (${recentNotifications.size})") {
-                    if (recentNotifications.isEmpty()) {
-                        Text(
-                            if (uiState.permissions.notificationListener) "No active non-OTP notifications."
-                            else "Notification Access is OFF.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MyraTextSecondary,
-                        )
-                    } else {
-                        recentNotifications.take(5).forEach { n ->
+                        SectionDivider()
+                        SectionHeading("SYSTEM & SECURITY", "Storage, privacy and background services")
+                        Spacer(Modifier.height(8.dp))
+                        AuditRow("Credential storage", if (isEncryptedStorage) "Android Keystore · AES-256 encrypted preferences" else "Secure storage unavailable · secrets are not saved", if (isEncryptedStorage) MyraGreen else MyraAmber)
+                        AuditRow("Chat & memory database", "SQLCipher AES-256 · key protected by Android Keystore", MyraGreen)
+                        AuditRow("Cloud backup", "Disabled · use MYRA password-encrypted manual backup", MyraGreen)
+                        AuditRow("Microphone privacy", "Raw audio is not saved by default; recognized chat text may be saved", MyraCyan)
+                        AuditRow("OTP safety", "Volatile RAM only · 60s TTL · excluded from DB, logs, Gemini and sync", MyraGreen)
+                        AuditRow("Wi-Fi / Bluetooth", "Opens official Android settings panels; silent toggle restricted on Android 10+", MyraCyan)
+                        AuditRow("Wake word engine", wakeWordStatusNote, MyraAmber)
+                        AuditRow("Running services", "Overlay: ${uiState.overlayRunning}  ·  Call monitor: ${uiState.callMonitorRunning}\nWake word: ${uiState.wakeWordRunning}  ·  PC: ${uiState.pcCompanionRunning}", MyraTextSecondary)
+
+                        SectionDivider()
+                        SectionHeading("PARKING MEMORY", "Last saved parking location")
+                        Spacer(Modifier.height(6.dp))
+                        if (parkingSpot == null) {
+                            Text("No parking coordinates saved.", style = MaterialTheme.typography.bodyMedium, color = MyraTextSecondary)
+                        } else {
+                            AuditRow("Coordinates", "Lat: ${"%.5f".format(parkingSpot.latitude)}, Lng: ${"%.5f".format(parkingSpot.longitude)}", MyraGreen)
+                            Text(parkingSpot.note, style = MaterialTheme.typography.bodyMedium, color = MyraTextPrimary, modifier = Modifier.padding(top = 4.dp))
+                            TextButton(onClick = onClearParking) { Text("Clear saved parking", color = MyraRed) }
+                        }
+
+                        SectionDivider()
+                        SectionHeading("NON-OTP NOTIFICATIONS", "${recentNotifications.size} recent items")
+                        Spacer(Modifier.height(6.dp))
+                        if (recentNotifications.isEmpty()) {
                             Text(
-                                "${n.appLabel}: ${n.title} — ${n.text}",
+                                if (uiState.permissions.notificationListener) "No active non-OTP notifications." else "Notification Access is OFF.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MyraTextPrimary,
-                                maxLines = 2,
-                                modifier = Modifier.padding(vertical = 2.dp),
+                                color = MyraTextSecondary,
                             )
+                        } else {
+                            recentNotifications.take(5).forEach { n ->
+                                AuditRow(n.appLabel, "${n.title} — ${n.text}", MyraTextPrimary)
+                            }
+                        }
+
+                        SectionDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionHeading("LIVE DIAGNOSTIC LOGS", "${logs.size} entries")
+                            TextButton(onClick = onClearLogs) { Text("Clear", color = MyraTextSecondary) }
+                        }
+                        if (logs.isEmpty()) {
+                            Text("No diagnostic events recorded.", style = MaterialTheme.typography.bodyMedium, color = MyraTextSecondary)
+                        } else {
+                            logs.take(100).forEach { log ->
+                                val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(log.timestamp))
+                                val color = when (log.level) {
+                                    "ERROR" -> MyraRed
+                                    "WARN" -> MyraAmber
+                                    else -> MyraCyan
+                                }
+                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                    Text("[$timeStr]  ${log.level}  ·  ${log.tag}", style = MaterialTheme.typography.labelSmall, color = color)
+                                    Text(log.message, style = MaterialTheme.typography.bodySmall, color = MyraTextPrimary)
+                                    ThinDivider()
+                                }
+                            }
                         }
                     }
                 }
             }
-
-            // 5. Diagnostic Logs Header
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("LIVE DIAGNOSTIC LOGS", style = MaterialTheme.typography.labelMedium, color = MyraRed)
-                    TextButton(onClick = onClearLogs) { Text("Clear", color = MyraTextSecondary) }
-                }
-            }
-
-            items(logs, key = { it.id }) { log ->
-                val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(log.timestamp))
-                val color = when (log.level) {
-                    "ERROR" -> MyraRed
-                    "WARN" -> MyraAmber
-                    else -> MyraCyan
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MyraSurface, RoundedCornerShape(10.dp))
-                        .border(1.dp, MyraBorderSubtle, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                ) {
-                    Text("[$timeStr] ${log.level} • ${log.tag}", style = MaterialTheme.typography.labelSmall, color = color)
-                    Text(log.message, style = MaterialTheme.typography.bodyMedium, color = MyraTextPrimary)
-                }
-            }
-
-            item { Spacer(Modifier.height(16.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
 
 @Composable
-private fun DiagCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MyraSurface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MyraBorderSubtle, RoundedCornerShape(16.dp)),
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MyraRed)
-            Spacer(Modifier.height(8.dp))
-            content()
-        }
+private fun SectionHeading(title: String, subtitle: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MyraRed)
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
     }
+}
+
+@Composable
+private fun SectionDivider() {
+    Spacer(Modifier.height(12.dp))
+    ThinDivider()
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun ThinDivider() {
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MyraBorderSubtle),
+    )
 }
 
 @Composable
 private fun PermissionRow(label: String, granted: Boolean) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MyraTextPrimary)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MyraTextPrimary, modifier = Modifier.weight(1f))
         Text(
             text = if (granted) "GRANTED" else "MISSING",
             style = MaterialTheme.typography.labelSmall,
             color = if (granted) MyraGreen else MyraRed,
+            modifier = Modifier.padding(start = 10.dp),
         )
+    }
+}
+
+@Composable
+private fun AuditRow(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+        Text(value, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
