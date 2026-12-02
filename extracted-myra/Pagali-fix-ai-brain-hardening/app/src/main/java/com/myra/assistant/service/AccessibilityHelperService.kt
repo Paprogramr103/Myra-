@@ -265,6 +265,101 @@ class AccessibilityHelperService : AccessibilityService() {
         return success
     }
 
+    /**
+     * Changes only one explicitly requested system toggle on Android Settings.
+     * It refuses unrelated apps, ambiguous controls, and non-toggle actions.
+     * Returns null when no unique matching switch is exposed; true means the
+     * switch was already in the requested state or the click was accepted.
+     */
+    fun setVisibleSystemToggle(labels: List<String>, enabled: Boolean): Boolean? {
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground !in setOf(
+                "com.android.settings",
+                "com.android.systemui",
+                "com.google.android.permissioncontroller",
+            )
+        ) return null
+
+        fun normalize(value: CharSequence?): String =
+            value?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)
+                ?.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                .orEmpty()
+        val accepted = labels.map(::normalize).filter { it.isNotBlank() }.toSet()
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            val className = node.className?.toString().orEmpty()
+            val isToggle = node.isCheckable ||
+                className.contains("Switch", ignoreCase = true) ||
+                className.contains("CompoundButton", ignoreCase = true)
+            if (isToggle && node.isEnabled) {
+                val labelParts = mutableListOf<String>()
+                node.text?.let { labelParts += normalize(it) }
+                node.contentDescription?.let { labelParts += normalize(it) }
+                node.parent?.let { parent ->
+                    parent.text?.let { labelParts += normalize(it) }
+                    parent.contentDescription?.let { labelParts += normalize(it) }
+                }
+                if (labelParts.any { it in accepted }) matches += node
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { visit(it, depth + 1) }
+            }
+        }
+        visit(root, 0)
+        if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return null
+        val toggle = matches.single()
+        if (!toggle.refresh() || !toggle.isVisibleToUser || !toggle.isEnabled || !toggle.isCheckable) return null
+        if (toggle.isChecked == enabled) return true
+        return toggle.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Reads the exact same unique visible system switch after an attempted change. */
+    fun readVisibleSystemToggle(labels: List<String>): Boolean? {
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground !in setOf(
+                "com.android.settings",
+                "com.android.systemui",
+                "com.google.android.permissioncontroller",
+            )
+        ) return null
+
+        fun normalize(value: CharSequence?): String =
+            value?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)
+                ?.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                .orEmpty()
+        val accepted = labels.map(::normalize).filter { it.isNotBlank() }.toSet()
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            val className = node.className?.toString().orEmpty()
+            val isToggle = node.isCheckable ||
+                className.contains("Switch", ignoreCase = true) ||
+                className.contains("CompoundButton", ignoreCase = true)
+            if (isToggle) {
+                val labelParts = mutableListOf<String>()
+                node.text?.let { labelParts += normalize(it) }
+                node.contentDescription?.let { labelParts += normalize(it) }
+                node.parent?.let { parent ->
+                    parent.text?.let { labelParts += normalize(it) }
+                    parent.contentDescription?.let { labelParts += normalize(it) }
+                }
+                if (labelParts.any { it in accepted }) matches += node
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { visit(it, depth + 1) }
+            }
+        }
+        visit(root, 0)
+        if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return null
+        val toggle = matches.single()
+        if (!toggle.refresh() || !toggle.isVisibleToUser || !toggle.isCheckable) return null
+        return toggle.isChecked
+    }
+
     fun clickOnText(query: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val matches = root.findAccessibilityNodeInfosByText(query)
