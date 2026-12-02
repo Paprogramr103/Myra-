@@ -885,8 +885,8 @@ class AccessibilityHelperService : AccessibilityService() {
         val matches = mutableListOf<AccessibilityNodeInfo>()
         fun find(node: AccessibilityNodeInfo) {
             val label = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").trim().replace(Regex("""\s+"""), " ").lowercase()
-            if (node.isVisibleToUser && label == expected) matches += node
+                .filterNotNull().joinToString("\n").trim()
+            if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(label, target)) matches += node
             for (i in 0 until node.childCount) node.getChild(i)?.let(::find)
         }
         find(root)
@@ -993,8 +993,8 @@ class AccessibilityHelperService : AccessibilityService() {
         val matches = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo) {
             val text = listOf(node.text?.toString(), node.contentDescription?.toString())
-                .filterNotNull().joinToString(" ").trim().replace(Regex("""\s+"""), " ").lowercase()
-            if (node.isVisibleToUser && text == expected) matches += node
+                .filterNotNull().joinToString("\n").trim()
+            if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(text, target)) matches += node
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
         visit(root)
