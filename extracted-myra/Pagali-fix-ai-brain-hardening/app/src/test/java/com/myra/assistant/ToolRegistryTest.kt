@@ -241,4 +241,41 @@ class ToolRegistryTest {
         assertEquals("GREETING", greeting?.params?.get("mode"))
     }
 
+
+    @Test
+    fun `maps generic app automation actions and rejects incomplete requests`() {
+        assertNotNull(
+            ToolRegistry.validationError(
+                "automate_app_screen",
+                JSONObject().put("action", "click"),
+            ),
+        )
+
+        val inspect = ToolRegistry.toAppCommand(
+            "automate_app_screen",
+            JSONObject().put("action", "inspect"),
+        )
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, inspect?.type)
+        assertEquals("inspect", inspect?.params?.get("action"))
+
+        val type = ToolRegistry.toAppCommand(
+            "automate_app_screen",
+            JSONObject().put("action", "type").put("text", "Arijit Singh"),
+        )
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, type?.type)
+        assertEquals("Arijit Singh", type?.params?.get("text"))
+
+        val scroll = ToolRegistry.toAppCommand(
+            "automate_app_screen",
+            JSONObject().put("action", "scroll").put("direction", "down"),
+        )
+        assertEquals("down", scroll?.params?.get("direction"))
+
+        val toggle = ToolRegistry.toAppCommand(
+            "automate_app_screen",
+            JSONObject().put("action", "toggle").put("label", "Notifications").put("enabled", true),
+        )
+        assertEquals("true", toggle?.params?.get("enabled"))
+    }
+
 }
