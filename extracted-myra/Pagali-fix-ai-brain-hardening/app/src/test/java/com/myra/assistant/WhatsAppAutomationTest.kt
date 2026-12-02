@@ -39,6 +39,14 @@ class WhatsAppAutomationTest {
     }
 
     @Test
+    fun contactRowMatchesOnlyExactFirstVisibleName() {
+        assertTrue(WhatsAppSelectors.matchesExactContactLabel("Papa\\nLast message preview", "Papa"))
+        assertTrue(WhatsAppSelectors.matchesExactContactLabel("Mummy • 2 new messages", "Mummy"))
+        assertFalse(WhatsAppSelectors.matchesExactContactLabel("Papaji", "Papa"))
+        assertFalse(WhatsAppSelectors.matchesExactContactLabel("Rahul Sharma\\nlast message", "Rahul"))
+    }
+
+    @Test
     fun sensitiveVerificationScreensAreBlocked() {
         assertTrue(WhatsAppSelectors.isSensitiveGate(listOf(WhatsAppUiElement(1, 0, "com.whatsapp", text = "Enter code"))))
         assertTrue(WhatsAppSelectors.isSensitiveGate(listOf(WhatsAppUiElement(1, 0, "com.whatsapp", password = true))))
