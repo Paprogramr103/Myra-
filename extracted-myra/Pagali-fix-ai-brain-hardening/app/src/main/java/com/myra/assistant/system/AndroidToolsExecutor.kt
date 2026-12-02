@@ -163,6 +163,7 @@ class AndroidToolsExecutor(
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
             AppCommand.SET_DEVICE_SETTING -> setDeviceSetting(command.params["setting"].orEmpty(), command.params["enabled"] == "true")
+            AppCommand.AUTOMATE_APP_SCREEN -> automateAppScreen(command.params["action"].orEmpty(), command.params["label"].orEmpty(), command.params["enabled"])
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
@@ -745,6 +746,46 @@ class AndroidToolsExecutor(
      * Uses the user-enabled Accessibility service to change a single supported
      * Android system switch, then reads the switch again before reporting success.
      */
+    /**
+     * Generic foreground-app automation. Only inspect, uniquely-labelled safe clicks,
+     * and uniquely-labelled switch toggles are supported. No coordinate guessing.
+     */
+    private suspend fun automateAppScreen(action: String, label: String, enabledRaw: String?): ToolExecutionResult {
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
+        }
+        val service = AccessibilityHelperService.instance
+            ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
+        return when (action.trim().lowercase(Locale.ROOT)) {
+            "inspect" -> {
+                val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                if (snapshot.isNullOrBlank()) ToolExecutionResult(false, "कोई समर्थित foreground ऐप स्क्रीन नहीं मिली।")
+                else ToolExecutionResult(true, snapshot)
+            }
+            "click" -> {
+                if (label.isBlank()) return ToolExecutionResult(false, "जिस visible बटन पर क्लिक करना है उसका exact label बताइए।")
+                val before = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                    ?: return ToolExecutionResult(false, "पहले target ऐप को foreground में खोलें।")
+                val tapped = withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(label) }
+                if (!tapped) return ToolExecutionResult(false, "इस label का एक unique और सुरक्षित clickable control नहीं मिला; कोई अनुमानित क्लिक नहीं किया गया।")
+                delay(650L)
+                val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\\n" + after)
+                else ToolExecutionResult(false, "क्लिक स्वीकार हुआ, लेकिन स्क्रीन में सत्यापित बदलाव नहीं दिखा। इसे पूरा हुआ नहीं मान रहा हूँ और दोबारा क्लिक नहीं करूँगा।")
+            }
+            "toggle" -> {
+                if (label.isBlank() || enabledRaw !in setOf("true", "false")) {
+                    return ToolExecutionResult(false, "toggle के लिए exact switch label और enabled=true/false दोनों जरूरी हैं।")
+                }
+                val desired = enabledRaw == "true"
+                val actual = withContext(Dispatchers.Main) { service.setUniqueVisibleAppToggle(label, desired) }
+                if (actual == desired) ToolExecutionResult(true, "ऐप का '$label' switch " + if (desired) "ON" else "OFF" + " verify हो गया।")
+                else ToolExecutionResult(false, "इस ऐप में '$label' नाम का एक unique switch नहीं मिला या उसकी नई स्थिति verify नहीं हुई। कोई अनुमानित क्लिक नहीं किया गया।")
+            }
+            else -> ToolExecutionResult(false, "समर्थित action: inspect, click, toggle.")
+        }
+    }
+
     private suspend fun setDeviceSetting(setting: String, enabled: Boolean): ToolExecutionResult {
         val normalized = setting.trim().lowercase(Locale.ROOT)
         val spec = when (normalized) {
