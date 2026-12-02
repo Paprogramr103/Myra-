@@ -164,7 +164,13 @@ class AndroidToolsExecutor(
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
             AppCommand.CHECK_MYRA_PERMISSIONS -> checkMyraPermissions()
             AppCommand.SET_DEVICE_SETTING -> setDeviceSetting(command.params["setting"].orEmpty(), command.params["enabled"] == "true")
-            AppCommand.AUTOMATE_APP_SCREEN -> automateAppScreen(command.params["action"].orEmpty(), command.params["label"].orEmpty(), command.params["enabled"])
+            AppCommand.AUTOMATE_APP_SCREEN -> automateAppScreen(
+                command.params["action"].orEmpty(),
+                command.params["label"].orEmpty(),
+                command.params["enabled"],
+                command.params["text"].orEmpty(),
+                command.params["direction"].orEmpty(),
+            )
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
@@ -751,7 +757,13 @@ class AndroidToolsExecutor(
      * Generic foreground-app automation. Only inspect, uniquely-labelled safe clicks,
      * and uniquely-labelled switch toggles are supported. No coordinate guessing.
      */
-    private suspend fun automateAppScreen(action: String, label: String, enabledRaw: String?): ToolExecutionResult {
+    private suspend fun automateAppScreen(
+        action: String,
+        label: String,
+        enabledRaw: String?,
+        text: String,
+        direction: String,
+    ): ToolExecutionResult {
         if (!AccessibilityHelperService.isEnabled(context)) {
             return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
         }
@@ -783,7 +795,29 @@ class AndroidToolsExecutor(
                 if (actual == desired) ToolExecutionResult(true, "ऐप का '$label' switch " + if (desired) "ON" else "OFF" + " verify हो गया।")
                 else ToolExecutionResult(false, "इस ऐप में '$label' नाम का एक unique switch नहीं मिला या उसकी नई स्थिति verify नहीं हुई। कोई अनुमानित क्लिक नहीं किया गया।")
             }
-            else -> ToolExecutionResult(false, "समर्थित action: inspect, click, toggle.")
+            "type" -> {
+                if (text.isBlank()) return ToolExecutionResult(false, "सर्च या फ़ील्ड में डालने के लिए टेक्स्ट नहीं मिला।")
+                val typed = withContext(Dispatchers.Main) { service.typeTextIntoFocusedSafeField(text) }
+                if (typed) ToolExecutionResult(true, "दिया गया टेक्स्ट सुरक्षित फ़ोकस वाले फ़ील्ड में डाल दिया गया।")
+                else ToolExecutionResult(false, "टेक्स्ट नहीं डाला: सुरक्षित फ़ोकस फ़ील्ड नहीं मिला या यह लॉगिन/OTP/बैंकिंग जैसी संरक्षित स्क्रीन है।")
+            }
+            "scroll" -> {
+                val moved = withContext(Dispatchers.Main) {
+                    when (direction.trim().lowercase(Locale.ROOT)) {
+                        "up" -> service.scrollUp()
+                        "down" -> service.scrollDown()
+                        else -> false
+                    }
+                }
+                if (moved) ToolExecutionResult(true, "स्क्रीन स्क्रॉल हुई।")
+                else ToolExecutionResult(false, "इस स्क्रीन पर स्क्रॉल करने योग्य क्षेत्र नहीं मिला।")
+            }
+            "back" -> {
+                val moved = withContext(Dispatchers.Main) { service.goBack() }
+                if (moved) ToolExecutionResult(true, "एक कदम पीछे गया।")
+                else ToolExecutionResult(false, "Android Back action पूरा नहीं हो सका।")
+            }
+            else -> ToolExecutionResult(false, "समर्थित action: inspect, click, toggle, type, scroll, back.")
         }
     }
 
