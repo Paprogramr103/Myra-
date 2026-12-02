@@ -90,6 +90,27 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps alarm timer and clipboard tools safely`() {
+        assertNotNull(ToolRegistry.validationError("set_alarm", JSONObject().put("hour", "24").put("minute", "0")))
+        assertNotNull(ToolRegistry.validationError("set_alarm", JSONObject().put("hour", "7").put("minute", "60")))
+        val alarm = ToolRegistry.toAppCommand("set_alarm", JSONObject().put("hour", "7").put("minute", "5").put("label", "Wake up"))
+        assertEquals(AppCommand.SET_ALARM, alarm?.type)
+        assertEquals("7", alarm?.params?.get("hour"))
+        assertEquals("5", alarm?.params?.get("minute"))
+
+        assertNotNull(ToolRegistry.validationError("set_timer", JSONObject().put("duration_seconds", "0")))
+        assertNotNull(ToolRegistry.validationError("set_timer", JSONObject().put("duration_seconds", "86401")))
+        val timer = ToolRegistry.toAppCommand("set_timer", JSONObject().put("duration_seconds", "600"))
+        assertEquals(AppCommand.SET_TIMER, timer?.type)
+        assertEquals("600", timer?.params?.get("duration_seconds"))
+
+        assertNotNull(ToolRegistry.validationError("copy_to_clipboard", JSONObject()))
+        val copy = ToolRegistry.toAppCommand("copy_to_clipboard", JSONObject().put("text", "Meeting at 5"))
+        assertEquals(AppCommand.COPY_TO_CLIPBOARD, copy?.type)
+        assertEquals("Meeting at 5", copy?.params?.get("text"))
+    }
+
+    @Test
     fun `validates and maps explicit dual SIM call selection`() {
         assertNotNull(
             ToolRegistry.validationError(
