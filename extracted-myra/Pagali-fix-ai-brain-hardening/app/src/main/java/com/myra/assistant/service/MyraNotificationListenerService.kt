@@ -4,6 +4,7 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.myra.assistant.model.NotificationSummary
+import com.myra.assistant.model.OtpAlert
 import com.myra.assistant.security.OtpSanitizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        _isConnected.value = true
+        _ephemeralOtpAlert.value = null\n        _isConnected.value = true
     }
 
     override fun onListenerDisconnected() {
