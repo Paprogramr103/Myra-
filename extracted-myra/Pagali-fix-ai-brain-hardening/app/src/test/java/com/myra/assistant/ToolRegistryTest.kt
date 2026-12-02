@@ -221,4 +221,24 @@ class ToolRegistryTest {
         assertEquals(AppCommand.CHECK_MYRA_PERMISSIONS, command?.type)
         assertTrue(command?.params?.isEmpty() == true)
     }
+    @Test
+    fun `requires a complete image brief and routes spoken image requests to Creative Studio`() {
+        val missingPrompt = JSONObject().put("mode", "CREATE")
+        assertNotNull(ToolRegistry.validationError("open_creative_studio", missingPrompt))
+
+        val image = ToolRegistry.toAppCommand(
+            "open_creative_studio",
+            JSONObject().put("mode", "CREATE").put("prompt", "A peaceful mountain sunrise"),
+        )
+        assertEquals(AppCommand.CREATIVE_STUDIO, image?.type)
+        assertEquals("CREATE", image?.params?.get("mode"))
+        assertEquals("A peaceful mountain sunrise", image?.params?.get("prompt"))
+
+        val greeting = ToolRegistry.toAppCommand(
+            "open_creative_studio",
+            JSONObject().put("mode", "GREETING").put("prompt", "जन्मदिन मुबारक हो"),
+        )
+        assertEquals("GREETING", greeting?.params?.get("mode"))
+    }
+
 }
