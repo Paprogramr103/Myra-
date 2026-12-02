@@ -133,7 +133,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_connectivity_settings",
-            description = "Open Android Wi-Fi or Bluetooth settings panel so user can toggle connectivity.",
+            description = "Open the Android Wi-Fi or Bluetooth settings screen only when the user explicitly asks to view settings. If the user asks to turn Wi-Fi or Bluetooth ON/OFF, use set_device_setting instead so MYRA can click and verify the visible switch.",
             commandType = AppCommand.WIFI_SETTINGS,
             parameters = mapOf("type" to ("STRING" to "'wifi' or 'bluetooth'")),
             requiredParams = listOf("type"),
@@ -147,12 +147,12 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_current_location",
-            description = "Get the user current device location only when they ask where they are. Use granted foreground location permission; do not claim a location if no fix is available.",
+            description = "Get the user current device location only when they ask where they are. If system Location is off, first use set_device_setting with setting=location and enabled=true; proceed only after the device reports Location enabled and a fresh location fix is available. Never invent a location.",
             commandType = AppCommand.GET_CURRENT_LOCATION,
         ),
         ToolDefinition(
             name = "open_location_settings",
-            description = "Open Android's Location settings when the user asks to turn device location/GPS on or off. Android requires the user to confirm the system-wide toggle; never claim it changed until verified.",
+            description = "Open Android Location settings only when the user explicitly asks to view the settings screen. If the user asks to turn Location ON or OFF, use set_device_setting instead; it attempts the visible switch with Accessibility and verifies the result.",
             commandType = AppCommand.OPEN_LOCATION_SETTINGS,
         ),
         ToolDefinition(
