@@ -162,6 +162,7 @@ class AndroidToolsExecutor(
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
+            AppCommand.CHECK_MYRA_PERMISSIONS -> checkMyraPermissions()
             AppCommand.SET_DEVICE_SETTING -> setDeviceSetting(command.params["setting"].orEmpty(), command.params["enabled"] == "true")
             AppCommand.AUTOMATE_APP_SCREEN -> automateAppScreen(command.params["action"].orEmpty(), command.params["label"].orEmpty(), command.params["enabled"])
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
@@ -849,6 +850,45 @@ class AndroidToolsExecutor(
                 "${spec.third} switch पर क्लिक करने की कोशिश हुई, लेकिन नई स्थिति verify नहीं हुई। MYRA इसे सफल नहीं बताएगी।",
             )
         }
+    }
+
+
+    /**
+     * Read-only permission audit. Android remains the authority for granting access.
+     */
+    private suspend fun checkMyraPermissions(): ToolExecutionResult {
+        val checks = mutableListOf<Pair<String, Boolean>>()
+        fun runtime(label: String, permission: String) {
+            checks += label to (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED)
+        }
+        runtime("Microphone", Manifest.permission.RECORD_AUDIO)
+        runtime("Camera", Manifest.permission.CAMERA)
+        runtime("Contacts", Manifest.permission.READ_CONTACTS)
+        runtime("Phone calls", Manifest.permission.CALL_PHONE)
+        runtime("Precise location", Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runtime("Notifications", Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runtime("Gallery images", Manifest.permission.READ_MEDIA_IMAGES)
+        else runtime("Gallery storage", Manifest.permission.READ_EXTERNAL_STORAGE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runtime("Bluetooth nearby devices", Manifest.permission.BLUETOOTH_CONNECT)
+
+        checks += "MYRA Accessibility" to AccessibilityHelperService.isEnabled(context)
+        val enabledListeners = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+        val listenerComponent = android.content.ComponentName(context, MyraNotificationListenerService::class.java).flattenToString()
+        checks += "Notification access" to enabledListeners.contains(listenerComponent)
+        checks += "Display over other apps" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context))
+        val locationEnabled = runCatching {
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.isLocationEnabled
+            else manager.isProviderEnabled(LocationManager.GPS_PROVIDER) || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }.getOrDefault(false)
+        checks += "Device Location switch" to locationEnabled
+
+        val granted = checks.count { it.second }
+        val details = checks.joinToString("\n") { (name, ok) -> "${if (ok) "✓" else "•"} $name: ${if (ok) "Granted/ON" else "Needs attention"}" }
+        val missing = checks.filterNot { it.second }.map { it.first }
+        val nextStep = if (missing.isEmpty()) "जाँची गई सभी MYRA permissions/access ON हैं।"
+        else "बाकी access के लिए Android Settings → Apps → MYRA → Permissions या Special app access खोलें। Accessibility और Notification access अलग Settings पेजों में मिलते हैं। Android इन्हें आपकी पुष्टि के बिना चालू नहीं करने देता।"
+        return ToolExecutionResult(true, "MYRA permission check: $granted/${checks.size} available.\n$details\n$nextStep")
     }
 
     private suspend fun openLocationSettings(): ToolExecutionResult {
