@@ -156,6 +156,16 @@ object ToolRegistry {
             commandType = AppCommand.OPEN_LOCATION_SETTINGS,
         ),
         ToolDefinition(
+            name = "set_device_setting",
+            description = "Use MYRA Accessibility Service to change one explicitly requested Android system toggle. Supported setting values are location, wifi, bluetooth. Open the matching Android settings screen, locate the unique visible switch, click only if its current state differs, then verify the switch state. Requires MYRA Accessibility Service already enabled. Never claim success unless the resulting state is verified; stop if the control is missing or ambiguous.",
+            commandType = AppCommand.SET_DEVICE_SETTING,
+            parameters = mapOf(
+                "setting" to ("STRING" to "One of: location, wifi, bluetooth"),
+                "enabled" to ("BOOLEAN" to "true to turn ON, false to turn OFF"),
+            ),
+            requiredParams = listOf("setting", "enabled"),
+        ),
+        ToolDefinition(
             name = "open_app_settings",
             description = "Open the Android App Info/settings page for the named installed app so the user can manage that app's permissions, notifications, battery and other settings. Do not claim a permission or switch was changed; the user must confirm it in Android settings.",
             commandType = AppCommand.OPEN_APP_SETTINGS,
@@ -338,6 +348,9 @@ object ToolRegistry {
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
+            "set_device_setting" -> if (args.optString("setting").lowercase() !in setOf("location", "wifi", "bluetooth")) {
+                return "Argument 'setting' must be location, wifi, or bluetooth."
+            }
             "open_connectivity_settings" -> if (args.optString("type").lowercase() !in setOf("wifi", "bluetooth")) {
                 return "Argument 'type' must be 'wifi' or 'bluetooth'."
             }
@@ -394,6 +407,7 @@ object ToolRegistry {
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
+            "set_device_setting" -> AppCommand(AppCommand.SET_DEVICE_SETTING, mapOf("setting" to args.getString("setting").lowercase(), "enabled" to args.getBoolean("enabled").toString()))
             "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
             "analyze_business_numbers" -> AppCommand(
