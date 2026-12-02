@@ -718,7 +718,7 @@ class AccessibilityHelperService : AccessibilityService() {
             for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
         }
         visit(root)
-        return matches == 1 && rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+        return matches == 1 && rootInActiveWindow?.packageName?.toString()?.let { it == "com.whatsapp" || it == "com.whatsapp.w4b" } == true
     }
 
     /** Confirms the exact text appears as a non-editable chat item after the composer cleared. */
@@ -739,7 +739,7 @@ class AccessibilityHelperService : AccessibilityService() {
         }
         visit(root)
         return !composerStillContainsMessage && visibleMessageBubbleCount == 1 &&
-            rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+            rootInActiveWindow?.packageName?.toString()?.let { it == "com.whatsapp" || it == "com.whatsapp.w4b" } == true
     }
 
     /**
