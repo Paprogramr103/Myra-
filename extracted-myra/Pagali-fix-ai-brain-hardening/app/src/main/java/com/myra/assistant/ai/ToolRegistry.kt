@@ -260,6 +260,34 @@ object ToolRegistry {
             commandType = AppCommand.SEND_SOS_ALERT,
         ),
         ToolDefinition(
+            name = "set_alarm",
+            description = "Open Android Clock alarm setup for a requested local hour and minute. The user reviews and saves the alarm in Clock; never claim it is saved merely because setup opened.",
+            commandType = AppCommand.SET_ALARM,
+            parameters = mapOf(
+                "hour" to ("STRING" to "24-hour local clock hour from 0 to 23"),
+                "minute" to ("STRING" to "Minute from 0 to 59"),
+                "label" to ("STRING" to "Optional alarm label"),
+            ),
+            requiredParams = listOf("hour", "minute"),
+        ),
+        ToolDefinition(
+            name = "set_timer",
+            description = "Open Android Clock timer setup for the requested duration in seconds. The user reviews and starts it in Clock; never claim it started merely because setup opened.",
+            commandType = AppCommand.SET_TIMER,
+            parameters = mapOf(
+                "duration_seconds" to ("STRING" to "Timer duration from 1 to 86400 seconds"),
+                "label" to ("STRING" to "Optional timer label"),
+            ),
+            requiredParams = listOf("duration_seconds"),
+        ),
+        ToolDefinition(
+            name = "copy_to_clipboard",
+            description = "Copy only exact user-provided text to Android clipboard when explicitly requested. Never read or upload clipboard contents.",
+            commandType = AppCommand.COPY_TO_CLIPBOARD,
+            parameters = mapOf("text" to ("STRING" to "Exact text the user asked MYRA to copy")),
+            requiredParams = listOf("text"),
+        ),
+        ToolDefinition(
             name = "set_reminder",
             description = "Set a one-time reminder on this device. Use a concise reminder title and delay_minutes from 1 to 10080 (seven days). The reminder is scheduled locally and restored after reboot. Do not claim it is exact to the second; Android may defer background alarms.",
             commandType = AppCommand.SET_REMINDER,
@@ -405,6 +433,16 @@ object ToolRegistry {
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
             }
+            "set_alarm" -> {
+                if (args.optString("hour").toIntOrNull()?.let { it in 0..23 } != true) return "Argument 'hour' must be 0..23."
+                if (args.optString("minute").toIntOrNull()?.let { it in 0..59 } != true) return "Argument 'minute' must be 0..59."
+                if (args.optString("label").length > 80) return "Alarm label is too long."
+            }
+            "set_timer" -> {
+                if (args.optString("duration_seconds").toIntOrNull()?.let { it in 1..86400 } != true) return "Timer duration must be 1..86400 seconds."
+                if (args.optString("label").length > 80) return "Timer label is too long."
+            }
+            "copy_to_clipboard" -> if (args.optString("text").length > 5000) return "Clipboard text is too long."
         }
         return null
     }
@@ -469,6 +507,16 @@ object ToolRegistry {
             "open_barcode_scanner" -> AppCommand(AppCommand.SCAN_BARCODE)
             "open_creative_studio" -> AppCommand(AppCommand.CREATIVE_STUDIO, mapOf("mode" to args.optString("mode", "CREATE"), "prompt" to args.getString("prompt")))
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
+            "set_alarm" -> AppCommand(AppCommand.SET_ALARM, buildMap {
+                put("hour", args.getString("hour"))
+                put("minute", args.getString("minute"))
+                if (args.has("label")) put("label", args.optString("label"))
+            })
+            "set_timer" -> AppCommand(AppCommand.SET_TIMER, buildMap {
+                put("duration_seconds", args.getString("duration_seconds"))
+                if (args.has("label")) put("label", args.optString("label"))
+            })
+            "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
