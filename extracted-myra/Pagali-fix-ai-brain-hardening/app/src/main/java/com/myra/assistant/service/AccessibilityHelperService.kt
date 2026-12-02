@@ -23,10 +23,13 @@ class AccessibilityHelperService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         activeInstance = this
+        restoreSavedMacros()
+        instance = this
     }
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
@@ -263,11 +266,7 @@ class AccessibilityHelperService : AccessibilityService() {
         recordedSteps += MacroStep(action, value.take(120))
     }
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        restoreSavedMacros()
-        instance = this
-    }
+
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
@@ -303,12 +302,7 @@ class AccessibilityHelperService : AccessibilityService() {
         // No-op
     }
 
-    override fun onDestroy() {
-        if (instance === this) {
-            instance = null
-        }
-        super.onDestroy()
-    }
+
 
     fun closeCurrentApp(): Boolean {
         return performGlobalAction(GLOBAL_ACTION_HOME)
