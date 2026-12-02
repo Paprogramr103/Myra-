@@ -546,7 +546,7 @@ class AndroidToolsExecutor(
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify who to call.")
         val resolved = resolvePhoneNumber(clean)
         return if (resolved != null) {
-            dialOrCallNumber(resolved.first, resolved.second, simSlot)
+            dialOrCallNumber(resolvedName, resolved.second, simSlot)
         } else {
             ToolExecutionResult(false, "Could not find contact '$clean' or Contacts permission is missing.")
         }
@@ -650,8 +650,9 @@ class AndroidToolsExecutor(
     private suspend fun openWhatsApp(target: String, message: String, voiceCallHandoff: Boolean = false): ToolExecutionResult {
         val clean = target.trim()
         if (clean.isEmpty()) return ToolExecutionResult(false, "कृपया WhatsApp संपर्क का नाम बताइए।")
-        val resolved = resolvePhoneNumber(clean)
-            ?: return ToolExecutionResult(false, "MYRA को '$clean' नाम का एक निश्चित संपर्क नहीं मिला। Contacts permission जाँचें या पूरा नाम बताइए। कोई संदेश नहीं भेजा गया।")
+        // WhatsApp can search its own exact chat list; READ_CONTACTS is not
+        // a hard dependency for WhatsApp messaging or chat opening.
+        val resolvedName = resolvePhoneNumber(clean)?.first ?: clean
         val service = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || service == null) {
             return ToolExecutionResult(false, "WhatsApp के अंदर संपर्क खोजने और संदेश लिखने के लिए MYRA Accessibility अनुमति चालू करें।")
