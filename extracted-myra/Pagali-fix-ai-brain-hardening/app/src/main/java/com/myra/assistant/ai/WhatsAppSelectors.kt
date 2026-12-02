@@ -23,6 +23,18 @@ object WhatsAppSelectors {
         .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
         .replace(Regex("""\s+"""), " ").trim()
 
+    /** WhatsApp rows often expose contact name plus preview on separate lines.
+     * Match only the first visible label exactly; never fuzzy-match another person.
+     */
+    fun matchesExactContactLabel(visibleLabel: String, requestedName: String): Boolean {
+        val expected = normalize(requestedName)
+        if (expected.isBlank()) return false
+        val firstLabel = visibleLabel.lineSequence().firstOrNull().orEmpty()
+            .substringBefore(" • ")
+            .trim()
+        return normalize(firstLabel) == expected
+    }
+
     fun resolve(
         elements: List<WhatsAppUiElement>,
         observationId: Long,
