@@ -467,7 +467,7 @@ object ToolRegistry {
             "find_parking_spot" -> AppCommand(AppCommand.FIND_PARKING)
             "open_camera_vision" -> AppCommand(AppCommand.CAMERA_VISION)
             "open_barcode_scanner" -> AppCommand(AppCommand.SCAN_BARCODE)
-            "open_creative_studio" -> AppCommand(AppCommand.CREATIVE_STUDIO, mapOf("mode" to args.getString("mode"), "prompt" to args.getString("prompt")))
+            "open_creative_studio" -> AppCommand(AppCommand.CREATIVE_STUDIO, mapOf("mode" to args.optString("mode", "CREATE"), "prompt" to args.getString("prompt")))
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
