@@ -705,6 +705,31 @@ class AccessibilityHelperService : AccessibilityService() {
         return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
+    /** Focuses the unique visible WhatsApp message composer without reading its current contents. */
+    fun focusWhatsAppComposer(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b") || hasWhatsAppUserActionGate()) return false
+        val startVersion = whatsappUiEventVersion
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isVisibleToUser && node.isEnabled && node.isEditable && !node.isPassword) {
+                val label = listOfNotNull(node.hintText?.toString(), node.contentDescription?.toString()).joinToString(" ").lowercase()
+                val id = node.viewIdResourceName.orEmpty().lowercase()
+                if (label.contains("message") || label.contains("संदेश") || id.contains("entry") || id.contains("compose")) candidates += node
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        visit(root)
+        val preferred = candidates.filter { node ->
+            val id = node.viewIdResourceName.orEmpty().lowercase()
+            id.contains("entry") || id.contains("compose")
+        }.ifEmpty { candidates }
+        val node = preferred.distinctBy { it.viewIdResourceName.orEmpty() + "|" + it.className + "|" + it.hintText }.singleOrNull()
+            ?: return false
+        if (whatsappUiEventVersion != startVersion || !node.refresh() || !node.isVisibleToUser || !node.isEnabled || node.isPassword) return false
+        return node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+    }
+
     /** Wait-loop probe: confirm only the exact dictated text is in the WhatsApp composer. */
     fun isWhatsAppComposerReadyForExactMessage(expectedMessage: String): Boolean {
         val root = rootInActiveWindow ?: return false
