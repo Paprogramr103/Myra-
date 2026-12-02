@@ -668,10 +668,10 @@ class AndroidToolsExecutor(
                     return@runCatching ToolExecutionResult(false, "Chat खोलने के बाद WhatsApp screen बदल गई या सुरक्षा जाँच आई। कार्रवाई रोक दी गई।")
                 }
                 if (voiceCallHandoff) {
-                    return@runCatching ToolExecutionResult(true, "'\${resolved.first}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
+                    return@runCatching ToolExecutionResult(true, "'${resolved.first}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
                 }
                 if (message.isBlank()) {
-                    return@runCatching ToolExecutionResult(true, "'\${resolved.first}' की WhatsApp chat खुल गई।")
+                    return@runCatching ToolExecutionResult(true, "'${resolved.first}' की WhatsApp chat खुल गई।")
                 }
 
                 if (!current.focusWhatsAppComposer()) {
@@ -704,7 +704,7 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "Send एक बार दबाया गया, लेकिन message bubble verify नहीं हुआ। Duplicate से बचने के लिए दोबारा Send नहीं किया। WhatsApp में जाँचें।")
                 }
             }.getOrElse {
-                ToolExecutionResult(false, "WhatsApp कार्रवाई पूरी नहीं हो सकी: \${it.message?.take(180).orEmpty()}")
+                ToolExecutionResult(false, "WhatsApp कार्रवाई पूरी नहीं हो सकी: ${it.message?.take(180).orEmpty()}")
             }
         }
     }
