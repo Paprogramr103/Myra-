@@ -183,7 +183,7 @@ class AndroidToolsExecutor(
                 navigateRoute = "camera",
             )
             AppCommand.CREATIVE_STUDIO -> {
-                val mode = command.params["mode"].orEmpty().uppercase().takeIf { it in setOf("GREETING", "SKETCH", "ENHANCE", "CREATE") } ?: "SKETCH"
+                val mode = command.params["mode"].orEmpty().uppercase().takeIf { it in setOf("GREETING", "CREATE", "ENHANCE", "CREATE") } ?: "SKETCH"
                 val prompt = command.params["prompt"].orEmpty().trim().take(1500)
                 ToolExecutionResult(
                     success = true,
