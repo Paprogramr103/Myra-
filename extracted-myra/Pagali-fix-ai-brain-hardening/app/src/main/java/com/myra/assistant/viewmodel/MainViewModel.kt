@@ -51,6 +51,7 @@ import com.myra.assistant.service.MyraNotificationListenerService
 import com.myra.assistant.service.MyraOverlayService
 import com.myra.assistant.service.PcCompanionService
 import com.myra.assistant.service.WakeWordService
+import com.myra.assistant.service.MyraLiveAudioService
 import com.myra.assistant.service.MyraEdgeLightingService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -344,6 +345,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ) return
 
         if (geminiLive == null) setupAudioAndGemini()
+        // Start the microphone foreground-service while the Activity is visible.
+        // Android 14+ does not allow creating a microphone FGS after the app is backgrounded.
+        if (!_uiState.value.isMuted) ensureLiveAudioForegroundService()
         audioEngine?.resumeAudio()
         hasSentGreetingThisSession = false
         _uiState.value = _uiState.value.copy(
@@ -355,6 +359,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun disconnectLiveSession() {
         geminiLive?.disconnect()
+        MyraLiveAudioService.stop(app)
         audioEngine?.setMuted(true)
         audioEngine?.suspendAudio()
         _uiState.value = _uiState.value.copy(
@@ -392,6 +397,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val nextMuted = !_uiState.value.isMuted
         if (!nextMuted) {
+            ensureLiveAudioForegroundService()
             audioEngine?.resumeAudio()
             audioEngine?.configureAudioRouting(force = true)
             audioEngine?.startRecording()
@@ -418,12 +424,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppPaused() {
+        val liveVoiceRequested = !_uiState.value.isMuted &&
+            !_uiState.value.isInCallMode &&
+            (geminiLive?.isConnected() == true ||
+                geminiLive?.hasActiveConnectionAttempt() == true ||
+                _uiState.value.connectionState == ConnectionState.CONNECTING ||
+                _uiState.value.connectionState == ConnectionState.RECONNECTING)
+
+        if (liveVoiceRequested) {
+            // Keep Gemini's existing AudioEngine alive. Do not hand the microphone
+            // to the offline wake-word recognizer while a Live conversation is active.
+            if (!MyraLiveAudioService.isRunning) ensureLiveAudioForegroundService()
+            audioEngine?.resumeAudio()
+            if (geminiLive?.isConnected() == true) {
+                audioEngine?.startPlayback()
+                audioEngine?.startRecording()
+                audioEngine?.setMuted(false)
+            }
+            if (WakeWordService.isRunning) {
+                val pauseWakeIntent = Intent(app, WakeWordService::class.java)
+                    .setAction(WakeWordService.ACTION_PAUSE)
+                runCatching { app.startService(pauseWakeIntent) }
+            }
+            return
+        }
+
+        // When no Gemini voice session is active, it is safe to suspend audio and
+        // hand the microphone to the optional offline Hey MYRA listener.
         audioEngine?.setMuted(true)
         audioEngine?.suspendAudio()
         if (settingsRepo.settings.value.wakeWordEnabled && !_uiState.value.isInCallMode) {
             val wakeIntent = Intent(app, WakeWordService::class.java).setAction(WakeWordService.ACTION_RESUME)
             runCatching {
-                // Do not silently skip listening if Android reclaimed the service.
                 if (WakeWordService.isRunning) app.startService(wakeIntent)
                 else app.startForegroundService(wakeIntent)
             }.onFailure { error ->
@@ -471,6 +503,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val connectionAttemptAlive = liveClient?.hasActiveConnectionAttempt() == true
 
         if (socketAlive) {
+            if (!_uiState.value.isMuted) ensureLiveAudioForegroundService()
             audioEngine?.resumeAudio()
             audioEngine?.configureAudioRouting(force = true)
             audioEngine?.startPlayback()
@@ -488,6 +521,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 orbState = OrbState.THINKING,
             )
             connectLiveSession()
+        }
+    }
+
+    private fun ensureLiveAudioForegroundService() {
+        if (!telemetry.readPermissionSnapshot().microphone || MyraLiveAudioService.isRunning) return
+        runCatching {
+            app.startForegroundService(Intent(app, MyraLiveAudioService::class.java))
+        }.onFailure { error ->
+            viewModelScope.launch {
+                myraRepo.log("ERROR", "LiveAudioService", "Could not keep Gemini Live audio active in background: ${error.message}")
+            }
+            _toastMessages.tryEmit("Background voice could not stay active: ${error.message ?: "Android blocked microphone foreground service."}")
         }
     }
 
@@ -518,6 +563,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statusText = status,
         )
         if (geminiLive?.isConnected() == true) {
+            ensureLiveAudioForegroundService()
             audioEngine?.resumeAudio()
             audioEngine?.startPlayback()
             audioEngine?.startRecording()
@@ -1500,6 +1546,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { callSpeechRecognizer?.destroy() }
+        MyraLiveAudioService.stop(app)
         geminiLive?.release()
         audioEngine?.release()
         super.onCleared()
