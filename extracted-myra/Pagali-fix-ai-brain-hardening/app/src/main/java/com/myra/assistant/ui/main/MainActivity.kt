@@ -42,6 +42,7 @@ import com.myra.assistant.ui.screens.CreativeStudioScreen
 import com.myra.assistant.ui.screens.ConnectAndCompanionScreen
 import com.myra.assistant.ui.screens.DiagnosticsAndPermissionsScreen
 import com.myra.assistant.ui.screens.MainDashboardScreen
+import com.myra.assistant.ui.screens.ProductivityToolsScreen
 import com.myra.assistant.ui.screens.MacroAutomationScreen
 import com.myra.assistant.ui.screens.SettingsScreen
 import com.myra.assistant.ui.theme.MyraTheme
@@ -62,6 +63,9 @@ object RouteDiagnostics
 
 @Serializable
 object RouteConnect
+
+@Serializable
+object RouteProductivityTools
 
 @Serializable
 object RouteScanner
@@ -221,6 +225,7 @@ class MainActivity : ComponentActivity() {
                                     val prompt = android.net.Uri.decode(parts.getOrNull(2).orEmpty())
                                     navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
                                 } else when (target) {
+                                    "productivity" -> navController.navigate(RouteProductivityTools)
                                     "settings" -> navController.navigate(RouteSettings)
                                     "diagnostics" -> navController.navigate(RouteDiagnostics)
                                     "connect" -> navController.navigate(RouteConnect)
@@ -255,9 +260,13 @@ class MainActivity : ComponentActivity() {
                             onOpenConnect = { navController.navigate(RouteConnect) },
                             onOpenScanner = { navController.navigate(RouteScanner) },
                             onOpenCamera = { navController.navigate(RouteCameraVision) },
-                            onOpenTools = { navController.navigate(RouteDiagnostics) },
+                            onOpenTools = { navController.navigate(RouteProductivityTools) },
                             isSecureStorageAvailable = viewModel.isSecureStorageAvailable,
                         )
+                    }
+
+                    composable<RouteProductivityTools> {
+                        ProductivityToolsScreen(onBack = { navController.popBackStack() })
                     }
 
                     composable<RouteMacros> {
