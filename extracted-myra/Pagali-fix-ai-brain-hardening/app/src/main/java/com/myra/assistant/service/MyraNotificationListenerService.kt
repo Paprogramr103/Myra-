@@ -68,7 +68,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     private fun containsSecretNotification(text: String): Boolean {
         val secretTerms = Regex(
-            """(?i)\\b(otp|one[- ]?time\\s*password|verification\\s*code|security\\s*code|passcode|password|pin|upi\\s*pin|cvv|cvc|mpin|authentication\\s*code|login\\s*code|account\\s*number|card\\s*number|ifsc)\\b|ओटीपी|पासवर्ड|पासकोड|पिन|सीवीवी|सत्यापन कोड|सुरक्षा कोड|खाता संख्या|डेबिट कार्ड|क्रेडिट कार्ड|यूपीआई""",
+            """(?i)\b(otp|one[- ]?time\s*password|verification\s*code|security\s*code|passcode|password|pin|upi\s*pin|cvv|cvc|mpin|authentication\s*code|login\s*code|account\s*number|card\s*number|ifsc)\b|ओटीपी|पासवर्ड|पासकोड|पिन|सीवीवी|सत्यापन कोड|सुरक्षा कोड|खाता संख्या|डेबिट कार्ड|क्रेडिट कार्ड|यूपीआई""",
         )
         return secretTerms.containsMatchIn(text) ||
             com.myra.assistant.security.OtpSanitizer.containsOtp(text)
