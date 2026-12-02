@@ -380,33 +380,34 @@ fun MainDashboardScreen(
         val visualAmplitude = (uiState.amplitude * 5f).coerceIn(0f, 1f)
         val amplitudeBoost = 1f + visualAmplitude * 0.62f
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Fit the frame to the actual available display canvas instead of
-            // assuming one fixed phone size. The inset and corner radius scale
-            // with the shorter screen dimension and stay inside the visible edge.
+            // Responsive frame: scale corner geometry with the real canvas,
+            // while keeping the stroke/glow fully inside the drawable bounds.
             val shortSidePx = minOf(size.width, size.height)
-            // Keep the frame close to the app-window edge; the old 4% inset
-            // made the border look detached and incomplete on tall phones.
-            val inset = 2.dp.toPx()
-            val frameStroke = 2.5.dp.toPx()
-            val cornerRadius = 28.dp.toPx()
+            val inset = 6.dp.toPx()
+            val frameStroke = 3.dp.toPx()
+            val cornerRadius = (shortSidePx * 0.052f)
+                .coerceIn(18.dp.toPx(), 34.dp.toPx())
             val frameSize = Size(
                 (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
                 (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
             )
-            val frameCorner = CornerRadius(cornerRadius, cornerRadius)
-            val pulseAlpha = (0.28f + pulse * 0.68f) * stateBrightness * amplitudeBoost
+            val maxCorner = minOf(frameSize.width, frameSize.height) / 2f
+            val safeCornerRadius = cornerRadius.coerceAtMost(maxCorner)
+            val frameCorner = CornerRadius(safeCornerRadius, safeCornerRadius)
+            val pulseAlpha = (0.48f + pulse * 0.48f) * stateBrightness * amplitudeBoost
             val frameTopLeft = Offset(inset, inset)
 
-            // Soft halo underneath the crisp line keeps all four sides visible.
+            // Two contained glow layers prevent the top/bottom halo from being
+            // clipped by the canvas edge on devices with different aspect ratios.
             drawRoundRect(
-                color = edgeColor.copy(alpha = pulseAlpha * 0.22f),
+                color = edgeColor.copy(alpha = (pulseAlpha * 0.34f).coerceIn(0f, 0.72f)),
                 topLeft = frameTopLeft,
                 size = frameSize,
                 cornerRadius = frameCorner,
-                style = Stroke(width = 8.dp.toPx()),
+                style = Stroke(width = 12.dp.toPx()),
             )
             drawRoundRect(
-                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
+                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.96f)),
                 topLeft = frameTopLeft,
                 size = frameSize,
                 cornerRadius = frameCorner,
