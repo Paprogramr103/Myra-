@@ -40,10 +40,10 @@ class WhatsAppAutomationTest {
 
     @Test
     fun contactRowMatchesOnlyExactFirstVisibleName() {
-        assertTrue(WhatsAppSelectors.matchesExactContactLabel("Papa\\nLast message preview", "Papa"))
+        assertTrue(WhatsAppSelectors.matchesExactContactLabel("Papa\nLast message preview", "Papa"))
         assertTrue(WhatsAppSelectors.matchesExactContactLabel("Mummy • 2 new messages", "Mummy"))
         assertFalse(WhatsAppSelectors.matchesExactContactLabel("Papaji", "Papa"))
-        assertFalse(WhatsAppSelectors.matchesExactContactLabel("Rahul Sharma\\nlast message", "Rahul"))
+        assertFalse(WhatsAppSelectors.matchesExactContactLabel("Rahul Sharma\nlast message", "Rahul"))
     }
 
     @Test
