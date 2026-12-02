@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Rect
+import android.graphics.Bitmap
 import com.myra.assistant.ai.WhatsAppSelectors
 import android.os.Bundle
 import android.os.Build
@@ -27,6 +28,24 @@ class AccessibilityHelperService : AccessibilityService() {
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
+    }
+
+    /** Captures only after an explicit user action; stores a temporary image in app-private cache. */
+    private fun captureScreenToPrivateCache(onComplete: (String?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) { onComplete(null); return }
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                val buffer = screenshot.hardwareBuffer
+                val bitmap = runCatching { Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                buffer.close()
+                if (bitmap == null) { onComplete(null); return }
+                val target = java.io.File(cacheDir, "myra_screen_" + System.currentTimeMillis() + ".png")
+                val saved = runCatching { target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } && target.exists() && target.length() > 0L }.getOrDefault(false)
+                bitmap.recycle()
+                onComplete(if (saved) target.name else null)
+            }
+            override fun onFailure(errorCode: Int) { onComplete(null) }
+        })
     }
 
     /** Explicit read-only screen summary; excludes editable/password fields and finance apps. */
@@ -1416,6 +1435,10 @@ class AccessibilityHelperService : AccessibilityService() {
     companion object {
         @Volatile private var activeInstance: AccessibilityHelperService? = null
         fun readCurrentScreenText(): String? = runCatching { activeInstance?.readVisibleTextForUser() }.getOrNull()
+        fun captureCurrentScreen(onComplete: (String?) -> Unit) {
+            val service = activeInstance
+            if (service == null) onComplete(null) else service.captureScreenToPrivateCache(onComplete)
+        }
 
         private val SOCIAL_MEDIA_PACKAGES = setOf("com.instagram.android", "com.facebook.katana")
         private val SOCIAL_LIKE_LABELS = setOf("like")
