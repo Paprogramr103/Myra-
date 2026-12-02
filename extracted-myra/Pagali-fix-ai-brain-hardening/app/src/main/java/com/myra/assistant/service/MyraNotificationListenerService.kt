@@ -1,29 +1,19 @@
 package com.myra.assistant.service
 
 import android.app.Notification
-import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.myra.assistant.model.NotificationSummary
-import com.myra.assistant.model.OtpAlert
 import com.myra.assistant.security.OtpSanitizer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * Notification Listener with strict local-only OTP detection.
- * OTPs are kept ONLY in volatile RAM for 60 seconds and are NEVER written to disk or sent over any network.
+ * OTP/password/PIN and financial-app notifications are discarded before being exposed to MYRA UI or storage.
  */
 class MyraNotificationListenerService : NotificationListenerService() {
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -49,25 +39,10 @@ class MyraNotificationListenerService : NotificationListenerService() {
             packageManager.getApplicationLabel(info).toString()
         }.getOrDefault(sbn.packageName)
 
-        // Check for OTP locally in volatile memory only
-        val otpCode = OtpSanitizer.extractOtpCode(combined)
-        if (otpCode != null) {
-            val now = System.currentTimeMillis()
-            val alert = OtpAlert(
-                id = UUID.randomUUID().toString(),
-                sender = title.ifEmpty { appLabel },
-                code = otpCode,
-                detectedAt = now,
-                expiresAt = now + OTP_TTL_MS,
-            )
-            _ephemeralOtpAlert.value = alert
-            scope.launch {
-                delay(OTP_TTL_MS)
-                if (_ephemeralOtpAlert.value?.id == alert.id) {
-                    _ephemeralOtpAlert.value = null
-                }
-            }
-            // IMPORTANT: Do NOT add OTP notifications into recentNotifications!
+        // Never expose OTP, password, PIN, CVV, or financial-app notifications
+        // to MYRA features, chat history, memory, companion devices, or UI.
+        if (isFinancialOrPaymentPackage(sbn.packageName) || containsSecretNotification(combined)) {
+            _ephemeralOtpAlert.value = null
             return
         }
 
@@ -88,6 +63,30 @@ class MyraNotificationListenerService : NotificationListenerService() {
                 _whatsappUnreadPreviews.value = (listOf(preview) + existing).take(50)
             }
         }
+    }
+
+    private fun containsSecretNotification(text: String): Boolean {
+        val secretTerms = Regex(
+            """(?i)\\b(otp|one[- ]?time\\s*password|verification\\s*code|security\\s*code|passcode|password|pin|upi\\s*pin|cvv|cvc|mpin|authentication\\s*code|login\\s*code|account\\s*number|card\\s*number|ifsc)\\b|ओटीपी|पासवर्ड|पासकोड|पिन|सीवीवी|सत्यापन कोड|सुरक्षा कोड|खाता संख्या|डेबिट कार्ड|क्रेडिट कार्ड|यूपीआई""",
+        )
+        return secretTerms.containsMatchIn(text) ||
+            com.myra.assistant.security.OtpSanitizer.containsOtp(text)
+    }
+
+    private fun isFinancialOrPaymentPackage(packageName: String): Boolean {
+        val p = packageName.lowercase(java.util.Locale.ROOT)
+        return listOf(
+            "bank", "banking", "mobilebank", "netbank", "upi", "wallet", "payment",
+            "paytm", "phonepe", "gpay", "googlepay", "bhim", "cred",
+        ).any { p.contains(it) } || p in setOf(
+            "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user",
+            "in.org.npci.upiapp", "com.sbi.SBIFreedom", "com.axis.mobile",
+            "com.icicibank.imobile", "com.hdfcbank.hdfcnow", "com.kotak811",
+            "com.bob.bobworld", "com.unionbank.mbanking", "com.pnb.pnbone",
+            "com.canara.mobility", "com.idbi.mpassbook", "com.indusind.mobile",
+            "com.yesbank.mobile", "com.federalbank.mobile", "com.rblbank.mobank",
+            "com.bandhan.bank", "com.payzapp",
+        )
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
