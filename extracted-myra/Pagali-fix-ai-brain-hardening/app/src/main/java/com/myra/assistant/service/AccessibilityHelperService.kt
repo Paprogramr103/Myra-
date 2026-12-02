@@ -451,7 +451,7 @@ class AccessibilityHelperService : AccessibilityService() {
             "com.yesbank.mobile", "com.federalbank.mobile", "com.rblbank.mobank",
             "com.bandhan.bank", "com.payzapp",
         )
-        return p in exact || listOf(
+        return p in exact.map { it.lowercase(java.util.Locale.ROOT) } || listOf(
             "banking", "mobilebank", "netbank", "upi", "wallet", "payment",
             "paytm", "phonepe", "gpay", "googlepay", "bhim", "cred",
         ).any { p.contains(it) }
