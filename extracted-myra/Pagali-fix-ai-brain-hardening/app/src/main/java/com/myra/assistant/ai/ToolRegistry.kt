@@ -151,6 +151,18 @@ object ToolRegistry {
             commandType = AppCommand.GET_CURRENT_LOCATION,
         ),
         ToolDefinition(
+            name = "open_location_settings",
+            description = "Open Android's Location settings when the user asks to turn device location/GPS on or off. Android requires the user to confirm the system-wide toggle; never claim it changed until verified.",
+            commandType = AppCommand.OPEN_LOCATION_SETTINGS,
+        ),
+        ToolDefinition(
+            name = "open_app_settings",
+            description = "Open the Android App Info/settings page for the named installed app so the user can manage that app's permissions, notifications, battery and other settings. Do not claim a permission or switch was changed; the user must confirm it in Android settings.",
+            commandType = AppCommand.OPEN_APP_SETTINGS,
+            parameters = mapOf("app_name" to ("STRING" to "Name of the installed app whose Android settings should open")),
+            requiredParams = listOf("app_name"),
+        ),
+        ToolDefinition(
             name = "web_search",
             description = "Search the live public internet for any information the user asks to find. Search in the user's language when possible. Return a concise factual summary with exact source titles and full URLs. Prefer current, reputable sources; mention dates when relevant. Never invent facts or links.",
             commandType = AppCommand.WEB_SEARCH,
@@ -381,6 +393,8 @@ object ToolRegistry {
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
+            "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
+            "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
             "analyze_business_numbers" -> AppCommand(
                 AppCommand.BUSINESS_PLAN_ANALYSIS,
