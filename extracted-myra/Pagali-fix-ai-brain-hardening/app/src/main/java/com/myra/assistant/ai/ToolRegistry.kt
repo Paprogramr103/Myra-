@@ -282,7 +282,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "copy_to_clipboard",
-            description = "Copy only exact user-provided text to Android clipboard when explicitly requested. Never read or upload clipboard contents.",
+            description = "Copy up to 5000 characters of exact user-provided text to Android clipboard only when explicitly requested. This tool is write-only: never read, inspect, or upload existing clipboard contents.",
             commandType = AppCommand.COPY_TO_CLIPBOARD,
             parameters = mapOf("text" to ("STRING" to "Exact text the user asked MYRA to copy")),
             requiredParams = listOf("text"),
