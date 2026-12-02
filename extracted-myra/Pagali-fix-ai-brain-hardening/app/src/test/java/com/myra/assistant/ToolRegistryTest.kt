@@ -239,6 +239,16 @@ class ToolRegistryTest {
             JSONObject().put("mode", "GREETING").put("prompt", "जन्मदिन मुबारक हो"),
         )
         assertEquals("GREETING", greeting?.params?.get("mode"))
+        val defaultImage = ToolRegistry.toAppCommand(
+            "open_creative_studio",
+            JSONObject().put("prompt", "Make a beautiful picture"),
+        )
+        assertEquals(AppCommand.CREATIVE_STUDIO, defaultImage?.type)
+        assertEquals("CREATE", defaultImage?.params?.get("mode"))
+        assertNull(ToolRegistry.validationError(
+            "open_creative_studio",
+            JSONObject().put("prompt", "Make a beautiful picture"),
+        ))
     }
 
 
