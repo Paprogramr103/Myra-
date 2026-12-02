@@ -67,6 +67,8 @@
         </intent>
         <package android:name="com.google.android.youtube" />
         <package android:name="com.whatsapp" />
+        <!-- WhatsApp Business has a separate package and must be visible on Android 11+. -->
+        <package android:name="com.whatsapp.w4b" />
         <package android:name="com.instagram.android" />
         <package android:name="com.facebook.katana" />
         <package android:name="com.google.android.apps.maps" />
