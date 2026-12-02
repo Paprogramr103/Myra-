@@ -157,12 +157,14 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "automate_app_screen",
-            description = "Universal foreground-app automation for installed third-party apps. First use action=inspect to read only visible clickable labels (never editable text). Then, only when the user clearly requested it, use action=click with the exact visible label for one unique safe non-destructive control, or action=toggle with the exact visible switch label and enabled=true/false. The executor rechecks the foreground UI and verifies switch state. It refuses ambiguous controls, login/OTP/password screens, system settings, and destructive, financial, calling, sending, posting, or sharing actions. It cannot bypass app permissions, paywalls, captchas, or Android security. Do not claim an action succeeded unless the tool reports verification.",
+            description = "Multi-step foreground-app automation for installed third-party apps. Use inspect first, then perform one exact visible action at a time and inspect again until the user's safe task is complete. Supported actions: inspect, click (exact unique visible safe control), toggle (exact unique switch with enabled), type (user-provided text only into a focused non-password safe field), scroll (up/down), and back. Never stop after merely opening the requested app when the user asked for a task inside it. Never type or inspect banking/payment apps, passwords, OTPs, PINs, CVV, or authentication screens. Refuse ambiguous controls and destructive, financial, calling, sending, posting, purchasing, or sharing actions unless the dedicated safe flow and required explicit confirmation are used. Cannot bypass app permissions, paywalls, captchas, or Android security. Verify every action and report blockers honestly.",
             commandType = AppCommand.AUTOMATE_APP_SCREEN,
             parameters = mapOf(
-                "action" to ("STRING" to "inspect, click, or toggle"),
+                "action" to ("STRING" to "inspect, click, toggle, type, scroll, or back"),
                 "label" to ("STRING" to "Exact visible button or switch label; required for click/toggle"),
                 "enabled" to ("BOOLEAN" to "Required for toggle: true to turn ON, false to turn OFF"),
+                "text" to ("STRING" to "Exact user-provided text to enter in a focused safe field; required for type"),
+                "direction" to ("STRING" to "up or down; required for scroll"),
             ),
             requiredParams = listOf("action"),
         ),
@@ -365,6 +367,17 @@ object ToolRegistry {
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
+            "automate_app_screen" -> {
+                when (args.optString("action").lowercase()) {
+                    "inspect", "back" -> Unit
+                    "click" -> if (args.optString("label").isBlank()) return "click requires the exact visible label."
+                    "toggle" -> if (args.optString("label").isBlank() || !args.has("enabled")) return "toggle requires label and enabled."
+                    "type" -> if (args.optString("text").isBlank()) return "type requires non-empty user-provided text."
+                    "scroll" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) return "scroll direction must be up or down."
+                    else -> return "action must be inspect, click, toggle, type, scroll, or back."
+                }
+                if (args.optString("text").length > 1000) return "type text is too long."
+            }
             "set_device_setting" -> if (args.optString("setting").lowercase() !in setOf("location", "wifi", "bluetooth")) {
                 return "Argument 'setting' must be location, wifi, or bluetooth."
             }
@@ -424,6 +437,16 @@ object ToolRegistry {
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
+            "automate_app_screen" -> AppCommand(
+                AppCommand.AUTOMATE_APP_SCREEN,
+                buildMap {
+                    put("action", args.getString("action").lowercase())
+                    if (args.has("label")) put("label", args.optString("label"))
+                    if (args.has("enabled")) put("enabled", args.getBoolean("enabled").toString())
+                    if (args.has("text")) put("text", args.optString("text"))
+                    if (args.has("direction")) put("direction", args.optString("direction").lowercase())
+                },
+            )
             "set_device_setting" -> AppCommand(AppCommand.SET_DEVICE_SETTING, mapOf("setting" to args.getString("setting").lowercase(), "enabled" to args.getBoolean("enabled").toString()))
             "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
             "check_myra_permissions" -> AppCommand(AppCommand.CHECK_MYRA_PERMISSIONS)
