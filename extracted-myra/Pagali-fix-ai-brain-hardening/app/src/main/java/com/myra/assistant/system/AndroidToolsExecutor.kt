@@ -239,43 +239,90 @@ class AndroidToolsExecutor(
     private suspend fun manageWhatsAppChat(target: String, action: String, messageLimit: Int): ToolExecutionResult {
         val cleanTarget = target.trim()
         if (cleanTarget.isBlank()) return ToolExecutionResult(false, "किस WhatsApp contact की chat चाहिए?")
-        if (action !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) return ToolExecutionResult(false, "यह WhatsApp chat action समर्थित नहीं है।")
+        if (action !in setOf("open", "search", "read", "mute", "unmute", "mark_read")) {
+            return ToolExecutionResult(false, "यह WhatsApp chat action समर्थित नहीं है।")
+        }
         val accessibility = AccessibilityHelperService.instance
-        if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) return ToolExecutionResult(false, "WhatsApp chat control के लिए MYRA Accessibility अनुमति चालू करनी होगी।")
-        val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
-            ?: return ToolExecutionResult(false, "WhatsApp या WhatsApp Business इस फोन में इंस्टॉल नहीं है।")
+        if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) {
+            return ToolExecutionResult(false, "WhatsApp chat control के लिए MYRA Accessibility अनुमति चालू करनी होगी।")
+        }
+        val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
+            context.packageManager.getLaunchIntentForPackage(it) != null
+        } ?: return ToolExecutionResult(false, "WhatsApp या WhatsApp Business इस फोन में इंस्टॉल नहीं है।")
+
         val launched = withContext(Dispatchers.Main) {
             runCatching {
-                val intent = context.packageManager.getLaunchIntentForPackage(whatsappPackage) ?: return@withContext false
+                val intent = context.packageManager.getLaunchIntentForPackage(whatsappPackage)
+                    ?: return@withContext false
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
                 true
             }.getOrDefault(false)
         }
         if (!launched) return ToolExecutionResult(false, "WhatsApp नहीं खुल पाया।")
-        delay(1_000L)
-        if (!accessibility.isWhatsAppForeground()) return ToolExecutionResult(false, "WhatsApp की foreground screen verify नहीं हुई; कोई कार्रवाई नहीं की गई।")
-        if (accessibility.hasWhatsAppUserActionGate()) {
-            return ToolExecutionResult(false, "WhatsApp ने login/verification/security/permission screen दिखाई है। कृपया इसे स्वयं पूरा करें; MYRA ने आगे कोई कार्रवाई नहीं की।")
+
+        var foreground = false
+        for (attempt in 0 until 30) {
+            delay(300L)
+            if (!accessibility.isWhatsAppForeground()) continue
+            foreground = true
+            if (accessibility.hasWhatsAppUserActionGate()) {
+                return ToolExecutionResult(false, "WhatsApp ने login/verification/security/permission screen दिखाई है। कृपया इसे स्वयं पूरा करें; MYRA ने आगे कोई कार्रवाई नहीं की।")
+            }
+            break
         }
-        if (!accessibility.focusWhatsAppSearchField()) return ToolExecutionResult(false, "WhatsApp का Search control इस screen पर verify नहीं हुआ।")
-        delay(350L)
-        if (!accessibility.typeWhatsAppSearchQuery(cleanTarget)) return ToolExecutionResult(false, "WhatsApp का search field verify नहीं हुआ; कोई text नहीं डाला गया।")
-        delay(700L)
+        if (!foreground) return ToolExecutionResult(false, "WhatsApp की foreground screen समय पर verify नहीं हुई; कोई chat action नहीं किया गया।")
+
+        var searchFocused = false
+        for (attempt in 0 until 15) {
+            if (!accessibility.isWhatsAppForeground() || accessibility.hasWhatsAppUserActionGate()) break
+            if (accessibility.focusWhatsAppSearchField()) {
+                searchFocused = true
+                break
+            }
+            delay(300L)
+        }
+        if (!searchFocused) return ToolExecutionResult(false, "WhatsApp का Search control इस screen पर uniquely verify नहीं हुआ।")
+        delay(250L)
+        if (!accessibility.typeWhatsAppSearchQuery(cleanTarget)) {
+            return ToolExecutionResult(false, "WhatsApp का Search field verify नहीं हुआ; कोई text नहीं डाला गया।")
+        }
+        delay(450L)
+
         if (action == "mark_read") {
             val selected = accessibility.selectExactWhatsAppChatRowForMenu(cleanTarget)
             if (!selected) return ToolExecutionResult(false, "Search result में '$cleanTarget' का exact selectable chat row नहीं मिला। कोई बदलाव नहीं किया गया।")
-            delay(400L)
+            delay(350L)
             val marked = accessibility.clickVisibleWhatsAppMenuAction("mark_read")
             return ToolExecutionResult(marked, if (marked) "Mark as read विकल्प चुना गया; कृपया WhatsApp में परिणाम जाँचें।" else "WhatsApp ने Mark as read विकल्प नहीं दिखाया; कोई बदलाव नहीं किया गया।")
         }
-        if (!accessibility.openExactWhatsAppSearchResult(cleanTarget)) return ToolExecutionResult(false, "Search में '$cleanTarget' का एक ही exact result verify नहीं हुआ। कृपया contact का पूरा नाम बताएं।")
-        delay(700L)
-        if (!accessibility.isWhatsAppForeground()) return ToolExecutionResult(false, "Chat खोलने के बाद WhatsApp screen verify नहीं हुई।")
+
+        var opened = false
+        for (attempt in 0 until 20) {
+            if (!accessibility.isWhatsAppForeground() || accessibility.hasWhatsAppUserActionGate()) break
+            if (accessibility.openExactWhatsAppSearchResult(cleanTarget)) {
+                opened = true
+                break
+            }
+            delay(300L)
+        }
+        if (!opened) return ToolExecutionResult(false, "Search में '$cleanTarget' का एक ही exact contact result verify नहीं हुआ। कृपया पूरा नाम बताएं; कोई गलत chat नहीं खोली गई।")
+
+        var chatReady = false
+        for (attempt in 0 until 20) {
+            delay(250L)
+            if (!accessibility.isWhatsAppForeground() || accessibility.hasWhatsAppUserActionGate()) break
+            if (accessibility.isWhatsAppChatOpen()) {
+                chatReady = true
+                break
+            }
+        }
+        if (!chatReady) return ToolExecutionResult(false, "Chat खोलने के बाद नई conversation screen verify नहीं हुई। पुरानी screen को success नहीं माना गया।")
+
         return when (action) {
-            "open", "search" -> ToolExecutionResult(true, "'$cleanTarget' की exact WhatsApp chat खुल गई।")
+            "open", "search" -> ToolExecutionResult(true, "'$cleanTarget' की WhatsApp chat खुल गई और compose field verify हुआ।")
             "read" -> {
-                val visibleText = accessibility.readVisibleWhatsAppChat(maxMessages = 3)
+                val visibleText = accessibility.readVisibleWhatsAppChat(maxMessages = messageLimit)
                     ?: return ToolExecutionResult(false, "Chat खुली है, लेकिन WhatsApp ने पढ़ने योग्य visible messages उपलब्ध नहीं कराए।")
                 ToolExecutionResult(true, "खुली हुई '$cleanTarget' chat के केवल दिखाई दे रहे संदेश: $visibleText")
             }
