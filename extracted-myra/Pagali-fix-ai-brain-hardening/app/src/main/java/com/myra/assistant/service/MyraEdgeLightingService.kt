@@ -75,8 +75,9 @@ class MyraEdgeLightingService : Service() {
     private fun showEdges() {
         if (edgeViews.isNotEmpty()) return
         val density = resources.displayMetrics.density
-        // Keep every rail slim and consistent: 3dp on all four screen edges.
-        val thickness = (3 * density).toInt().coerceAtLeast(2)
+        // Two full-height rails pinned to the physical display edges.
+        // Square ends and no inset margins keep the light flush with the screen.
+        val thickness = (4 * density).toInt().coerceAtLeast(3)
         val initialPalette = intArrayOf(
             0xFF06B6D4.toInt(),
             0xFF3B82F6.toInt(),
@@ -84,31 +85,33 @@ class MyraEdgeLightingService : Service() {
             0xFF06B6D4.toInt(),
         )
         val edges = listOf(
-            Triple(Gravity.START or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
-            Triple(Gravity.END or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
-            Triple(Gravity.TOP or Gravity.START, WindowManager.LayoutParams.MATCH_PARENT, thickness),
-            Triple(Gravity.BOTTOM or Gravity.START, WindowManager.LayoutParams.MATCH_PARENT, thickness),
+            Triple(Gravity.LEFT or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
+            Triple(Gravity.RIGHT or Gravity.TOP, thickness, WindowManager.LayoutParams.MATCH_PARENT),
         )
         edges.forEachIndexed { index, (gravity, width, height) ->
-            val horizontal = height == thickness
             val view = View(this).apply {
                 background = GradientDrawable(
-                    if (horizontal) GradientDrawable.Orientation.LEFT_RIGHT
-                    else GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (index % 2 == 0) initialPalette else initialPalette.reversedArray(),
-                ).apply {
-                    cornerRadius = 3f * density
-                }
-                alpha = 0.72f
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    if (index == 0) initialPalette else initialPalette.reversedArray(),
+                )
+                alpha = 0.78f
             }
             val params = WindowManager.LayoutParams(
                 width, height,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT,
-            ).apply { this.gravity = gravity }
+            ).apply {
+                this.gravity = gravity
+                x = 0
+                y = 0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
             windowManager?.addView(view, params)
             edgeViews += view
         }
@@ -129,14 +132,11 @@ class MyraEdgeLightingService : Service() {
             STATE_SPEAKING -> intArrayOf(0xFF22C55E.toInt(), 0xFF06B6D4.toInt(), 0xFF38BDF8.toInt(), 0xFF22C55E.toInt())
             else -> intArrayOf(0xFF06B6D4.toInt(), 0xFF3B82F6.toInt(), 0xFF8B5CF6.toInt(), 0xFF06B6D4.toInt())
         }
-        val density = resources.displayMetrics.density
         edgeViews.forEachIndexed { index, view ->
-            val horizontal = index >= 2
             view.background = GradientDrawable(
-                if (horizontal) GradientDrawable.Orientation.LEFT_RIGHT
-                else GradientDrawable.Orientation.TOP_BOTTOM,
-                if (index % 2 == 0) palette else palette.reversedArray(),
-            ).apply { cornerRadius = 3f * density }
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                if (index == 0) palette else palette.reversedArray(),
+            )
         }
     }
 
