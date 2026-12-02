@@ -142,7 +142,13 @@ class MyraEdgeLightingService : Service() {
             STATE_SPEAKING -> 300L
             else -> 1150L
         }
-        animator = ValueAnimator.ofFloat(0.18f, if (currentState == STATE_SPEAKING) 1.0f else 0.88f).apply {
+        val peakAlpha = when (currentState) {
+            STATE_LISTENING -> 0.92f
+            STATE_THINKING -> 0.78f
+            STATE_SPEAKING -> 1.0f
+            else -> 0.52f
+        }
+        animator = ValueAnimator.ofFloat(0.18f, peakAlpha).apply {
             duration = durationMs
             repeatMode = ValueAnimator.REVERSE
             repeatCount = ValueAnimator.INFINITE
@@ -153,11 +159,11 @@ class MyraEdgeLightingService : Service() {
     }
 
     private fun applyStateColors() {
+        // Match the in-app Compose frame colors exactly: cyan for idle/listen/
+        // think and MYRA purple while Gemini is speaking.
         val palette = when (currentState) {
-            STATE_LISTENING -> intArrayOf(0xFF06B6D4.toInt(), 0xFF38BDF8.toInt(), 0xFF3B82F6.toInt(), 0xFF22D3EE.toInt())
-            STATE_THINKING -> intArrayOf(0xFF6366F1.toInt(), 0xFF8B5CF6.toInt(), 0xFFA78BFA.toInt(), 0xFF6366F1.toInt())
-            STATE_SPEAKING -> intArrayOf(0xFF22C55E.toInt(), 0xFF06B6D4.toInt(), 0xFF38BDF8.toInt(), 0xFF22C55E.toInt())
-            else -> intArrayOf(0xFF06B6D4.toInt(), 0xFF3B82F6.toInt(), 0xFF8B5CF6.toInt(), 0xFF06B6D4.toInt())
+            STATE_SPEAKING -> intArrayOf(0xFF8B7CFF.toInt(), 0xFF8B7CFF.toInt(), 0xFF8B7CFF.toInt(), 0xFF8B7CFF.toInt())
+            else -> intArrayOf(0xFF22D3EE.toInt(), 0xFF22D3EE.toInt(), 0xFF22D3EE.toInt(), 0xFF22D3EE.toInt())
         }
         edgeViews.forEachIndexed { index, view ->
             view.background = GradientDrawable(
