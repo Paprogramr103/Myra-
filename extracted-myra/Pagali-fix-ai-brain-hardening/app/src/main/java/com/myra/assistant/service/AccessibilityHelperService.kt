@@ -3,6 +3,7 @@ package com.myra.assistant.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import com.myra.assistant.ai.WhatsAppSelectors
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -894,7 +895,22 @@ class AccessibilityHelperService : AccessibilityService() {
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
         visit(root)
-        val node = candidates.singleOrNull() ?: return false
+        val editableCandidates = candidates.filter { it.isEditable }
+        val preferred = if (editableCandidates.isNotEmpty()) editableCandidates else candidates
+        val ranked = preferred.map { node ->
+            val rank = when {
+                node.viewIdResourceName.orEmpty().contains("search", true) -> 0
+                node.isEditable -> 1
+                node.isClickable -> 2
+                else -> 3
+            }
+            node to rank
+        }
+        val bestRank = ranked.minOfOrNull { it.second } ?: return false
+        val node = ranked.filter { it.second == bestRank }
+            .map { it.first }
+            .distinctBy { it.viewIdResourceName.orEmpty() + "|" + it.className + "|" + it.text }
+            .singleOrNull() ?: return false
         if (whatsappUiEventVersion != startVersion || !node.refresh() || !node.isVisibleToUser || !node.isEnabled) return false
         return if (node.isEditable) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         else clickNodeOrParent(node)
@@ -918,7 +934,10 @@ class AccessibilityHelperService : AccessibilityService() {
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
         visit(root)
-        val node = candidates.singleOrNull() ?: return false
+        val preferred = candidates.filter { it.viewIdResourceName.orEmpty().contains("search", true) }
+            .ifEmpty { candidates }
+        val node = preferred.distinctBy { it.viewIdResourceName.orEmpty() + "|" + it.className + "|" + it.hintText }
+            .singleOrNull() ?: return false
         if (whatsappUiEventVersion != startVersion || !node.refresh() ||
             !node.isVisibleToUser || !node.isEnabled || !node.isEditable || node.isPassword
         ) return false
