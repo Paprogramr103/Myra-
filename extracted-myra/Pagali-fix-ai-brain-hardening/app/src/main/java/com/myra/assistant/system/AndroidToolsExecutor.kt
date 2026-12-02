@@ -791,21 +791,46 @@ class AndroidToolsExecutor(
 
         val hasContacts = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         if (!hasContacts) return null
-        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
-        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
-        val searchToken = wantedTokens.first()
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
         val matches = mutableListOf<Pair<String, String>>()
+        // Ask Android's Contacts provider to search the whole spoken name first.
+        val searchPhrase = wantedTokens.joinToString(" ")
+        val filteredUri = Uri.withAppendedPath(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+            Uri.encode(searchPhrase),
+        )
         context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            filteredUri,
             projection,
-            selection,
-            arrayOf("%$searchToken%"),
+            null,
+            null,
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
         )?.use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.getString(0) ?: continue
                 val number = cursor.getString(1) ?: continue
                 if (matchesName(name)) matches += name to number
+            }
+        }
+        // OEM contact providers can omit partial-name filter results; use a bounded fallback.
+        if (matches.isEmpty()) {
+            val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                selection,
+                arrayOf("%${wantedTokens.first()}%"),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
+            )?.use { cursor ->
+                var scanned = 0
+                while (cursor.moveToNext() && scanned++ < 2000) {
+                    val name = cursor.getString(0) ?: continue
+                    val number = cursor.getString(1) ?: continue
+                    if (matchesName(name)) matches += name to number
+                }
             }
         }
         val uniqueMatches = matches.distinctBy { it.second.filter(Char::isDigit) }
