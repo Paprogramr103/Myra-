@@ -61,7 +61,7 @@ fun CreativeStudioScreen(
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var result by remember { mutableStateOf<Bitmap?>(null) }
     var greeting by remember { mutableStateOf("आपका दिन खुशियों से भरा रहे!") }
-    var sketchPrompt by remember { mutableStateOf("एक सुंदर पहाड़ और उगता सूरज") }
+    var sketchPrompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("अपनी फोटो चुनें या शुभकामना लिखें।") }
     var generatedDescription by remember { mutableStateOf<String?>(null) }
@@ -144,7 +144,7 @@ fun CreativeStudioScreen(
                 try {
                     val prompt = when (requestedMode) {
                         StudioMode.GREETING -> "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"$initialPrompt\". Use elegant festive artwork, tasteful colors and readable typography. Do not translate, paraphrase or add text. No watermark. Portrait card."
-                        StudioMode.CREATE -> "Create a polished original image from this complete creative brief: $initialPrompt. Make thoughtful artistic choices, strong composition, coherent lighting, rich detail and professional finish. If this requests a phone wallpaper, compose vertically with safe space for clock and icons. No watermark."
+                        StudioMode.CREATE -> "Create one polished original image from the user request: $initialPrompt. Interpret Hindi and English naturally. If the request is short or simply asks for any picture, choose a beautiful, coherent subject and visual concept yourself instead of repeating the request literally. Make thoughtful artistic choices, strong composition, natural lighting, rich detail and a professional finish. If this requests a phone wallpaper, compose vertically with safe space for clock and icons. Do not show prompt text or add captions unless requested. No watermark."
                         else -> "Create an original hand-drawn pencil sketch based on this description: $initialPrompt. Use refined graphite linework, subtle cross-hatching and a clean paper background. No captions or watermark."
                     }
                     val generated = withContext(Dispatchers.IO) {
@@ -250,6 +250,7 @@ fun CreativeStudioScreen(
                         value = sketchPrompt, onValueChange = { sketchPrompt = it },
                         label = { Text(if (mode == StudioMode.CREATE) "कैसी तस्वीर / पोस्टर / वॉलपेपर बनाएँ?" else "किस तरह का स्केच बनाएँ?") },
                         modifier = Modifier.fillMaxWidth(), minLines = 2,
+                        placeholder = { Text(if (mode == StudioMode.CREATE) "जैसे: पहाड़ों में सूर्योदय, एक सुंदर AI साथी, जन्मदिन पोस्टर…" else "जैसे: पहाड़ और उगता सूरज…") },
                     )
                 }
                 Button(
@@ -259,7 +260,7 @@ fun CreativeStudioScreen(
                         val prompt = if (selectedMode == StudioMode.ENHANCE) {
                             "Edit and enhance the supplied photograph. Improve exposure, white balance, natural colors, fine detail and clarity. Preserve the original subject identity, facial features, pose, clothing, objects, composition and background. Do not add people or invented objects. Make a faithful realistic enhancement."
                         } else if (selectedMode == StudioMode.CREATE) {
-                            "Create a polished original image from this complete creative brief: $sketchPrompt. Make thoughtful artistic choices, strong composition, coherent lighting, rich detail and professional finish. If it asks for a phone wallpaper, use a vertical composition with safe space for clock and icons. Do not add captions or watermarks unless requested."
+                            "Create one polished original image from this creative brief: $sketchPrompt. Interpret Hindi and English naturally. If the request is short or simply asks for any picture, choose a beautiful, coherent subject and visual concept yourself instead of repeating the request literally. Make thoughtful artistic choices, strong composition, natural lighting, rich detail and a professional finish. If it asks for a phone wallpaper, use a vertical composition with safe space for clock and icons. Do not show prompt text or add captions or watermarks unless requested."
                         } else if (input != null) {
                             "Turn the supplied photograph into a refined hand-drawn pencil sketch. Preserve subject identity, pose, proportions and key scene details. Use graphite lines, subtle cross-hatching and paper texture. No color, extra objects, captions or watermark. Style direction: $sketchPrompt"
                         } else {
