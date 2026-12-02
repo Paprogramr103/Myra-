@@ -241,13 +241,13 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_creative_studio",
-            description = "Open MYRA Creative Studio. For greeting cards choose GREETING; for pencil sketches choose SKETCH; for any other original image, poster, illustration or phone wallpaper choose CREATE. Always pass the complete user request in prompt. For photo enhancement choose ENHANCE; the user can ask MYRA to find the newest gallery photo or choose one manually. MYRA must not upload any photo until the user taps Generate/Enhance. Use the saved Gemini API key and never claim success before generation completes.",
+            description = "Open MYRA Creative Studio. For an ordinary picture, portrait, poster, illustration or phone wallpaper choose CREATE (also use CREATE as the safe default if mode is unclear); for greeting cards choose GREETING; for pencil sketches choose SKETCH; for photo enhancement choose ENHANCE. Always pass the complete user request in prompt. For vague requests such as make a picture, ask one short clarifying question before opening the studio. Do not upload a source photo until the user explicitly starts Enhance. Use the saved Gemini API key and never claim success before generation completes.",
             commandType = AppCommand.CREATIVE_STUDIO,
             parameters = mapOf(
                 "mode" to ("STRING" to "GREETING, SKETCH, ENHANCE, or CREATE"),
                 "prompt" to ("STRING" to "The exact image/card/sketch description or greeting message spoken by the user"),
             ),
-            requiredParams = listOf("mode", "prompt"),
+            requiredParams = listOf("prompt"),
         ),
         ToolDefinition(
             name = "open_barcode_scanner",
