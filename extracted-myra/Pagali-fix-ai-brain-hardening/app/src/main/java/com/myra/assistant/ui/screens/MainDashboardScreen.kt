@@ -352,6 +352,68 @@ fun MainDashboardScreen(
                 NavigationBarItem(false, onClick = onOpenSettings, icon = { Icon(Icons.Default.Settings, "Settings") }, label = { Text("Settings") }, colors = navColors)
             }
         }
+
+        // Draw the complete frame last so the bottom navigation cannot cover its lower corners.
+        // Full-screen edge frame with a continuous, restrained pulse.
+        // This is visual-only and does not modify microphone, Gemini, or audio routing.
+        val edgeColor = when (uiState.orbState) {
+            OrbState.SPEAKING -> MyraPurple
+            OrbState.LISTENING, OrbState.THINKING -> MyraCyan
+            OrbState.IDLE -> MyraCyan
+        }
+        val stateBrightness = when (uiState.orbState) {
+            OrbState.IDLE -> 0.52f
+            OrbState.LISTENING -> 0.92f
+            OrbState.THINKING -> 0.78f
+            OrbState.SPEAKING -> 1.0f
+        }
+        val pulseTransition = rememberInfiniteTransition(label = "myra_edge_pulse")
+        val pulse by pulseTransition.animateFloat(
+            initialValue = 0.30f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "myra_edge_pulse_value",
+        )
+        val visualAmplitude = (uiState.amplitude * 5f).coerceIn(0f, 1f)
+        val amplitudeBoost = 1f + visualAmplitude * 0.62f
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Fit the frame to the actual available display canvas instead of
+            // assuming one fixed phone size. The inset and corner radius scale
+            // with the shorter screen dimension and stay inside the visible edge.
+            val shortSidePx = minOf(size.width, size.height)
+            val inset = (shortSidePx * 0.04f).coerceIn(12.dp.toPx(), 18.dp.toPx())
+            val frameStroke = (shortSidePx * 0.006f).coerceIn(2.dp.toPx(), 3.dp.toPx())
+            val cornerRadius = (shortSidePx * 0.09f).coerceIn(24.dp.toPx(), 42.dp.toPx())
+            val frameSize = Size(
+                (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
+                (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
+            )
+            val frameCorner = CornerRadius(cornerRadius, cornerRadius)
+            val pulseAlpha = (0.38f + pulse * 0.56f) * stateBrightness * amplitudeBoost
+            val frameTopLeft = Offset(inset, inset)
+
+            // Soft halo underneath the crisp line keeps all four sides visible.
+            drawRoundRect(
+                color = edgeColor.copy(alpha = pulseAlpha * 0.22f),
+                topLeft = frameTopLeft,
+                size = frameSize,
+                cornerRadius = frameCorner,
+                style = Stroke(width = 8.dp.toPx()),
+            )
+            drawRoundRect(
+                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
+                topLeft = frameTopLeft,
+                size = frameSize,
+                cornerRadius = frameCorner,
+                style = Stroke(width = frameStroke),
+            )
+        }
+
+    }
+}
     }
 }
 
@@ -502,73 +564,6 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
     }
 }
 
-@Composable
-private fun  {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        QuickActionChip(
-            icon = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-            label = if (isTorchOn) "Torch ON" else "Torch",
-            testTag = "quick_torch",
-            highlighted = isTorchOn,
-            onClick = {
-                onQuickCommand(
-                    AppCommand(if (isTorchOn) AppCommand.FLASHLIGHT_OFF else AppCommand.FLASHLIGHT_ON),
-                )
-            },
-        )
-        QuickActionChip(
-            icon = Icons.Default.LocalParking,
-            label = "Park",
-            testTag = "quick_save_parking",
-            onClick = { onQuickCommand(AppCommand(AppCommand.SAVE_PARKING)) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.DirectionsCar,
-            label = "Car",
-            testTag = "quick_find_parking",
-            onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.QrCodeScanner,
-            label = "Scan",
-            testTag = "quick_scanner",
-            onClick = onOpenScanner,
-        )
-        QuickActionChip(
-            icon = Icons.Default.CameraAlt,
-            label = "Vision",
-            testTag = "quick_camera_vision",
-            onClick = onOpenCamera,
-        )
-        QuickActionChip(
-            icon = Icons.Default.Star,
-            label = "Prime",
-            testTag = "quick_prime_call",
-            onClick = { onQuickCommand(AppCommand(AppCommand.PRIME_CALL, mapOf("index" to "0"))) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.Call,
-            label = "Phone",
-            testTag = "quick_phone",
-            onClick = { onQuickCommand(AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to "Phone"))) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.ChatBubbleOutline,
-            label = "WhatsApp",
-            testTag = "quick_whatsapp",
-            onClick = { onQuickCommand(AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to "WhatsApp"))) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.MusicNote,
-            label = "Music",
-            testTag = "quick_music",
-            onClick = { onQuickCommand(AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to "YouTube Music"))) },
-        )
-    }
-}
 
 @Composable
 private fun QuickActionChip(
@@ -905,65 +900,6 @@ private fun IncomingCallBanner(
                 Spacer(Modifier.width(4.dp))
                 Text("Reject")
             }
-        }
-
-        // Draw the complete frame last so the bottom navigation cannot cover its lower corners.
-        // Full-screen edge frame with a continuous, restrained pulse.
-        // This is visual-only and does not modify microphone, Gemini, or audio routing.
-        val edgeColor = when (uiState.orbState) {
-            OrbState.SPEAKING -> MyraPurple
-            OrbState.LISTENING, OrbState.THINKING -> MyraCyan
-            OrbState.IDLE -> MyraCyan
-        }
-        val stateBrightness = when (uiState.orbState) {
-            OrbState.IDLE -> 0.52f
-            OrbState.LISTENING -> 0.92f
-            OrbState.THINKING -> 0.78f
-            OrbState.SPEAKING -> 1.0f
-        }
-        val pulseTransition = rememberInfiniteTransition(label = "myra_edge_pulse")
-        val pulse by pulseTransition.animateFloat(
-            initialValue = 0.30f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "myra_edge_pulse_value",
-        )
-        val visualAmplitude = (uiState.amplitude * 5f).coerceIn(0f, 1f)
-        val amplitudeBoost = 1f + visualAmplitude * 0.62f
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // Fit the frame to the actual available display canvas instead of
-            // assuming one fixed phone size. The inset and corner radius scale
-            // with the shorter screen dimension and stay inside the visible edge.
-            val shortSidePx = minOf(size.width, size.height)
-            val inset = (shortSidePx * 0.04f).coerceIn(12.dp.toPx(), 18.dp.toPx())
-            val frameStroke = (shortSidePx * 0.006f).coerceIn(2.dp.toPx(), 3.dp.toPx())
-            val cornerRadius = (shortSidePx * 0.09f).coerceIn(24.dp.toPx(), 42.dp.toPx())
-            val frameSize = Size(
-                (size.width - inset * 2f).coerceAtLeast(frameStroke * 2f),
-                (size.height - inset * 2f).coerceAtLeast(frameStroke * 2f),
-            )
-            val frameCorner = CornerRadius(cornerRadius, cornerRadius)
-            val pulseAlpha = (0.38f + pulse * 0.56f) * stateBrightness * amplitudeBoost
-            val frameTopLeft = Offset(inset, inset)
-
-            // Soft halo underneath the crisp line keeps all four sides visible.
-            drawRoundRect(
-                color = edgeColor.copy(alpha = pulseAlpha * 0.22f),
-                topLeft = frameTopLeft,
-                size = frameSize,
-                cornerRadius = frameCorner,
-                style = Stroke(width = 8.dp.toPx()),
-            )
-            drawRoundRect(
-                color = edgeColor.copy(alpha = pulseAlpha.coerceIn(0f, 0.92f)),
-                topLeft = frameTopLeft,
-                size = frameSize,
-                cornerRadius = frameCorner,
-                style = Stroke(width = frameStroke),
-            )
         }
 
     }
