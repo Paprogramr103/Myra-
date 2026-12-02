@@ -1,6 +1,7 @@
 package com.myra.assistant.ui.screens
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -62,6 +63,12 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) status = runCatching { describeFile(context, uri) }.getOrElse { "फ़ाइल नहीं खुली: ${it.message}" }
+    }
+    val textFileSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) status = runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(exportText.toByteArray(Charsets.UTF_8)) } ?: error("फ़ाइल सेव नहीं हो सकी।")
+            "Text फ़ाइल सेव हो गई।"
+        }.getOrElse { "Text फ़ाइल सेव नहीं हुई: " + it.message }
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -152,6 +159,9 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                 Text("File Management", style = MaterialTheme.typography.titleLarge)
                 Text("Android के system file picker से ही फ़ाइल/फ़ोल्डर चुनें। MYRA को पूरी storage का छिपा access नहीं मिलता।")
                 Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("फ़ाइल चुनें / खोलें") }
+                Button(onClick = {
+                    if (exportText.isBlank()) status = "पहले ऊपर सामग्री लिखें।" else textFileSaver.launch(safeFileName(exportTitle) + ".txt")
+                }, modifier = Modifier.fillMaxWidth()) { Text("Text फ़ाइल बनाएँ / सेव करें") }
                 Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("अपना फ़ोल्डर चुनें") }
             }
         }
@@ -223,7 +233,13 @@ private fun readPdfInfo(context: Context, uri: Uri): String {
         val renderer = android.graphics.pdf.PdfRenderer(it)
         val pages = renderer.pageCount
         renderer.close()
-        return "$name\nPDF Reader: कुल $pages पेज मिले।"
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            })
+        }
+        return "$name\nPDF Reader: कुल $pages पेज मिले। अगर PDF viewer उपलब्ध है तो वह खोल दिया गया है।"
     }
 }
 
