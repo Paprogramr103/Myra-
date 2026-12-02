@@ -411,9 +411,6 @@ fun MainDashboardScreen(
                 style = Stroke(width = frameStroke),
             )
         }
-
-    }
-}
     }
 }
 
