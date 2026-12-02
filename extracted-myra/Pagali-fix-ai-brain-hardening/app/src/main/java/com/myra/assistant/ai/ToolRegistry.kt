@@ -245,6 +245,7 @@ object ToolRegistry {
                 "mode" to ("STRING" to "GREETING, SKETCH, ENHANCE, or CREATE"),
                 "prompt" to ("STRING" to "The exact image/card/sketch description or greeting message spoken by the user"),
             ),
+            requiredParams = listOf("mode", "prompt"),
         ),
         ToolDefinition(
             name = "open_barcode_scanner",
