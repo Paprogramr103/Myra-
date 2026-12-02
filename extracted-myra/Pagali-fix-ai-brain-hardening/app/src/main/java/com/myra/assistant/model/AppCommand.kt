@@ -32,6 +32,8 @@ data class AppCommand(
         const val BLUETOOTH_SETTINGS = "BLUETOOTH_SETTINGS"
         const val NAVIGATE_MAPS = "NAVIGATE_MAPS"
         const val GET_CURRENT_LOCATION = "GET_CURRENT_LOCATION"
+        const val OPEN_LOCATION_SETTINGS = "OPEN_LOCATION_SETTINGS"
+        const val OPEN_APP_SETTINGS = "OPEN_APP_SETTINGS"
         const val WEB_SEARCH = "WEB_SEARCH"
         const val BUSINESS_PLAN_ANALYSIS = "BUSINESS_PLAN_ANALYSIS"
         const val GET_WEATHER = "GET_WEATHER"
