@@ -656,22 +656,56 @@ class AndroidToolsExecutor(
                     )
                 }
 
-                // Allow WhatsApp to finish opening, then make exactly one fresh
-                // observation-and-tap attempt. Never retry a Send tap: an ambiguous
-                // UI response must not create a duplicate message.
-                delay(1_500L)
+                // Wait for WhatsApp's exact composer to become available before one Send attempt.
+                // A failed readiness probe never taps Send; after a tap, never retry.
+                var composerReady = false
+                for (attempt in 0 until 30) {
+                    delay(500L)
+                    val service = AccessibilityHelperService.instance ?: break
+                    if (!service.isWhatsAppForeground()) break
+                    if (service.hasWhatsAppUserActionGate()) {
+                        return@runCatching ToolExecutionResult(false, "WhatsApp ने security/verification gate दिखाया। कृपया इसे स्वयं पूरा करें; कोई message नहीं भेजा गया।")
+                    }
+                    if (service.isWhatsAppComposerReadyForExactMessage(message)) {
+                        composerReady = true
+                        break
+                    }
+                }
+                if (!composerReady) {
+                    return@runCatching ToolExecutionResult(
+                        false,
+                        "WhatsApp खुला है, लेकिन exact dictated message composer में verify नहीं हुआ। MYRA ने Send नहीं दबाया; message भेजा हुआ नहीं माना जाए।",
+                    )
+                }
                 val sentButtonTapped =
                     AccessibilityHelperService.instance?.tapWhatsAppSendForExactMessage(message) == true
-                if (sentButtonTapped) {
-                    ToolExecutionResult(
-                        true,
-                        "WhatsApp का Send control एक बार tap किया गया। MYRA delivery/sent status को verify नहीं कर पाई है; कृपया WhatsApp में message bubble और ticks जाँचें। इसे verified sent न मानें।",
-                    )
-                } else {
+                if (!sentButtonTapped) {
                     ToolExecutionResult(
                         false,
-                        "WhatsApp chat खुल गई और पूरा message तैयार है, लेकिन exact message composer/Send button verify नहीं हुआ। सुरक्षा के लिए MYRA ने Send नहीं दबाया।",
+                        "Exact message और एक unique Send control की अंतिम जाँच सफल नहीं हुई। MYRA ने Send नहीं दबाया।",
                     )
+                } else {
+                    var bubbleVerified = false
+                    for (attempt in 0 until 10) {
+                        delay(500L)
+                        val service = AccessibilityHelperService.instance ?: break
+                        if (!service.isWhatsAppForeground()) break
+                        if (service.verifyVisibleWhatsAppMessage(message)) {
+                            bubbleVerified = true
+                            break
+                        }
+                    }
+                    if (bubbleVerified) {
+                        ToolExecutionResult(
+                            true,
+                            "संदेश WhatsApp chat में दिखाई दे रहा है। यह दृश्य पुष्टि है; delivery/read ticks की पुष्टि अलग से नहीं हुई है।",
+                        )
+                    } else {
+                        ToolExecutionResult(
+                            false,
+                            "Send control एक बार दबाया गया, लेकिन message bubble की पुष्टि नहीं मिली। Delivery अनिश्चित है; duplicate से बचने के लिए MYRA दोबारा Send नहीं करेगी। WhatsApp में जाँचें।",
+                        )
+                    }
                 }
             }.getOrElse {
                 ToolExecutionResult(false, "Could not open or send WhatsApp message: ${it.message}")
@@ -695,7 +729,7 @@ class AndroidToolsExecutor(
         if (wantedTokens.isEmpty()) return null
         fun matchesName(name: String): Boolean {
             val actualTokens = nameTokens(name)
-            return actualTokens.isNotEmpty() && actualTokens.containsAll(wantedTokens)
+            return actualTokens.isNotEmpty() && wantedTokens.all { wanted -> actualTokens.any { actual -> actual == wanted || actual.startsWith(wanted) } }
         }
 
         val primeMatches = settingsRepo.getPrimeContacts()
