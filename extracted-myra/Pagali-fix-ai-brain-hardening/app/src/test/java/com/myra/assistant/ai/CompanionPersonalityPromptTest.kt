@@ -24,6 +24,10 @@ class CompanionPersonalityPromptTest {
         assertTrue(prompt.contains("Do not answer ordinary emotional sharing with"))
         assertTrue(prompt.contains("you MUST call open_creative_studio"))
         assertTrue(prompt.contains("Choose mode CREATE for ordinary pictures"))
+        assertTrue(prompt.contains("Be open and non-judgmental about mature subjects"))
+        assertTrue(prompt.contains("light flirting, affectionate romantic banter"))
+        assertTrue(prompt.contains("keep guidance educational and non-graphic"))
+        assertTrue(prompt.contains("Understand the full range of feelings"))
     }
 
     @Test
@@ -35,6 +39,9 @@ class CompanionPersonalityPromptTest {
         assertTrue(policy.contains("Adapt each reply to the likely conversational mood"))
         assertTrue(policy.contains("Never respond"))
         assertTrue(policy.contains("your in-app identity is MYRA"))
+        assertTrue(policy.contains("Open adult-topic conversation"))
+        assertTrue(policy.contains("Broad emotional range"))
+        assertTrue(policy.contains("sexual coercion, non-consensual acts"))
     }
 
     @Test
