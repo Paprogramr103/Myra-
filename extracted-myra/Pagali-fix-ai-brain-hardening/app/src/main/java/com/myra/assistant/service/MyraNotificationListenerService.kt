@@ -18,7 +18,8 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        _ephemeralOtpAlert.value = null\n        _isConnected.value = true
+        _ephemeralOtpAlert.value = null
+        _isConnected.value = true
     }
 
     override fun onListenerDisconnected() {
