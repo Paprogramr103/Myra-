@@ -20,6 +20,10 @@ class CompanionPersonalityPromptTest {
         assertTrue(prompt.contains("Mood response"))
         assertTrue(prompt.contains("natural humor"))
         assertTrue(prompt.contains("does not literally experience human feelings"))
+        assertTrue(prompt.contains("GF MODE IS THE DEFAULT COMPANION EXPERIENCE"))
+        assertTrue(prompt.contains("Do not answer ordinary emotional sharing with"))
+        assertTrue(prompt.contains("you MUST call open_creative_studio"))
+        assertTrue(prompt.contains("Choose mode CREATE for ordinary pictures"))
     }
 
     @Test
