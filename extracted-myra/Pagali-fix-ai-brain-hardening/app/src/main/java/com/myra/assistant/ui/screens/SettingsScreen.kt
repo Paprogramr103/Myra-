@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,7 +93,7 @@ import com.myra.assistant.ui.theme.MyraTextSecondary
 import com.myra.assistant.ui.theme.MyraVoid
 import com.myra.assistant.viewmodel.MainUiState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: MyraSettings,
@@ -191,23 +189,24 @@ fun SettingsScreen(
             Text("MYRA SETTINGS", style = MaterialTheme.typography.titleLarge, color = MyraCyan)
         }
 
-        // Quick navigation keeps the existing settings form and callbacks mounted.
-        // Tapping a category scrolls to its real controls instead of opening placeholder pages.
-        FlowRow(
+        // One compact, single-line category strip. Indices match the actual LazyColumn items.
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            maxItemsInEachRow = 3,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(
-                "Voice" to 1,
-                "Profile" to 5,
-                "Connect" to 7,
+                "Gemini" to 1,
+                "Voice" to 2,
+                "Contacts" to 5,
+                "Services" to 7,
                 "AI Brain" to 9,
                 "Activity" to 11,
-                "Permissions" to 14,
+                "Backup" to 12,
+                "Access" to 14,
             ).forEach { (label, targetIndex) ->
                 TextButton(
                     onClick = {
