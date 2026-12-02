@@ -119,6 +119,14 @@
                 android:value="User-enabled floating MYRA assistant orb overlay; this service does not capture microphone audio." />
         </service>
 
+        <!-- Foreground lifetime for an explicitly user-started Gemini Live voice session -->
+        <service
+            android:name=".service.MyraLiveAudioService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone" />
+
         <!-- Permission-Based Foreground Voice Trigger Service -->
         <service
             android:name=".service.WakeWordService"
