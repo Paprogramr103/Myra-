@@ -6,6 +6,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -16,6 +18,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -197,6 +200,9 @@ class AndroidToolsExecutor(
                 navigateRoute = "scanner",
             )
             AppCommand.SEND_SOS_ALERT -> sendSosAlert()
+            AppCommand.SET_ALARM -> setAlarm(command.params["hour"]?.toIntOrNull() ?: -1, command.params["minute"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
+            AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
+            AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
                 val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
@@ -235,6 +241,55 @@ class AndroidToolsExecutor(
         }
     }
 
+
+    private suspend fun setAlarm(hour: Int, minute: Int, label: String): ToolExecutionResult {
+        if (hour !in 0..23 || minute !in 0..59) return ToolExecutionResult(false, "Alarm का समय सही नहीं है।")
+        return withContext(Dispatchers.Main) {
+            val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                if (label.isNotBlank()) putExtra(AlarmClock.EXTRA_MESSAGE, label.take(80))
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(context.packageManager) == null) {
+                ToolExecutionResult(false, "इस फोन में Alarm सेट करने वाला Clock ऐप उपलब्ध नहीं मिला।")
+            } else runCatching { context.startActivity(intent) }.fold(
+                onSuccess = { ToolExecutionResult(true, "Clock ऐप में alarm setup खुल गया है। कृपया समय देखकर Save दबाएँ; अभी alarm saved होने की पुष्टि नहीं है।") },
+                onFailure = { ToolExecutionResult(false, "Alarm setup नहीं खुल पाया: " + it.message) },
+            )
+        }
+    }
+
+    private suspend fun setTimer(durationSeconds: Int, label: String): ToolExecutionResult {
+        if (durationSeconds !in 1..86400) return ToolExecutionResult(false, "Timer 1 सेकंड से 24 घंटे के बीच होना चाहिए।")
+        return withContext(Dispatchers.Main) {
+            val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(AlarmClock.EXTRA_LENGTH, durationSeconds)
+                if (label.isNotBlank()) putExtra(AlarmClock.EXTRA_MESSAGE, label.take(80))
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(context.packageManager) == null) {
+                ToolExecutionResult(false, "इस फोन में Timer सेट करने वाला Clock ऐप उपलब्ध नहीं मिला।")
+            } else runCatching { context.startActivity(intent) }.fold(
+                onSuccess = { ToolExecutionResult(true, "Clock ऐप में timer setup खुल गया है। कृपया जाँचकर Start दबाएँ; timer शुरू होने की पुष्टि अभी नहीं है।") },
+                onFailure = { ToolExecutionResult(false, "Timer setup नहीं खुल पाया: " + it.message) },
+            )
+        }
+    }
+
+    private suspend fun copyToClipboard(rawText: String): ToolExecutionResult {
+        val cleanText = rawText.take(5000)
+        if (cleanText.isBlank()) return ToolExecutionResult(false, "कॉपी करने के लिए टेक्स्ट खाली है।")
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("MYRA", cleanText))
+                ToolExecutionResult(true, "आपका दिया हुआ टेक्स्ट clipboard में कॉपी हो गया। MYRA clipboard की पुरानी सामग्री नहीं पढ़ती।")
+            }.getOrElse { ToolExecutionResult(false, "Clipboard में कॉपी नहीं हो पाया: " + it.message) }
+        }
+    }
 
     private suspend fun manageWhatsAppChat(target: String, action: String, messageLimit: Int): ToolExecutionResult {
         val cleanTarget = target.trim()
