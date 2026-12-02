@@ -685,29 +685,46 @@ class AndroidToolsExecutor(
             return target to digitsOnly
         }
 
+        // Voice recognition often adds conversational particles/honorifics.
+        // Normalize spelling and punctuation, but never guess between two people.
+        fun nameTokens(value: String): List<String> = value.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() && it !in setOf("ji", "jee", "mr", "mrs", "ms", "shri", "smt", "ko", "ka", "ki", "ke", "please", "जी", "श्री", "श्रीमती", "को", "का", "की", "के") }
+        val wantedTokens = nameTokens(target)
+        if (wantedTokens.isEmpty()) return null
+        fun matchesName(name: String): Boolean {
+            val actualTokens = nameTokens(name)
+            return actualTokens.isNotEmpty() && actualTokens.containsAll(wantedTokens)
+        }
+
         val primeMatches = settingsRepo.getPrimeContacts()
-            .filter { it.name.equals(target, ignoreCase = true) || it.name.contains(target, ignoreCase = true) }
-            .distinctBy { it.number.filter(Char::isDigit) to it.name.lowercase() }
-        val exactPrimeMatches = primeMatches.filter { it.name.equals(target, ignoreCase = true) }
-        val preferredPrimeMatches = exactPrimeMatches.ifEmpty { primeMatches }
-        if (preferredPrimeMatches.size == 1) return preferredPrimeMatches.first().name to preferredPrimeMatches.first().number
-        if (preferredPrimeMatches.size > 1) return null
+            .filter { matchesName(it.name) }
+            .distinctBy { it.number.filter(Char::isDigit) }
+        if (primeMatches.size == 1) return primeMatches.first().name to primeMatches.first().number
+        if (primeMatches.size > 1) return null
 
         val hasContacts = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         if (!hasContacts) return null
         val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
         val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        val searchToken = wantedTokens.first()
         val matches = mutableListOf<Pair<String, String>>()
-        context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, selection, arrayOf("%$target%"), "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC")?.use { cursor ->
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            selection,
+            arrayOf("%$searchToken%"),
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
+        )?.use { cursor ->
             while (cursor.moveToNext()) {
-                val name = cursor.getString(0) ?: target
+                val name = cursor.getString(0) ?: continue
                 val number = cursor.getString(1) ?: continue
-                matches += name to number
+                if (matchesName(name)) matches += name to number
             }
         }
         val uniqueMatches = matches.distinctBy { it.second.filter(Char::isDigit) }
-        val exactMatches = uniqueMatches.filter { it.first.equals(target, ignoreCase = true) }
-        return (exactMatches.ifEmpty { uniqueMatches }).singleOrNull()
+        return uniqueMatches.singleOrNull()
     }
 
     private fun adjustVolume(direction: Int): ToolExecutionResult {
