@@ -20,6 +20,9 @@ class MyraNotificationListenerService : NotificationListenerService() {
         super.onListenerConnected()
         _ephemeralOtpAlert.value = null
         _isConnected.value = true
+        // Notifications may already be active when Android rebinds the listener.
+        // Seed the volatile WhatsApp preview cache without opening WhatsApp.
+        runCatching { activeNotifications?.forEach(::processNotification) }
     }
 
     override fun onListenerDisconnected() {
@@ -28,6 +31,10 @@ class MyraNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        processNotification(sbn)
+    }
+
+    private fun processNotification(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName == packageName) return
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
@@ -41,10 +48,11 @@ class MyraNotificationListenerService : NotificationListenerService() {
             packageManager.getApplicationLabel(info).toString()
         }.getOrDefault(sbn.packageName)
 
-        // Never expose OTP, password, PIN, CVV, or financial-app notifications
-        // to MYRA features, chat history, memory, companion devices, or UI.
+        // Never expose OTP, password, PIN, CVV, or financial-app notifications.
         if (isFinancialOrPaymentPackage(sbn.packageName) || containsSecretNotification(combined)) {
             _ephemeralOtpAlert.value = null
+            _recentNotifications.value = _recentNotifications.value.filterNot { it.key == sbn.key }
+            _whatsappUnreadPreviews.value = _whatsappUnreadPreviews.value.filterNot { it.notificationKey == sbn.key }
             return
         }
 
