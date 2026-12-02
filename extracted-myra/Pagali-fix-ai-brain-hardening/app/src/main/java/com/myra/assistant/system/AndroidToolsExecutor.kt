@@ -694,7 +694,7 @@ class AndroidToolsExecutor(
                 }
                 if (!searchFocused) return@runCatching ToolExecutionResult(false, "WhatsApp का Search control इस version/screen पर uniquely verify नहीं हुआ। कोई गलत chat नहीं खोली गई।")
                 delay(300L)
-                val searchQuery = resolved.first.ifBlank { clean }
+                val searchQuery = resolvedName.ifBlank { clean }
                 if (!current.typeWhatsAppSearchQuery(searchQuery)) {
                     return@runCatching ToolExecutionResult(false, "WhatsApp Search field में '$searchQuery' सुरक्षित तरीके से नहीं डाला जा सका।")
                 }
@@ -724,10 +724,10 @@ class AndroidToolsExecutor(
                     return@runCatching ToolExecutionResult(false, "Search result चुनने के बाद नई WhatsApp conversation verify नहीं हुई। कोई message type या send नहीं किया गया।")
                 }
                 if (voiceCallHandoff) {
-                    return@runCatching ToolExecutionResult(true, "'${resolved.first}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
+                    return@runCatching ToolExecutionResult(true, "'${resolvedName}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
                 }
                 if (message.isBlank()) {
-                    return@runCatching ToolExecutionResult(true, "'${resolved.first}' की WhatsApp chat खुल गई।")
+                    return@runCatching ToolExecutionResult(true, "'${resolvedName}' की WhatsApp chat खुल गई।")
                 }
 
                 if (!current.focusWhatsAppComposer()) {
