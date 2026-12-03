@@ -297,6 +297,31 @@ object ToolRegistry {
             requiredParams = listOf("duration_seconds"),
         ),
         ToolDefinition(
+            name = "create_mission",
+            description = "Save a user-requested mission in MYRA's local mission tracker. This creates a READY tracking record only; it does not execute phone actions, run in the background, or grant permissions. Require a clear title and goal.",
+            commandType = AppCommand.CREATE_MISSION,
+            parameters = mapOf(
+                "title" to ("STRING" to "Short mission title, maximum 100 characters"),
+                "goal" to ("STRING" to "User's exact intended outcome, maximum 1000 characters"),
+            ),
+            requiredParams = listOf("title", "goal"),
+        ),
+        ToolDefinition(
+            name = "list_missions",
+            description = "List up to 10 most recently updated saved MYRA mission tracking records with their IDs and statuses. This is read-only and does not execute any mission.",
+            commandType = AppCommand.LIST_MISSIONS,
+        ),
+        ToolDefinition(
+            name = "update_mission_status",
+            description = "Update only the status of an existing mission tracking record. Valid statuses are RUNNING, PAUSED, COMPLETED, CANCELLED, and READY (retry a FAILED mission). This does not execute phone actions or run a background task. Use the exact mission_id returned by list_missions.",
+            commandType = AppCommand.TRANSITION_MISSION,
+            parameters = mapOf(
+                "mission_id" to ("STRING" to "Exact mission ID returned by list_missions"),
+                "status" to ("STRING" to "One of RUNNING, PAUSED, COMPLETED, CANCELLED, READY"),
+            ),
+            requiredParams = listOf("mission_id", "status"),
+        ),
+        ToolDefinition(
             name = "copy_to_clipboard",
             description = "Copy up to 5000 characters of exact user-provided text to Android clipboard only when explicitly requested. This tool is write-only: never read, inspect, or upload existing clipboard contents.",
             commandType = AppCommand.COPY_TO_CLIPBOARD,
@@ -470,6 +495,12 @@ object ToolRegistry {
                 if (args.optString("duration_seconds").toIntOrNull()?.let { it in 1..86400 } != true) return "Timer duration must be 1..86400 seconds."
                 if (args.optString("label").length > 80) return "Timer label is too long."
             }
+            "create_mission" -> {
+                if (args.optString("title").length > 100 || args.optString("goal").length > 1000) return "Mission title or goal is too long."
+            }
+            "update_mission_status" -> if (args.optString("status").uppercase() !in setOf("RUNNING", "PAUSED", "COMPLETED", "CANCELLED", "READY")) {
+                return "Mission status must be RUNNING, PAUSED, COMPLETED, CANCELLED, or READY."
+            }
             "copy_to_clipboard" -> if (args.optString("text").length > 5000) return "Clipboard text is too long."
         }
         return null
@@ -549,6 +580,9 @@ object ToolRegistry {
                 put("duration_seconds", args.getString("duration_seconds"))
                 if (args.has("label")) put("label", args.optString("label"))
             })
+            "create_mission" -> AppCommand(AppCommand.CREATE_MISSION, mapOf("title" to args.getString("title"), "goal" to args.getString("goal")))
+            "list_missions" -> AppCommand(AppCommand.LIST_MISSIONS)
+            "update_mission_status" -> AppCommand(AppCommand.TRANSITION_MISSION, mapOf("mission_id" to args.getString("mission_id"), "status" to args.getString("status").uppercase()))
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
