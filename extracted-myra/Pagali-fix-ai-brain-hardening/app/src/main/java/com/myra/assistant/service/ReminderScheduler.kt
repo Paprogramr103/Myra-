@@ -5,9 +5,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.Manifest
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.myra.assistant.ui.main.MainActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,7 +90,17 @@ object ReminderScheduler {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        // Android 13+ requires runtime notification consent. Do not attempt notify()
+        // until permission is granted; reminders remain safely stored otherwise.
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        } catch (_: SecurityException) {
+            // Permission may be revoked between the check and notify().
+        }
     }
 
     private fun scheduleAlarm(context: Context, id: Int, at: Long) {
