@@ -87,9 +87,16 @@ internal object MyraDatabaseEncryptionMigration {
         if (tempFile.exists()) check(tempFile.delete()) { "Could not remove incomplete migration file" }
         check(!backupFile.exists()) { "A previous migration backup must be recovered before retrying" }
 
-        // Read/checkpoint the source with Android's platform SQLite. A plaintext database cannot
-        // be opened as a SQLCipher main database with an empty key; SQLCipher documents that this
-        // produces SQLITE_NOTADB. Instead, attach the plaintext file to a new encrypted database.
+        // Validate the source read-only before any read-write SQLite open. Opening a corrupt
+        // file read-write can cause platform SQLite recovery to alter/remove it; fail closed
+        // while the original bytes are still untouched.
+        check(isValidPlaintextDatabase(databaseFile)) {
+            "Original database is not a valid plaintext SQLite database; original file was not changed"
+        }
+
+        // Read/checkpoint the verified source with Android's platform SQLite. A plaintext database
+        // cannot be opened as a SQLCipher main database with an empty key; instead attach it to a
+        // new encrypted database and export into that separate temporary file.
         val databaseVersion = checkpointPlaintextDatabase(databaseFile)
         val escapedPath = databaseFile.absolutePath.replace("'", "''")
         val encrypted = CipherSQLiteDatabase.openOrCreateDatabase(
