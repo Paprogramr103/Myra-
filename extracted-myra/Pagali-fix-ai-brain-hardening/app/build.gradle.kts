@@ -60,6 +60,12 @@ android {
     compose = true
     buildConfig = true
   }
+  // Hosted emulators can take longer to respond while installing instrumentation APKs.
+  // Give the Android Gradle Plugin a longer ADB command timeout for connected tests.
+  adbOptions {
+    timeOutInMs = 180_000
+  }
+
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
