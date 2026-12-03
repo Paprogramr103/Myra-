@@ -1,6 +1,7 @@
 name: MYRA UI branch build
 # Final verification for productivity tools latest revision.
 # Build verification for native productivity and safe screen-access additions.
+# Re-run full verification after database migration recovery hardening.
 
 on:
   push:
