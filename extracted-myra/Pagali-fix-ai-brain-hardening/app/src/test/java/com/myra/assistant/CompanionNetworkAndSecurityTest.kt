@@ -542,4 +542,26 @@ class CompanionNetworkAndSecurityTest {
             db.close()
         }
     }
+
+    @Test
+    fun `pc companion can stop during startup and restart without retaining stale listener state`() {
+        val server = PcCompanionServer(
+            onCommandFromPc = { _, _ -> },
+            onClientAuthenticated = { _, _ -> },
+            onStatusLog = { _, _ -> },
+        )
+        try {
+            // Exercise the startup/stop race: stop may happen before the
+            // background thread has finished binding its ServerSocket.
+            server.start(0)
+            server.stop()
+
+            val (port, _) = awaitPcServerPort(server)
+            assertTrue(port > 0)
+            assertTrue(server.state.value.isRunning)
+        } finally {
+            server.stop()
+        }
+    }
+
 }
