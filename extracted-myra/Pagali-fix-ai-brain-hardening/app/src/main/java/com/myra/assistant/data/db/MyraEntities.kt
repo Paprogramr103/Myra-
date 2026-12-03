@@ -82,6 +82,17 @@ data class PendingMemoryEntity(
 )
 
 
+@Entity(tableName = "missions", indices = [androidx.room.Index(value = ["status", "updatedAt"])])
+data class MissionEntity(
+    @PrimaryKey val missionId: String,
+    val title: String,
+    val goal: String,
+    val status: String = "DRAFT",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val lastError: String = "",
+)
+
 @Entity(tableName = "action_audit")
 data class ActionAuditEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
