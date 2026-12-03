@@ -27,6 +27,11 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         _isConnected.value = false
+        // Notification previews are deliberately volatile. Drop them as soon as Android
+        // disconnects the listener so stale message text is not retained in process memory.
+        _ephemeralOtpAlert.value = null
+        _recentNotifications.value = emptyList()
+        _whatsappUnreadPreviews.value = emptyList()
         super.onListenerDisconnected()
     }
 
