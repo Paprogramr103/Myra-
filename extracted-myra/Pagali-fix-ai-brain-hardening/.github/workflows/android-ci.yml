@@ -6,6 +6,7 @@ on:
       - main
       - fix/credential-storage-fail-closed
       - fix/ai-brain-hardening
+      - feature/maya-inspired-ui-settings
   pull_request:
     branches:
       - main

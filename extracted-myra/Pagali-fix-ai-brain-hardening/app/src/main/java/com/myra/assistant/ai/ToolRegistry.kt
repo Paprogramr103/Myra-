@@ -82,6 +82,16 @@ object ToolRegistry {
             parameters = mapOf("index" to ("STRING" to "Zero-based index as string, default 0")),
         ),
         ToolDefinition(
+            name = "answer_incoming_call",
+            description = "Answer the currently ringing cellular call. Invoke only after the user explicitly asks MYRA to answer. The executor verifies that a call is actively ringing and that Android phone permissions are granted; otherwise it does nothing.",
+            commandType = AppCommand.ANSWER_CALL,
+        ),
+        ToolDefinition(
+            name = "reject_incoming_call",
+            description = "Reject the currently ringing cellular call. Invoke only after the user explicitly asks MYRA to reject the call. The executor verifies that a call is actively ringing and that Android phone permissions are granted; it never ends an already connected call.",
+            commandType = AppCommand.REJECT_INCOMING_CALL,
+        ),
+        ToolDefinition(
             name = "draft_sms",
             description = "Open an SMS draft to a contact or phone number with a message body.",
             commandType = AppCommand.SMS,
@@ -477,6 +487,8 @@ object ToolRegistry {
             )
             "make_whatsapp_voice_call" -> AppCommand(AppCommand.WHATSAPP_CALL, mapOf("target" to args.getString("target")))
             "call_prime_contact" -> AppCommand(AppCommand.PRIME_CALL, mapOf("index" to args.optString("index", "0")))
+            "answer_incoming_call" -> AppCommand(AppCommand.ANSWER_CALL)
+            "reject_incoming_call" -> AppCommand(AppCommand.REJECT_INCOMING_CALL)
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)

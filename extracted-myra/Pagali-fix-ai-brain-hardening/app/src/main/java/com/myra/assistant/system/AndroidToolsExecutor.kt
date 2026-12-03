@@ -69,6 +69,8 @@ class AndroidToolsExecutor(
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
             AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
+            AppCommand.ANSWER_CALL -> acceptRingingCall()
+            AppCommand.REJECT_INCOMING_CALL -> rejectCall()
             AppCommand.PRIME_CALL -> callPrimeContact(command.params["index"]?.toIntOrNull() ?: 0)
             AppCommand.SMS -> draftSms(
                 target = command.params["target"].orEmpty(),
@@ -1350,6 +1352,13 @@ class AndroidToolsExecutor(
 
     @SuppressLint("MissingPermission")
     fun acceptRingingCall(): ToolExecutionResult {
+        val hasPhoneState = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasPhoneState) {
+            return ToolExecutionResult(false, "Phone State permission is not granted; MYRA cannot verify an incoming call.")
+        }
         val hasPerm = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ANSWER_PHONE_CALLS,
@@ -1357,14 +1366,19 @@ class AndroidToolsExecutor(
         if (!hasPerm) {
             return ToolExecutionResult(false, "Answer Phone Calls permission is not granted.")
         }
+        val phoneManager = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+            ?: return ToolExecutionResult(false, "Phone service unavailable.")
+        if (phoneManager.callState != android.telephony.TelephonyManager.CALL_STATE_RINGING) {
+            return ToolExecutionResult(false, "No incoming cellular call is currently ringing. Nothing was answered.")
+        }
         val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
             ?: return ToolExecutionResult(false, "TelecomManager unavailable.")
         return runCatching {
             @Suppress("DEPRECATION")
             tm.acceptRingingCall()
-            ToolExecutionResult(true, "Call accepted.")
+            ToolExecutionResult(true, "Android accepted the currently ringing call.")
         }.getOrElse {
-            ToolExecutionResult(false, "Could not accept call: ${it.message}")
+            ToolExecutionResult(false, "Could not answer the incoming call: ${it.message}")
         }
     }
 
@@ -1373,6 +1387,13 @@ class AndroidToolsExecutor(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             return ToolExecutionResult(false, "Programmatic call rejection requires Android 9+ (API 28).")
         }
+        val hasPhoneState = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasPhoneState) {
+            return ToolExecutionResult(false, "Phone State permission is not granted; MYRA cannot verify an incoming call.")
+        }
         val hasPerm = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ANSWER_PHONE_CALLS,
@@ -1380,14 +1401,19 @@ class AndroidToolsExecutor(
         if (!hasPerm) {
             return ToolExecutionResult(false, "Answer Phone Calls permission is not granted.")
         }
+        val phoneManager = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+            ?: return ToolExecutionResult(false, "Phone service unavailable.")
+        if (phoneManager.callState != android.telephony.TelephonyManager.CALL_STATE_RINGING) {
+            return ToolExecutionResult(false, "No incoming cellular call is currently ringing. MYRA will not end an active call.")
+        }
         val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
             ?: return ToolExecutionResult(false, "TelecomManager unavailable.")
         return runCatching {
             @Suppress("DEPRECATION")
-            val ended = tm.endCall()
-            ToolExecutionResult(ended, if (ended) "Call rejected." else "Could not end call.")
+            val rejected = tm.endCall()
+            ToolExecutionResult(rejected, if (rejected) "The incoming call was rejected." else "Android did not confirm call rejection.")
         }.getOrElse {
-            ToolExecutionResult(false, "Could not reject call: ${it.message}")
+            ToolExecutionResult(false, "Could not reject the incoming call: ${it.message}")
         }
     }
 

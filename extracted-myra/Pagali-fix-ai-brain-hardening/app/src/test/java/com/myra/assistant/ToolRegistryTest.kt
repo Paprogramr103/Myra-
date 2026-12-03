@@ -66,6 +66,20 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `maps explicit incoming call answer and reject actions without extra arguments`() {
+        assertNull(ToolRegistry.validationError("answer_incoming_call", JSONObject()))
+        assertNull(ToolRegistry.validationError("reject_incoming_call", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "answer_incoming_call",
+                JSONObject().put("phone_number", "1234567890"),
+            ),
+        )
+        assertEquals(AppCommand.ANSWER_CALL, ToolRegistry.toAppCommand("answer_incoming_call", JSONObject())?.type)
+        assertEquals(AppCommand.REJECT_INCOMING_CALL, ToolRegistry.toAppCommand("reject_incoming_call", JSONObject())?.type)
+    }
+
+    @Test
     fun `validates reminder delay and maps reminder command`() {
         assertNotNull(ToolRegistry.validationError("set_reminder", JSONObject()))
         assertNotNull(
