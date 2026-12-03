@@ -133,4 +133,5 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -partition-size 2048
           script: |
             cd extracted-myra/Pagali-fix-ai-brain-hardening
+            chmod +x ./gradlew
             ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
