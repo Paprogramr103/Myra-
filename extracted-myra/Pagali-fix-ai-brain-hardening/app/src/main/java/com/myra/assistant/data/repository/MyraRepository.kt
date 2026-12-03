@@ -46,18 +46,20 @@ class MyraRepository(private val database: MyraDatabase) {
         val cleanTitle = title.trim().take(100)
         val cleanGoal = goal.trim().take(1_000)
         require(cleanTitle.isNotBlank() && cleanGoal.isNotBlank()) { "Mission title and goal are required." }
-        missionDao.findActiveDuplicate(cleanTitle, cleanGoal)?.let { return it }
-        val now = System.currentTimeMillis()
-        val mission = MissionEntity(
-            missionId = java.util.UUID.randomUUID().toString(),
-            title = cleanTitle,
-            goal = cleanGoal,
-            status = "READY",
-            createdAt = now,
-            updatedAt = now,
-        )
-        missionDao.insert(mission)
-        return mission
+        return database.withTransaction {
+            missionDao.findActiveDuplicate(cleanTitle, cleanGoal)?.let { return@withTransaction it }
+            val now = System.currentTimeMillis()
+            val mission = MissionEntity(
+                missionId = java.util.UUID.randomUUID().toString(),
+                title = cleanTitle,
+                goal = cleanGoal,
+                status = "READY",
+                createdAt = now,
+                updatedAt = now,
+            )
+            missionDao.insert(mission)
+            mission
+        }
     }
 
     suspend fun transitionMission(missionId: String, newStatus: String, error: String = ""): Boolean {
