@@ -53,15 +53,22 @@ class PcCompanionServer(
     @Volatile
     private var currentPin: String = PairingCrypto.generateSixDigitPin()
 
+    /**
+     * Rotating the pairing PIN revokes every existing PC session as well as
+     * invalidating pending attempts. A newly displayed PIN is therefore the
+     * only credential accepted after this call.
+     */
     fun regeneratePin(): String {
         currentPin = PairingCrypto.generateSixDigitPin()
         failedAttempts.clear()
-        _state.value = _state.value.copy(pairingPin = currentPin)
+        clients.forEach { session -> runCatching { session.socket.close() } }
+        clients.clear()
+        _state.value = _state.value.copy(pairingPin = currentPin, authenticatedClients = emptyList())
         return currentPin
     }
 
     fun start(port: Int = 8765) {
-        if (running.get()) return
+        if (!running.compareAndSet(false, true)) return
         currentPin = PairingCrypto.generateSixDigitPin()
         failedAttempts.clear()
         running.set(true)
