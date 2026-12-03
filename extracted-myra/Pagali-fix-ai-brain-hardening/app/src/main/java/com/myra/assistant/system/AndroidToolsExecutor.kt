@@ -151,6 +151,7 @@ class AndroidToolsExecutor(
                 }
             }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
+            AppCommand.READ_RECENT_NOTIFICATIONS -> readRecentSafeNotifications(command.params["limit"]?.toIntOrNull() ?: 5)
             AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty(), command.params["limit"]?.toIntOrNull() ?: 3)
             AppCommand.WHATSAPP_CALL -> openWhatsApp(
                 target = command.params["target"].orEmpty(),
