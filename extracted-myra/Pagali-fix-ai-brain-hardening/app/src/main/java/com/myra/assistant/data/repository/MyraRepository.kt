@@ -9,6 +9,7 @@ import com.myra.assistant.data.db.UserMemoryEntity
 import com.myra.assistant.data.db.EmotionalMemoryEntity
 import com.myra.assistant.data.db.PendingMemoryEntity
 import com.myra.assistant.data.db.ActionAuditEntity
+import com.myra.assistant.data.db.MissionEntity
 import com.myra.assistant.data.backup.MyraBackupCodec
 import androidx.room.withTransaction
 import com.myra.assistant.model.ChatMessage
@@ -26,6 +27,7 @@ class MyraRepository(private val database: MyraDatabase) {
     private val emotionalMemoryDao = database.emotionalMemoryDao()
     private val pendingMemoryDao = database.pendingMemoryDao()
     private val actionAuditDao = database.actionAuditDao()
+    private val missionDao = database.missionDao()
 
     val chatMessages: Flow<List<ChatMessage>> = chatDao.observeMessages().map { list ->
         list.map { ChatMessage(id = it.id, text = it.text, isUser = it.isUser, timestamp = it.timestamp, source = it.source) }
@@ -38,6 +40,44 @@ class MyraRepository(private val database: MyraDatabase) {
     val emotionalMemories: Flow<List<EmotionalMemoryEntity>> = emotionalMemoryDao.observeAll()
     val pendingMemories: Flow<List<PendingMemoryEntity>> = pendingMemoryDao.observeAll()
     val recentActionAudit: Flow<List<ActionAuditEntity>> = actionAuditDao.observeRecent()
+    val missions: Flow<List<MissionEntity>> = missionDao.observeAll()
+
+    suspend fun createMission(title: String, goal: String): MissionEntity {
+        val cleanTitle = title.trim().take(100)
+        val cleanGoal = goal.trim().take(1_000)
+        require(cleanTitle.isNotBlank() && cleanGoal.isNotBlank()) { "Mission title and goal are required." }
+        val now = System.currentTimeMillis()
+        val mission = MissionEntity(
+            missionId = java.util.UUID.randomUUID().toString(),
+            title = cleanTitle,
+            goal = cleanGoal,
+            status = "READY",
+            createdAt = now,
+            updatedAt = now,
+        )
+        missionDao.insert(mission)
+        return mission
+    }
+
+    suspend fun transitionMission(missionId: String, newStatus: String, error: String = ""): Boolean {
+        val allowed = mapOf(
+            "READY" to setOf("RUNNING", "CANCELLED"),
+            "RUNNING" to setOf("PAUSED", "COMPLETED", "FAILED", "CANCELLED"),
+            "PAUSED" to setOf("RUNNING", "CANCELLED"),
+            "FAILED" to setOf("READY", "CANCELLED"),
+        )
+        val current = missionDao.getById(missionId) ?: return false
+        if (newStatus !in (allowed[current.status] ?: emptySet())) return false
+        return missionDao.transition(
+            missionId = missionId,
+            expectedStatus = current.status,
+            newStatus = newStatus,
+            updatedAt = System.currentTimeMillis(),
+            lastError = if (newStatus == "FAILED") error.trim().take(500) else "",
+        ) == 1
+    }
+
+    suspend fun deleteMission(missionId: String): Boolean = missionDao.deleteInactive(missionId) == 1
 
 
     suspend fun createBackupArchive(): MyraBackupCodec.Archive = database.withTransaction {
