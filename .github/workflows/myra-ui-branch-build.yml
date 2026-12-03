@@ -15,6 +15,10 @@ on:
       - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
 
+concurrency:
+  group: myra-ui-branch-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
