@@ -172,7 +172,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled local-network phone-to-phone pairing and authenticated encrypted message exchange." />
+                android:value="User-enabled local-network phone-to-phone pairing and authenticated message exchange; transport encryption is not provided by the PC Companion WebSocket server." />
         </service>
 
         <service
