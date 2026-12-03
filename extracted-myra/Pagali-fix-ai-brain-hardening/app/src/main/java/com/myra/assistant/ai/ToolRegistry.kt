@@ -107,6 +107,12 @@ object ToolRegistry {
             commandType = AppCommand.WHATSAPP_UNREAD,
         ),
         ToolDefinition(
+            name = "read_recent_notifications",
+            description = "Read up to the 5 most recent non-sensitive notifications already received by MYRA's Notification Access service. Only notifications retained in the in-memory preview are eligible. Never read or reveal OTPs, passwords, PINs, CVV, account/card numbers, or notifications from financial/payment apps. Do not open apps, clear notifications, or reply. If Notification Access is unavailable or no safe previews exist, say so honestly.",
+            commandType = AppCommand.READ_RECENT_NOTIFICATIONS,
+            parameters = mapOf("limit" to ("STRING" to "Optional maximum number of safe recent notifications, 1 to 10; default 5")),
+        ),
+        ToolDefinition(
             name = "manage_whatsapp_chat",
             description = "Open or search a WhatsApp chat for one named contact, read only the currently visible messages in that opened chat on explicit request, or request mute/unmute/mark-as-read on the exact visible chat. Use one contact and one action per call. Never send, reply, forward, delete, or change privacy settings. Report when WhatsApp does not expose a verifiable matching control.",
             commandType = AppCommand.WHATSAPP_CHAT_ACTION,
