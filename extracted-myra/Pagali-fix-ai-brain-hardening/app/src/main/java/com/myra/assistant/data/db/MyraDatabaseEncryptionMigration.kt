@@ -2,7 +2,8 @@ package com.myra.assistant.data.db
 
 import android.content.Context
 import android.database.Cursor
-import net.zetetic.database.sqlcipher.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabase as PlatformSQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteDatabase as CipherSQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
 
@@ -86,34 +87,38 @@ internal object MyraDatabaseEncryptionMigration {
         if (tempFile.exists()) check(tempFile.delete()) { "Could not remove incomplete migration file" }
         check(!backupFile.exists()) { "A previous migration backup must be recovered before retrying" }
 
-        checkpointPlaintextDatabase(databaseFile)
-        val plaintext = SQLiteDatabase.openDatabase(
-            databaseFile.absolutePath,
-            ByteArray(0),
+        // Read/checkpoint the source with Android's platform SQLite. A plaintext database cannot
+        // be opened as a SQLCipher main database with an empty key; SQLCipher documents that this
+        // produces SQLITE_NOTADB. Instead, attach the plaintext file to a new encrypted database.
+        val databaseVersion = checkpointPlaintextDatabase(databaseFile)
+        val escapedPath = databaseFile.absolutePath.replace("'", "''")
+        val keyHex = key.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val encrypted = CipherSQLiteDatabase.openOrCreateDatabase(
+            tempFile,
+            key,
             null,
-            SQLiteDatabase.OPEN_READWRITE,
             null,
             null,
         )
         try {
-            val databaseVersion = plaintext.version
-            val keyHex = key.joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            val escapedPath = tempFile.absolutePath.replace("'", "''")
-            plaintext.execSQL("ATTACH DATABASE '$escapedPath' AS encrypted KEY \"x'$keyHex'\"")
+            encrypted.execSQL("ATTACH DATABASE '$escapedPath' AS plaintext KEY ''")
             try {
                 var exportCursor: Cursor? = null
                 try {
-                    exportCursor = plaintext.rawQuery("SELECT sqlcipher_export('encrypted')", null)
+                    exportCursor = encrypted.rawQuery(
+                        "SELECT sqlcipher_export('main', 'plaintext')",
+                        null,
+                    )
                     check(exportCursor.moveToFirst()) { "SQLCipher export did not complete" }
                 } finally {
                     exportCursor?.close()
                 }
-                plaintext.execSQL("PRAGMA encrypted.user_version = $databaseVersion")
+                encrypted.execSQL("PRAGMA user_version = $databaseVersion")
             } finally {
-                plaintext.execSQL("DETACH DATABASE encrypted")
+                encrypted.execSQL("DETACH DATABASE plaintext")
             }
         } finally {
-            plaintext.close()
+            encrypted.close()
         }
 
         check(tempFile.exists() && tempFile.length() > 0L) { "SQLCipher did not create the encrypted database" }
@@ -156,14 +161,11 @@ internal object MyraDatabaseEncryptionMigration {
         }
     }
 
-    private fun checkpointPlaintextDatabase(databaseFile: File) {
-        val database = SQLiteDatabase.openDatabase(
+    private fun checkpointPlaintextDatabase(databaseFile: File): Int {
+        val database = PlatformSQLiteDatabase.openDatabase(
             databaseFile.absolutePath,
-            ByteArray(0),
             null,
-            SQLiteDatabase.OPEN_READWRITE,
-            null,
-            null,
+            PlatformSQLiteDatabase.OPEN_READWRITE,
         )
         try {
             var cursor: Cursor? = null
@@ -176,23 +178,19 @@ internal object MyraDatabaseEncryptionMigration {
                 cursor?.close()
             }
             check(database.isDatabaseIntegrityOk) { "Original database failed integrity_check" }
+            return database.version
         } finally {
             database.close()
         }
-        File(databaseFile.parentFile, "$DATABASE_NAME-wal").delete()
-        File(databaseFile.parentFile, "$DATABASE_NAME-shm").delete()
     }
 
     private fun isValidPlaintextDatabase(file: File): Boolean {
         if (!file.exists() || file.length() == 0L) return false
         return runCatching {
-            val database = SQLiteDatabase.openDatabase(
+            val database = PlatformSQLiteDatabase.openDatabase(
                 file.absolutePath,
-                ByteArray(0),
                 null,
-                SQLiteDatabase.OPEN_READWRITE,
-                null,
-                null,
+                PlatformSQLiteDatabase.OPEN_READONLY,
             )
             try {
                 database.isDatabaseIntegrityOk
@@ -205,11 +203,11 @@ internal object MyraDatabaseEncryptionMigration {
     private fun isValidEncryptedDatabase(file: File, key: ByteArray): Boolean {
         if (!file.exists() || file.length() == 0L) return false
         return runCatching {
-            val database = SQLiteDatabase.openDatabase(
+            val database = CipherSQLiteDatabase.openDatabase(
                 file.absolutePath,
                 key,
                 null,
-                SQLiteDatabase.OPEN_READWRITE,
+                CipherSQLiteDatabase.OPEN_READWRITE,
                 null,
                 null,
             )
