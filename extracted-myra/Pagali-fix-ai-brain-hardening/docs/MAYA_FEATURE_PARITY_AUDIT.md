@@ -4,7 +4,7 @@ Audit date: 2026-11-26
 Reference APK: `maya-v5.2.67.apk`  
 APK size: 49,347,540 bytes  
 APK SHA-256: `157ba375729e19608dd39c652c33710e0daf67eb6ca1cfc6488f6415d47182fd`  
-MYRA target branch: `fix/ai-brain-hardening`  
+MYRA target branch: `feature/maya-inspired-ui-settings` (canonical extracted source)  
 MYRA package: `com.myra.assistant`
 
 ## 1. Scope and evidence standard
@@ -93,7 +93,7 @@ These filenames show bundled models/assets, not their exact runtime accuracy or 
 
 | Capability | MYRA source evidence | Assessment |
 |---|---|---|
-| Wake phrase | `service/WakeWordService.kt` | **Partial.** Uses Android SpeechRecognizer, optionally on-device; not a dedicated offline neural hotword model. Status text correctly discloses this. |
+| Wake phrase | `service/WakeWordService.kt` | **Implemented with limits.** Uses Vosk offline recognition; Hindi model is prepared as a bundled asset by CI, English model is downloaded/cached and checksum-verified. Requires microphone foreground-service permission and real-device battery/OEM testing. |
 | Audio capture/playback, routing, AEC | `ai/AudioEngine.kt` | **Present / device test required.** Uses AudioRecord/AudioTrack, audio-device callbacks, and Android AcousticEchoCanceler when available. |
 | Voice Guardian / speaker verification | No dedicated speaker-verification engine found in the inspected MYRA source | **Missing.** Separate opt-in design and licensed model required. |
 | Offline LLM | No dedicated local LLM runtime/model manager found in inspected source | **Missing.** Gemini Live remains the cloud conversational engine. |
@@ -102,13 +102,13 @@ These filenames show bundled models/assets, not their exact runtime accuracy or 
 | Calls / SMS / WhatsApp | `system/AndroidToolsExecutor.kt`, `ai/ToolRegistry.kt` | **Partial.** Safe call/SMS/WhatsApp handoffs exist; WhatsApp call start remains user-controlled. |
 | Dual-SIM routing | No explicit SIM-selection implementation found in inspected executor/registry | **Missing.** |
 | Accessibility screen control | `service/AccessibilityHelperService.kt`, `system/AndroidToolsExecutor.kt` | **Partial.** Visible text click/type/scroll and guarded WhatsApp/YouTube actions exist. |
-| Macro recorder/replay | No complete macro repository/recorder/replay feature found in inspected source | **Missing.** |
-| PC Companion / MYRA Connect | `network/PcCompanionServer.kt`, `network/MyraConnectManager.kt`, companion services | **Present / real-device and PC interoperability tests required.** |
+| Macro recorder/replay | `service/AccessibilityHelperService.kt`, `ui/screens/MacroAutomationScreen.kt` | **Partial implementation present.** Up to 10 private macros and 30 steps each; records visible text clicks, scrolling and Back, omits text entry, blocks sensitive/consequential labels and financial apps, and binds replay to the original foreground package. No detailed per-step review screen or dedicated macro replay test suite was found; physical-device validation required. |
+| PC Companion / MYRA Connect | `network/PcCompanionServer.kt`, `network/MyraConnectManager.kt`, companion services | **Partial / security review required.** Local TCP + WebSocket and six-digit PIN lockout are present, but the server uses `ws://`/plain TCP rather than TLS; do not describe the transport as encrypted or use on untrusted Wi-Fi. PC interoperability and pairing lifecycle need end-to-end tests. |
 | Memory / history recall | `MemoryToolRegistry.kt`, `ChatHistoryToolRegistry.kt`, emotional memory components | **Present.** Stable, pending, emotional, and chat-history paths are distinct; recall is bounded/local. |
 | Notifications / OTP protection | `service/MyraNotificationListenerService.kt`, `security/OtpSanitizer.kt` | **Present / device and notification-format tests required.** |
 | Live wallpaper / overlay | `service/MyraLiveWallpaperService.kt`, `service/MyraOverlayService.kt` | **Present / OEM lifecycle and battery tests required.** |
 | Maps / parking | `AndroidToolsExecutor.kt`, parking DAO/entity | **Present / device test required.** |
-| Reminders / calendar | No complete first-party reminder/calendar scheduler found in inspected source | **Missing / needs a focused source re-check before implementation.** |
+| Reminders / calendar | `service/ReminderScheduler.kt`, `ReminderAlarmReceiver` | **Partial.** Local one-shot reminders use `setAndAllowWhileIdle` and may be deferred by Android; restore is supported. Calendar sync, recurring schedules, and battery/Wi-Fi/app-state trigger engine were not found. |
 | Termux / arbitrary shell | No safe scoped Termux bridge found | **Not implemented.** Do not add unrestricted shell access. |
 | MYRA billing / license | No MYRA subscription requirement is part of this parity task | **Do not add a paywall to MYRA's own local features.** Keep any third-party API usage/cost disclosure separate. |
 
@@ -149,3 +149,21 @@ These filenames show bundled models/assets, not their exact runtime accuracy or 
 - Offline wake-word mode is labelled offline only when the bundled local engine actually runs.
 - Hardware-dependent features remain marked unverified until physical-device testing.
 - No Maya proprietary code, protected assets, license tokens, or server-side license bypass is copied into MYRA.
+
+
+## 6. Source re-check corrections — 2026-12-03
+
+The extracted source tree on `feature/maya-inspired-ui-settings` is the canonical build input. The repository also contains a root ZIP copy; do not assume that ZIP is synchronized with the extracted source. The canonical build workflow now builds the extracted tree directly and does not re-extract the potentially stale ZIP.
+
+Additional source checks corrected three stale assessments in the earlier table:
+- Wake-word service contains a Vosk offline recognizer (Hindi bundled by CI; English model downloaded and checksum-verified), not only Android SpeechRecognizer.
+- Macro recording and bounded replay are present in `AccessibilityHelperService.kt` and `MacroAutomationScreen.kt`; however, the current UI does not provide a detailed per-step preview and dedicated macro replay tests were not found.
+- One-shot local reminders are present in `ReminderScheduler.kt`; this is not a complete calendar or system-trigger engine.
+
+Mission tracking is also present in the current branch: Room persistence, voice tools, lifecycle validation, atomic duplicate detection, and tests for concurrent equivalent creates and legal lifecycle transitions. Mission status changes do **not** execute the goal as an autonomous phone task.
+
+### Verification boundary
+The 2026-12-03 CI unit/Robolectric tests passed on the reviewed revision. A later CI attempt added emulator instrumentation and lint, but emulator boot failed because the GitHub Linux runner disabled CPU acceleration without enabling TCG software emulation; that failure is infrastructure setup, not a failing MYRA assertion. The workflow is being corrected and must pass before treating emulator/lint verification as complete. No physical phone, SIM, Bluetooth, real PC, WhatsApp, or screen-off OEM test has been performed by this audit.
+
+### Open security issue
+The PC Companion server currently accepts plain local HTTP/WebSocket traffic. Its six-digit PIN and session messages are not protected by TLS. Until a certificate/trust model is implemented and tested, treat it as trusted-LAN-only and do not claim encrypted transport.
