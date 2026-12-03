@@ -183,6 +183,18 @@ class AccessibilityHelperService : AccessibilityService() {
 
     fun availableMacroNames(): List<String> = savedMacros.keys.toList()
 
+    /** Returns a human-readable, read-only preview; it never starts playback. */
+    fun previewMacroSteps(name: String): List<String> =
+        savedMacros[name]?.second?.map { step ->
+            when (step.action) {
+                "click_text" -> "Tap visible label: ${step.value}"
+                "scroll_down" -> "Scroll down"
+                "scroll_up" -> "Scroll up"
+                "back" -> "Press Back"
+                else -> "Unsupported action (will not run)"
+            }
+        }.orEmpty()
+
     fun isMacroRecording(): Boolean = recordingMacro
 
     fun removeMacro(name: String): Boolean {
