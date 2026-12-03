@@ -398,8 +398,29 @@ class AndroidToolsExecutor(
     }
 
     private fun readWhatsAppUnreadNotifications(): ToolExecutionResult {
+        if (!MyraNotificationListenerService.isConnected.value) {
+            return ToolExecutionResult(false, "MYRA का Notification Access सक्रिय नहीं है। Android Settings में Notification access चालू करें।")
+        }
         val visible = MyraNotificationListenerService.whatsappUnreadPreviews()
         return ToolExecutionResult(true, com.myra.assistant.service.WhatsAppNotificationReader.speakableSummary(visible))
+    }
+
+    private fun readRecentSafeNotifications(requestedLimit: Int): ToolExecutionResult {
+        if (!MyraNotificationListenerService.isConnected.value) {
+            return ToolExecutionResult(false, "MYRA का Notification Access सक्रिय नहीं है। Android Settings में Notification access चालू करें।")
+        }
+        val limit = requestedLimit.coerceIn(1, 10)
+        val items = MyraNotificationListenerService.recentNotifications.value
+            .sortedByDescending { it.timestamp }
+            .take(limit)
+        if (items.isEmpty()) {
+            return ToolExecutionResult(true, "अभी पढ़ने के लिए कोई सुरक्षित notification preview उपलब्ध नहीं है।")
+        }
+        val spoken = items.mapIndexed { index, item ->
+            "${index + 1}. ${item.appLabel} — ${item.title}" +
+                item.text.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+        }.joinToString("\n")
+        return ToolExecutionResult(true, "हाल की सुरक्षित notifications (केवल उपलब्ध preview):\n$spoken")
     }
 
     private fun WebResearchService.Result.toToolExecutionResult(): ToolExecutionResult =
