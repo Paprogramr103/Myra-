@@ -46,4 +46,30 @@ class MissionRepositoryTest {
             database.close()
         }
     }
+    @Test
+    fun missionLifecycleRejectsIllegalTransitionsAndAllowsCompletedGoalToBeCreatedAgain() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repository = MyraRepository(database)
+            val first = repository.createMission("Prepare report", "Finish the weekly report")
+
+            assertEquals(false, repository.transitionMission(first.missionId, "COMPLETED"))
+            assertEquals(true, repository.transitionMission(first.missionId, "RUNNING"))
+            assertEquals(true, repository.transitionMission(first.missionId, "PAUSED"))
+            assertEquals(false, repository.transitionMission(first.missionId, "COMPLETED"))
+            assertEquals(true, repository.transitionMission(first.missionId, "RUNNING"))
+            assertEquals(true, repository.transitionMission(first.missionId, "COMPLETED"))
+            assertEquals(false, repository.transitionMission(first.missionId, "RUNNING"))
+
+            val second = repository.createMission("Prepare report", "Finish the weekly report")
+            assertTrue("A completed mission must not block a new run of the same goal", second.missionId != first.missionId)
+            assertEquals(2, repository.missions.first().size)
+        } finally {
+            database.close()
+        }
+    }
+
 }
