@@ -685,6 +685,39 @@ class AccessibilityHelperService : AccessibilityService() {
         return clickNodeOrParent(play)
     }
     /**
+     * Returns true only when the foreground YouTube watch page exposes a Pause
+     * control, which is the accessibility signal that playback is active.
+     */
+    fun isYouTubePlaybackActive(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != "com.google.android.youtube") return false
+        val labels = mutableListOf<String>()
+        fun collect(node: AccessibilityNodeInfo) {
+            listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().map { it.trim().lowercase() }
+                .filter { it.isNotBlank() }.forEach(labels::add)
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(::collect)
+            }
+        }
+        collect(root)
+        val hasWatchPage = labels.any { label ->
+            label == "comments" || label.contains("comments") ||
+                label == "subscribe" || label.contains("subscribe") ||
+                label == "description" || label.contains("share") ||
+                label.contains("टिप्पण") || label.contains("सदस्यता") ||
+                label.contains("विवरण") || label.contains("शेयर") ||
+                label.contains("कमेन्ट") || label.contains("कमेंट")
+        }
+        if (!hasWatchPage) return false
+        return labels.any { label ->
+            label == "pause" || label == "pause video" || label == "pause playback" ||
+                label.contains("वीडियो रोक") || label == "रोकें" ||
+                label == "रोकिये" || label == "पॉज़"
+        }
+    }
+
+    /**
      * Performs one fail-closed Send tap only after revalidating the exact
      * visible composer, WhatsApp foreground, security gates and unique Send control.
      * A UI event or ambiguous control invalidates the attempt; this method never retries.
