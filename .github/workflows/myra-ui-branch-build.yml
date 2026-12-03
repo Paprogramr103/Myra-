@@ -124,12 +124,12 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
         with:
-          api-level: 34
+          api-level: 35
           target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -partition-size 2048
           script: |
             cd extracted-myra/Pagali-fix-ai-brain-hardening && chmod +x ./gradlew && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
