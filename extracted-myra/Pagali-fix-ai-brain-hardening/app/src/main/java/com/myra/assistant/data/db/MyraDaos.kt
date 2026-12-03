@@ -179,6 +179,9 @@ interface MissionDao {
     @Query("SELECT * FROM missions WHERE missionId = :missionId LIMIT 1")
     suspend fun getById(missionId: String): MissionEntity?
 
+    @Query("SELECT * FROM missions WHERE title = :title COLLATE NOCASE AND goal = :goal COLLATE NOCASE AND status IN ('READY', 'RUNNING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun findActiveDuplicate(title: String, goal: String): MissionEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(mission: MissionEntity)
 
