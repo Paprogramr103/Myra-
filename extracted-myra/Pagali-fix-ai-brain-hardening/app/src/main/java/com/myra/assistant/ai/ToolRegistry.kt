@@ -498,6 +498,7 @@ object ToolRegistry {
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
+            "read_recent_notifications" -> AppCommand(AppCommand.READ_RECENT_NOTIFICATIONS, mapOf("limit" to args.optString("limit", "5")))
             "manage_whatsapp_chat" -> AppCommand(AppCommand.WHATSAPP_CHAT_ACTION, mapOf("target" to args.getString("target"), "action" to args.getString("action").lowercase(), "limit" to args.optString("limit", "3")))
             "set_flashlight" -> AppCommand(if (args.getBoolean("enabled")) AppCommand.FLASHLIGHT_ON else AppCommand.FLASHLIGHT_OFF)
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
