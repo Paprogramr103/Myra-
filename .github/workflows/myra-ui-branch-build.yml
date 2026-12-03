@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - feature/maya-inspired-ui-settings
+      - fix/ai-brain-hardening
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
