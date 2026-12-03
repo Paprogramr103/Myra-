@@ -92,7 +92,6 @@ internal object MyraDatabaseEncryptionMigration {
         // produces SQLITE_NOTADB. Instead, attach the plaintext file to a new encrypted database.
         val databaseVersion = checkpointPlaintextDatabase(databaseFile)
         val escapedPath = databaseFile.absolutePath.replace("'", "''")
-        val keyHex = key.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val encrypted = CipherSQLiteDatabase.openOrCreateDatabase(
             tempFile,
             key,
