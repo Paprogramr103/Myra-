@@ -50,7 +50,7 @@ internal object MyraDatabaseEncryptionMigration {
                 if (!directory.exists() && !directory.mkdirs()) error("Could not create MYRA database directory")
             }
 
-            recoverInterruptedSwap(databaseFile, backupFile, key)
+            val restoredPlaintextBackup = recoverInterruptedSwap(databaseFile, backupFile, key)
 
             if (!databaseFile.exists() || databaseFile.length() == 0L) {
                 check(state.edit().putString(STATE_KEY, ENCRYPTED_MARKER).commit()) {
@@ -60,7 +60,9 @@ internal object MyraDatabaseEncryptionMigration {
             }
 
             // A prior launch may have completed the encrypted file swap but not its state marker.
-            if (isValidEncryptedDatabase(databaseFile, key)) {
+            // Do not try opening a just-restored plaintext backup with SQLCipher: that probe
+            // can leave the plaintext source unsuitable for the subsequent ATTACH/export.
+            if (!restoredPlaintextBackup && isValidEncryptedDatabase(databaseFile, key)) {
                 cleanupPlaintextBackup(backupFile)
                 check(state.edit().putString(STATE_KEY, ENCRYPTED_MARKER).commit()) {
                     "Could not persist MYRA database encryption state"
@@ -148,12 +150,12 @@ internal object MyraDatabaseEncryptionMigration {
         File(databaseFile.parentFile, "$DATABASE_NAME-shm").delete()
     }
 
-    private fun recoverInterruptedSwap(databaseFile: File, backupFile: File, key: ByteArray) {
-        if (!backupFile.exists()) return
+    private fun recoverInterruptedSwap(databaseFile: File, backupFile: File, key: ByteArray): Boolean {
+        if (!backupFile.exists()) return false
 
         if (databaseFile.exists() && isValidEncryptedDatabase(databaseFile, key)) {
             cleanupPlaintextBackup(backupFile)
-            return
+            return false
         }
 
         check(isValidPlaintextDatabase(backupFile)) {
@@ -165,6 +167,7 @@ internal object MyraDatabaseEncryptionMigration {
         check(backupFile.renameTo(databaseFile)) {
             "Could not restore original database after interrupted encryption swap"
         }
+        return true
     }
 
     private fun checkpointPlaintextDatabase(databaseFile: File): Int {
