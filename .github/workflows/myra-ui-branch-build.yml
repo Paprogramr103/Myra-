@@ -83,6 +83,13 @@ jobs:
           done
           exit 1
 
+      - name: Run Android lint
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
+
       - name: Build debug APK
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
