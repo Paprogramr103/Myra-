@@ -45,6 +45,7 @@ import com.myra.assistant.ui.screens.MainDashboardScreen
 import com.myra.assistant.ui.screens.ProductivityToolsScreen
 import com.myra.assistant.ui.screens.GpsMonitoringScreen
 import com.myra.assistant.ui.screens.MacroAutomationScreen
+import com.myra.assistant.ui.screens.MissionScreen
 import com.myra.assistant.ui.screens.SettingsScreen
 import com.myra.assistant.ui.theme.MyraTheme
 import com.myra.assistant.viewmodel.MainViewModel
@@ -58,6 +59,9 @@ object RouteSettings
 
 @Serializable
 object RouteMacros
+
+@Serializable
+object RouteMissions
 
 @Serializable
 object RouteDiagnostics
@@ -260,7 +264,7 @@ class MainActivity : ComponentActivity() {
                             onRejectCall = { viewModel.rejectIncomingCall() },
                             onDismissOtp = { viewModel.dismissOtpAlert() },
                             onOpenSettings = { navController.navigate(RouteSettings) },
-                            onOpenMacros = { navController.navigate(RouteMacros) },
+                            onOpenMacros = { navController.navigate(RouteMissions) },
                             onOpenDiagnostics = { navController.navigate(RouteDiagnostics) },
                             onOpenConnect = { navController.navigate(RouteConnect) },
                             onOpenScanner = { navController.navigate(RouteScanner) },
@@ -279,6 +283,14 @@ class MainActivity : ComponentActivity() {
 
                     composable<RouteProductivityTools> {
                         ProductivityToolsScreen(onBack = { navController.popBackStack() })
+                    }
+
+                    composable<RouteMissions> {
+                        MissionScreen(
+                            repository = (application as MyraApplication).myraRepository,
+                            onBack = { navController.popBackStack() },
+                            onOpenMacros = { navController.navigate(RouteMacros) },
+                        )
                     }
 
                     composable<RouteMacros> {
