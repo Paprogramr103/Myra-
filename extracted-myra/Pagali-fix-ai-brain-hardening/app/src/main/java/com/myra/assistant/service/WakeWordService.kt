@@ -151,6 +151,17 @@ class WakeWordService : Service() {
             recognizer = activeRecognizer
             activeRecognizer.setWords(false)
 
+            // The foreground service may outlive the user's microphone grant.
+            // Re-check on the worker thread immediately before opening AudioRecord.
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                shouldListen.set(false)
+                _statusNote.value = "Microphone permission is required for offline wake listening."
+                updateNotification("Wake listening paused: microphone permission is not granted.")
+                return
+            }
+
             val minimumBuffer = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
@@ -211,7 +222,11 @@ class WakeWordService : Service() {
                 }
             }
         } catch (error: Exception) {
-            if (shouldListen.get()) {
+            if (error is SecurityException) {
+                shouldListen.set(false)
+                _statusNote.value = "Microphone permission was revoked; offline wake listening is paused."
+                updateNotification("Wake listening paused: microphone permission was revoked.")
+            } else if (shouldListen.get()) {
                 _statusNote.value = "Offline wake engine could not start: ${error.message ?: error.javaClass.simpleName}"
                 updateNotification("Wake listener error. Retrying automatically...")
             }
