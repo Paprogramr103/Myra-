@@ -128,8 +128,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          disable-animations: true
-          emulator-boot-timeout: 600
+          # Avoid extra adb settings writes immediately after a slow emulator boot.
+          disable-animations: false
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -partition-size 2048
           script: |
             cd extracted-myra/Pagali-fix-ai-brain-hardening && chmod +x ./gradlew && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
