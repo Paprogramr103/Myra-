@@ -172,6 +172,24 @@ interface PendingMemoryDao {
 
 
 @Dao
+interface MissionDao {
+    @Query("SELECT * FROM missions ORDER BY updatedAt DESC, createdAt DESC")
+    fun observeAll(): Flow<List<MissionEntity>>
+
+    @Query("SELECT * FROM missions WHERE missionId = :missionId LIMIT 1")
+    suspend fun getById(missionId: String): MissionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(mission: MissionEntity)
+
+    @Query("UPDATE missions SET status = :newStatus, updatedAt = :updatedAt, lastError = :lastError WHERE missionId = :missionId AND status = :expectedStatus")
+    suspend fun transition(missionId: String, expectedStatus: String, newStatus: String, updatedAt: Long, lastError: String): Int
+
+    @Query("DELETE FROM missions WHERE missionId = :missionId AND status IN ('DRAFT', 'READY', 'COMPLETED', 'CANCELLED', 'FAILED')")
+    suspend fun deleteInactive(missionId: String): Int
+}
+
+@Dao
 interface ActionAuditDao {
     @Query("SELECT * FROM action_audit ORDER BY timestamp DESC, id DESC LIMIT 100")
     fun observeRecent(): Flow<List<ActionAuditEntity>>
