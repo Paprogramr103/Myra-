@@ -445,22 +445,34 @@ class AndroidToolsExecutor(
                         "YouTube search खुला है, लेकिन सही गाना नहीं पहचान पाई। MYRA Accessibility Service चालू रखें या गाने का नाम और कलाकार बोलकर दोबारा कोशिश करें।",
                     )
                 } else {
-                    // Selecting a result is not proof of playback. Wait for the
-                    // watch page and use only its explicit Play control if paused.
-                    var playbackStarted = false
+                    // A Play tap is only an attempt, not proof of playback.
+                    // First wait for the watch page and activate its explicit Play
+                    // control (or detect that it is already playing), then require
+                    // the player to expose a Pause control before reporting success.
+                    var playControlHandled = false
                     for (attempt in 0 until 24) {
                         delay(650L)
                         if (AccessibilityHelperService.instance?.startYouTubePlaybackIfPaused() == true) {
-                            playbackStarted = true
+                            playControlHandled = true
                             break
                         }
                     }
-                    if (playbackStarted) {
-                        ToolExecutionResult(true, "YouTube में matching गाना खोलकर Playback शुरू/चालू होने की पुष्टि मिल गई।")
+                    var playbackVerified = false
+                    if (playControlHandled) {
+                        for (attempt in 0 until 12) {
+                            delay(500L)
+                            if (AccessibilityHelperService.instance?.isYouTubePlaybackActive() == true) {
+                                playbackVerified = true
+                                break
+                            }
+                        }
+                    }
+                    if (playbackVerified) {
+                        ToolExecutionResult(true, "YouTube player में Pause control दिखाई दिया; playback की पुष्टि हुई।")
                     } else {
                         ToolExecutionResult(
                             false,
-                            "सही YouTube result खुल गया, लेकिन Playback की पुष्टि नहीं मिली। YouTube में Play दबाएँ; MYRA Accessibility Service और YouTube player controls जाँचें।",
+                            "सही YouTube result खुला, लेकिन player में चलने की स्थिति verify नहीं हुई। गाना चलने की पुष्टि नहीं है; YouTube में Play दबाएँ और player controls जाँचें।",
                         )
                     }
                 }
