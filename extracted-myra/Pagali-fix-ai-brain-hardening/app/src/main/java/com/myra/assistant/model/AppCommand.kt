@@ -22,6 +22,7 @@ data class AppCommand(
         const val WHATSAPP_MSG = "WHATSAPP_MSG"
         const val WHATSAPP_CALL = "WHATSAPP_CALL"
         const val WHATSAPP_UNREAD = "WHATSAPP_UNREAD"
+        const val READ_RECENT_NOTIFICATIONS = "READ_RECENT_NOTIFICATIONS"
         const val WHATSAPP_CHAT_ACTION = "WHATSAPP_CHAT_ACTION"
         const val SOCIAL_LIKE_POST = "SOCIAL_LIKE_POST"
         const val SOCIAL_READ_SCREEN = "SOCIAL_READ_SCREEN"
