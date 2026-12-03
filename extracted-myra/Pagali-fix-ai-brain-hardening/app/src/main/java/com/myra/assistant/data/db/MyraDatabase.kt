@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EmotionalMemoryEntity::class,
         PendingMemoryEntity::class,
         ActionAuditEntity::class,
+        MissionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class MyraDatabase : RoomDatabase() {
@@ -31,6 +32,7 @@ abstract class MyraDatabase : RoomDatabase() {
     abstract fun emotionalMemoryDao(): EmotionalMemoryDao
     abstract fun pendingMemoryDao(): PendingMemoryDao
     abstract fun actionAuditDao(): ActionAuditDao
+    abstract fun missionDao(): MissionDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -70,10 +72,20 @@ abstract class MyraDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS missions (missionId TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, goal TEXT NOT NULL, status TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, lastError TEXT NOT NULL)"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_missions_status_updatedAt ON missions(status, updatedAt)")
+            }
+        }
+
         internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
+            MIGRATION_4_5,
         )
 
         @Volatile
