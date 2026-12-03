@@ -62,7 +62,20 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { pendingReplay = null },
             title = { Text("Run this macro?") },
-            text = { Text("MYRA will open the recorded app and replay up to 30 recorded steps. Review the actions first. Do not use macros for payments, messages, calls, account changes, or other sensitive actions.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("MYRA will open the recorded app and replay up to 30 recorded steps. Review this exact list before continuing.")
+                    val steps = AccessibilityHelperService.instance?.previewMacroSteps(pendingReplay.orEmpty()).orEmpty()
+                    if (steps.isEmpty()) {
+                        Text("No preview is available. Playback is not started.")
+                    } else {
+                        steps.forEachIndexed { index, step ->
+                            Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text("Do not use macros for payments, messages, calls, account changes, or other sensitive actions.")
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     val name = pendingReplay
