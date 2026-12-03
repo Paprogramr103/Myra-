@@ -209,6 +209,30 @@ class AndroidToolsExecutor(
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
             AppCommand.OPEN_PRODUCTIVITY_TOOLS -> ToolExecutionResult(true, "MYRA Productivity workspace खोल रहा हूँ।", navigateRoute = "productivity")
             AppCommand.OPEN_GPS_MONITOR -> ToolExecutionResult(true, "MYRA GPS Monitoring स्क्रीन खोल रही हूँ। ट्रैकिंग आपकी अनुमति और Start बटन के बाद ही शुरू होगी।", navigateRoute = "gps")
+            AppCommand.CREATE_MISSION -> {
+                val title = command.params["title"].orEmpty().trim()
+                val goal = command.params["goal"].orEmpty().trim()
+                if (title.isBlank() || goal.isBlank() || title.length > 100 || goal.length > 1000) {
+                    ToolExecutionResult(false, "मिशन बनाने के लिए 1-100 अक्षर का शीर्षक और 1-1000 अक्षर का लक्ष्य बताइए।")
+                } else {
+                    val mission = myraRepo.createMission(title, goal)
+                    ToolExecutionResult(true, "मिशन सेव हो गया: ${mission.title}। स्थिति READY है। यह अभी केवल ट्रैकिंग है; फोन पर काम अपने-आप नहीं चलाएगा।")
+                }
+            }
+            AppCommand.LIST_MISSIONS -> {
+                val missions = myraRepo.missions.first().take(10)
+                if (missions.isEmpty()) ToolExecutionResult(true, "अभी कोई सेव किया हुआ मिशन नहीं है।")
+                else ToolExecutionResult(true, "आपके हाल के मिशन:\n" + missions.joinToString("\n") {
+                    "${it.title} — ${it.status} (ID: ${it.missionId})"
+                })
+            }
+            AppCommand.TRANSITION_MISSION -> {
+                val missionId = command.params["mission_id"].orEmpty()
+                val status = command.params["status"].orEmpty().uppercase()
+                val changed = myraRepo.transitionMission(missionId, status)
+                if (changed) ToolExecutionResult(true, "मिशन की स्थिति ${status} कर दी गई। ध्यान दें: यह केवल स्थिति अपडेट है, वास्तविक फोन-कार्य execute नहीं हुआ।")
+                else ToolExecutionResult(false, "मिशन नहीं बदला। ID जाँचें और मान्य स्थिति क्रम का उपयोग करें; कोई फोन-कार्य execute नहीं हुआ।")
+            }
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
                 val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
