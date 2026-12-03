@@ -100,7 +100,7 @@ These filenames show bundled models/assets, not their exact runtime accuracy or 
 | Camera vision | `ui/screens/CameraVisionScreen.kt` | **Present / device test required.** |
 | Barcode / QR | `ui/screens/BarcodeScannerScreen.kt` | **Present / device test required.** |
 | Calls / SMS / WhatsApp | `system/AndroidToolsExecutor.kt`, `ai/ToolRegistry.kt` | **Partial.** Safe call/SMS/WhatsApp handoffs exist; WhatsApp call start remains user-controlled. |
-| Dual-SIM routing | No explicit SIM-selection implementation found in inspected executor/registry | **Missing.** |
+| Dual-SIM routing | AndroidToolsExecutor.kt exposes optional sim_slot (1/2), maps active SubscriptionInfo to a call-capable PhoneAccountHandle, and passes the account to Android ACTION_CALL/ACTION_DIAL. Missing permission/account fails closed without placing a call. | **Implemented in source; carrier/OEM/dual-SIM physical-device verification still required.** |
 | Accessibility screen control | `service/AccessibilityHelperService.kt`, `system/AndroidToolsExecutor.kt` | **Partial.** Visible text click/type/scroll and guarded WhatsApp/YouTube actions exist. |
 | Macro recorder/replay | `service/AccessibilityHelperService.kt`, `ui/screens/MacroAutomationScreen.kt` | **Partial implementation present.** Up to 10 private macros and 30 steps each; records visible text clicks, scrolling and Back, omits text entry, blocks sensitive/consequential labels and financial apps, and binds replay to the original foreground package. No detailed per-step review screen or dedicated macro replay test suite was found; physical-device validation required. |
 | PC Companion / MYRA Connect | `network/PcCompanionServer.kt`, `network/MyraConnectManager.kt`, companion services | **Partial / security review required.** Local TCP + WebSocket and six-digit PIN lockout are present. Follow-up hardening now makes server startup atomic (prevents concurrent duplicate starts) and PIN rotation revokes all active PC sessions and clears the authenticated-client list. The server still uses `ws://`/plain TCP rather than TLS; do not describe the transport as encrypted or use on untrusted Wi-Fi. PC interoperability and pairing lifecycle need end-to-end tests. |
@@ -128,7 +128,7 @@ These filenames show bundled models/assets, not their exact runtime accuracy or 
 ### Phase 2 — Voice and device intelligence
 1. Opt-in Voice Guardian using a compatible licensed speaker-verification model; separate liveness/spoof checks from ordinary voice matching.
 2. VAD/AEC evaluation and audio-route tests; preserve existing MYRA audio implementation unless measured tests prove a change is needed.
-3. Dual-SIM call selection through supported Android APIs and user choice.
+3. Dual-SIM call selection is already implemented in the current source through supported Android APIs; validate SIM 1/SIM 2 and default-SIM behavior on physical devices rather than adding a duplicate implementation.
 4. Reminder/calendar integration with clear permissions and user-visible scheduling controls.
 
 ### Phase 3 — Optional advanced integrations
@@ -167,3 +167,11 @@ The 2026-12-03 CI unit/Robolectric tests passed on the reviewed revision. A late
 
 ### Open security issue
 The PC Companion server currently accepts plain local HTTP/WebSocket traffic. Its six-digit PIN and session messages are not protected by TLS. Until a certificate/trust model is implemented and tested, treat it as trusted-LAN-only and do not claim encrypted transport.
+
+## 7. Follow-up hardening — 2026-12-03
+
+- Corrected the Dual-SIM assessment: optional `sim_slot` validation and Android `SubscriptionManager` → `PhoneAccountHandle` selection already exist in `AndroidToolsExecutor.kt`. A requested SIM that cannot be resolved fails closed and does not place a call. The remaining work is real-device/carrier validation, not another parallel SIM implementation.
+- Fixed a PC Companion lifecycle race in `PcCompanionServer.kt`: a stop issued while the background thread is binding its socket could previously leave a listener alive after stop. Server generations and a lifecycle lock now prevent a cancelled startup from publishing a listener, and an older server thread cannot clear a newer listener during rapid stop/restart.
+- Added a regression test for stop-during-start followed by restart in `CompanionNetworkAndSecurityTest.kt`.
+- **Not marked fixed:** PC Companion still uses plain HTTP/`ws://`. TLS requires a deliberate certificate provisioning and desktop trust/pairing design; silently adding a self-signed certificate would not provide a trustworthy browser connection. Keep PC Companion on a trusted LAN only until that end-to-end design is implemented and tested.
+- **Not marked fixed:** Voice Guardian still has no compatible speaker-verification model/runtime bundled. The Maya reference audit explicitly indicates its speaker models are downloaded from a private server and are not bundled in the reference APK. Do not copy those assets or substitute VAD for identity verification. A properly licensed model, opt-in enrollment flow, anti-spoofing policy, and on-device tests are prerequisites.
