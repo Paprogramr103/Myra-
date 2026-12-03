@@ -58,5 +58,8 @@ data class AppCommand(
         const val COPY_TO_CLIPBOARD = "COPY_TO_CLIPBOARD"
         const val OPEN_PRODUCTIVITY_TOOLS = "OPEN_PRODUCTIVITY_TOOLS"
         const val OPEN_GPS_MONITOR = "OPEN_GPS_MONITOR"
+        const val CREATE_MISSION = "CREATE_MISSION"
+        const val LIST_MISSIONS = "LIST_MISSIONS"
+        const val TRANSITION_MISSION = "TRANSITION_MISSION"
     }
 }
