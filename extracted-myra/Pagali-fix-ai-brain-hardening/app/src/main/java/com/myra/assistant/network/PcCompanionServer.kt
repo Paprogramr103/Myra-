@@ -20,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 data class PcCompanionState(
     val isRunning: Boolean = false,
@@ -41,6 +42,10 @@ class PcCompanionServer(
     private val onStatusLog: (String, String) -> Unit,
 ) {
     private val running = AtomicBoolean(false)
+    private val serverGeneration = AtomicLong(0L)
+    private val serverLifecycleLock = Any()
+
+    @Volatile
     private var serverSocket: ServerSocket? = null
     private val executor = Executors.newCachedThreadPool()
     private val clients = CopyOnWriteArrayList<ClientSession>()
@@ -69,26 +74,35 @@ class PcCompanionServer(
 
     fun start(port: Int = 8765) {
         if (!running.compareAndSet(false, true)) return
+        val generation = serverGeneration.incrementAndGet()
         currentPin = PairingCrypto.generateSixDigitPin()
         failedAttempts.clear()
-        running.set(true)
 
         executor.execute {
+            var localServer: ServerSocket? = null
             try {
                 val ip = PairingCrypto.getLocalWifiIpAddress()
                 val bindAddress = runCatching { InetAddress.getByName(ip) }.getOrElse { InetAddress.getLoopbackAddress() }
-                val ss = ServerSocket(port, 50, bindAddress)
-                serverSocket = ss
-                _state.value = PcCompanionState(
-                    isRunning = true,
-                    hostIp = ip,
-                    port = ss.localPort,
-                    pairingPin = currentPin,
-                )
-                onStatusLog("INFO", "PC Companion listening at http://$ip:${ss.localPort} (ws://$ip:${ss.localPort}/ws)")
+                localServer = ServerSocket(port, 50, bindAddress)
+                synchronized(serverLifecycleLock) {
+                    // stop() may run while the socket is being created. Never publish a
+                    // listener for a generation that has already been cancelled.
+                    if (!running.get() || serverGeneration.get() != generation) {
+                        runCatching { localServer?.close() }
+                        return@execute
+                    }
+                    serverSocket = localServer
+                    _state.value = PcCompanionState(
+                        isRunning = true,
+                        hostIp = ip,
+                        port = localServer!!.localPort,
+                        pairingPin = currentPin,
+                    )
+                }
+                onStatusLog("INFO", "PC Companion listening at http://$ip:${localServer!!.localPort} (ws://$ip:${localServer!!.localPort}/ws)")
 
-                while (running.get() && !ss.isClosed) {
-                    val socket = ss.accept()
+                while (running.get() && serverGeneration.get() == generation && !localServer!!.isClosed) {
+                    val socket = localServer!!.accept()
                     if (activeConnections.incrementAndGet() > MAX_ACTIVE_CONNECTIONS) {
                         activeConnections.decrementAndGet()
                         runCatching { socket.close() }
@@ -103,23 +117,33 @@ class PcCompanionServer(
                     }
                 }
             } catch (e: Exception) {
-                if (running.get()) {
+                if (running.get() && serverGeneration.get() == generation) {
                     onStatusLog("ERROR", "PC Companion server error: ${e.message}")
                 }
             } finally {
-                running.set(false)
-                _state.value = _state.value.copy(isRunning = false, authenticatedClients = emptyList())
+                runCatching { localServer?.close() }
+                synchronized(serverLifecycleLock) {
+                    // An older server thread must never clear a newer server instance.
+                    if (serverGeneration.get() == generation) {
+                        if (serverSocket === localServer) serverSocket = null
+                        running.set(false)
+                        _state.value = _state.value.copy(isRunning = false, authenticatedClients = emptyList())
+                    }
+                }
             }
         }
     }
 
     fun stop() {
-        running.set(false)
+        synchronized(serverLifecycleLock) {
+            running.set(false)
+            serverGeneration.incrementAndGet()
+            runCatching { serverSocket?.close() }
+            serverSocket = null
+            _state.value = _state.value.copy(isRunning = false, authenticatedClients = emptyList())
+        }
         clients.forEach { runCatching { it.socket.close() } }
         clients.clear()
-        runCatching { serverSocket?.close() }
-        serverSocket = null
-        _state.value = _state.value.copy(isRunning = false, authenticatedClients = emptyList())
     }
 
     fun broadcastJson(type: String, data: JSONObject): Int {
