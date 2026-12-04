@@ -4,18 +4,8 @@ name: MYRA UI branch build
 # Re-run full verification after database migration recovery hardening.
 
 on:
-  push:
-    branches:
-      - feature/maya-inspired-ui-settings
-      - fix/ai-brain-hardening
-      - feature/voice-guardian
-    paths:
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
-      - '.github/workflows/myra-ui-branch-build.yml'
+  # Deliberately manual: feature commits must not trigger builds.
+  # Run this workflow once after the complete feature batch is ready.
   workflow_dispatch:
     inputs:
       run_final_device_verification:
@@ -104,7 +94,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/voice-guardian') }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -123,7 +113,7 @@ jobs:
 
       - name: Run Android instrumentation tests
         # Run only during the explicitly requested final verification.
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/voice-guardian') }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -140,7 +130,7 @@ jobs:
           script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Upload debug APK
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/voice-guardian') }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-ui-preview-debug-apk
