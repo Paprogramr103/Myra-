@@ -18,6 +18,8 @@ data class AppCommand(
         const val REJECT_INCOMING_CALL = "REJECT_INCOMING_CALL"
         const val PRIME_CALL = "PRIME_CALL"
         const val SMS = "SMS"
+        const val EMAIL_DRAFT = "EMAIL_DRAFT"
+        const val OPEN_EMAIL_INBOX = "OPEN_EMAIL_INBOX"
         const val PRIME_MSG = "PRIME_MSG"
         const val WHATSAPP_MSG = "WHATSAPP_MSG"
         const val WHATSAPP_CALL = "WHATSAPP_CALL"
