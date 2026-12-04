@@ -3,6 +3,7 @@ package com.myra.assistant.ai
 import com.myra.assistant.model.AppCommand
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.OffsetDateTime
 
 data class ToolDefinition(
     val name: String,
@@ -276,6 +277,19 @@ object ToolRegistry {
             commandType = AppCommand.SEND_SOS_ALERT,
         ),
         ToolDefinition(
+            name = "create_calendar_event",
+            description = "Open a calendar event draft for the user to review and save. Require an event title and explicit start/end date-times in ISO-8601 format including UTC offset, for example 2027-01-05T14:00:00+05:30. If timezone is unknown, ask the user instead of guessing. Optional description and location may be included. Never claim the event is saved; the user must review and tap Save in their calendar app.",
+            commandType = AppCommand.CREATE_CALENDAR_EVENT,
+            parameters = mapOf(
+                "title" to ("STRING" to "Event title, 1 to 120 characters"),
+                "start_time" to ("STRING" to "ISO-8601 start date-time including UTC offset"),
+                "end_time" to ("STRING" to "ISO-8601 end date-time including UTC offset"),
+                "description" to ("STRING" to "Optional event description, maximum 2000 characters"),
+                "location" to ("STRING" to "Optional event location, maximum 200 characters"),
+            ),
+            requiredParams = listOf("title", "start_time", "end_time"),
+        ),
+        ToolDefinition(
             name = "set_alarm",
             description = "Open Android Clock alarm setup for a requested local hour and minute. The user reviews and saves the alarm in Clock; never claim it is saved merely because setup opened.",
             commandType = AppCommand.SET_ALARM,
@@ -534,6 +548,19 @@ object ToolRegistry {
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
             }
+            "create_calendar_event" -> {
+                val title = args.optString("title").trim()
+                if (title.isBlank() || title.length > 120) return "Event title must contain 1 to 120 characters."
+                if (args.optString("description").length > 2000) return "Event description is too long."
+                if (args.optString("location").length > 200) return "Event location is too long."
+                val start = runCatching { OffsetDateTime.parse(args.optString("start_time")).toInstant().toEpochMilli() }.getOrNull()
+                    ?: return "start_time must be ISO-8601 with an explicit UTC offset."
+                val end = runCatching { OffsetDateTime.parse(args.optString("end_time")).toInstant().toEpochMilli() }.getOrNull()
+                    ?: return "end_time must be ISO-8601 with an explicit UTC offset."
+                if (start < System.currentTimeMillis() - 60_000L || end <= start) {
+                    return "Calendar event must have a future start time and an end time after its start."
+                }
+            }
             "set_alarm" -> {
                 if (args.optString("hour").toIntOrNull()?.let { it in 0..23 } != true) return "Argument 'hour' must be 0..23."
                 if (args.optString("minute").toIntOrNull()?.let { it in 0..59 } != true) return "Argument 'minute' must be 0..59."
@@ -621,6 +648,13 @@ object ToolRegistry {
             "open_barcode_scanner" -> AppCommand(AppCommand.SCAN_BARCODE)
             "open_creative_studio" -> AppCommand(AppCommand.CREATIVE_STUDIO, mapOf("mode" to args.optString("mode", "CREATE"), "prompt" to args.getString("prompt")))
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
+            "create_calendar_event" -> AppCommand(AppCommand.CREATE_CALENDAR_EVENT, buildMap {
+                put("title", args.getString("title").trim())
+                put("start_time", args.getString("start_time"))
+                put("end_time", args.getString("end_time"))
+                if (args.has("description")) put("description", args.optString("description"))
+                if (args.has("location")) put("location", args.optString("location"))
+            })
             "set_alarm" -> AppCommand(AppCommand.SET_ALARM, buildMap {
                 put("hour", args.getString("hour"))
                 put("minute", args.getString("minute"))
