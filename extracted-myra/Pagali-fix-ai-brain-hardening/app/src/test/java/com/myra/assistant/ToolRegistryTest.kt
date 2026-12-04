@@ -373,4 +373,30 @@ class ToolRegistryTest {
         assertEquals("weekly", weekly?.params?.get("repeat"))
     }
 
+    @Test
+    fun `validates and maps calendar event drafts`() {
+        val missingOffset = JSONObject()
+            .put("title", "Doctor appointment")
+            .put("start_time", "2027-01-05T14:00:00")
+            .put("end_time", "2027-01-05T15:00:00+05:30")
+        assertNotNull(ToolRegistry.validationError("create_calendar_event", missingOffset))
+
+        val reversed = JSONObject()
+            .put("title", "Meeting")
+            .put("start_time", "2027-01-05T15:00:00+05:30")
+            .put("end_time", "2027-01-05T14:00:00+05:30")
+        assertNotNull(ToolRegistry.validationError("create_calendar_event", reversed))
+
+        val valid = JSONObject()
+            .put("title", "Doctor appointment")
+            .put("start_time", "2027-01-05T14:00:00+05:30")
+            .put("end_time", "2027-01-05T15:00:00+05:30")
+            .put("location", "Clinic")
+        assertNull(ToolRegistry.validationError("create_calendar_event", valid))
+        val command = ToolRegistry.toAppCommand("create_calendar_event", valid)
+        assertEquals(AppCommand.CREATE_CALENDAR_EVENT, command?.type)
+        assertEquals("Doctor appointment", command?.params?.get("title"))
+        assertEquals("Clinic", command?.params?.get("location"))
+    }
+
 }
