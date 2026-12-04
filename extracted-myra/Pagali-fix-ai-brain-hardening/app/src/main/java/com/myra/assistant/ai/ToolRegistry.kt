@@ -529,7 +529,7 @@ object ToolRegistry {
                 val subject = args.optString("subject")
                 val body = args.optString("body")
                 if (recipient.length > 254 || (recipient.isNotEmpty() &&
-                    !Regex("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}$", RegexOption.IGNORE_CASE).matches(recipient))
+                    !Regex("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$", RegexOption.IGNORE_CASE).matches(recipient))
                 ) return "Recipient must be a valid email address."
                 if (subject.length > 180) return "Email subject is too long."
                 if (body.isBlank() || body.length > 8000) return "Email body must contain 1 to 8000 characters."
