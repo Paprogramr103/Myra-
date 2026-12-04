@@ -30,6 +30,9 @@ class SecureSettingsRepository(context: Context) {
     val isSecureStorageAvailable: Boolean get() = secureStorageOperational
     private val prefs: SharedPreferences
     private val securePrefs: SharedPreferences?
+    // This non-secret control bit remains readable if Keystore-backed storage later fails.
+    private val voiceGuardianControlPrefs =
+        appContext.getSharedPreferences(PREFS_NAME_FALLBACK, Context.MODE_PRIVATE)
 
     init {
         val encryptedPrefsCandidate = runCatching {
@@ -45,7 +48,7 @@ class SecureSettingsRepository(context: Context) {
             )
         }.getOrNull()
 
-        val fallbackPrefs = appContext.getSharedPreferences(PREFS_NAME_FALLBACK, Context.MODE_PRIVATE)
+        val fallbackPrefs = voiceGuardianControlPrefs
         val usableEncryptedPrefs = encryptedPrefsCandidate?.takeIf { candidate ->
             runCatching { migrateLegacyNonSecretPreferences(candidate, fallbackPrefs) }.isSuccess
         }
@@ -186,25 +189,33 @@ class SecureSettingsRepository(context: Context) {
     fun getVoiceGuardianProfile(): String = getSecureString(KEY_VOICE_GUARDIAN_PROFILE)
 
     fun setVoiceGuardianEnabled(enabled: Boolean): Boolean {
-        val store = securePrefs?.takeIf { secureStorageOperational } ?: return false
-        if (enabled && getVoiceGuardianProfile().isBlank()) return false
+        // A non-secret ON/OFF bit is mirrored to fallback prefs so the app can
+        // still fail closed if encrypted storage becomes unreadable later.
+        if (enabled && (!secureStorageOperational || getVoiceGuardianProfile().isBlank())) return false
         val saved = runCatching {
-            store.edit().putBoolean(KEY_VOICE_GUARDIAN_ENABLED, enabled).commit()
+            voiceGuardianControlPrefs.edit().putBoolean(KEY_VOICE_GUARDIAN_ENABLED, enabled).commit()
         }.getOrDefault(false)
-        if (!saved) secureStorageOperational = false
         _settings.value = readSettings()
         return saved
     }
 
     fun clearVoiceGuardianProfile(): Boolean {
         val store = securePrefs ?: return false
-        val cleared = runCatching {
-            store.edit().remove(KEY_VOICE_GUARDIAN_PROFILE)
-                .putBoolean(KEY_VOICE_GUARDIAN_ENABLED, false).commit()
+        val profileCleared = runCatching {
+            store.edit().remove(KEY_VOICE_GUARDIAN_PROFILE).commit()
         }.getOrDefault(false)
-        if (!cleared) secureStorageOperational = false
+        if (!profileCleared) {
+            secureStorageOperational = false
+            _settings.value = readSettings()
+            return false
+        }
+        // Keep Guardian ON if turning it off cannot be durably recorded. With the
+        // profile gone, the command gate will reject all voice actions.
+        val disabled = runCatching {
+            voiceGuardianControlPrefs.edit().putBoolean(KEY_VOICE_GUARDIAN_ENABLED, false).commit()
+        }.getOrDefault(false)
         _settings.value = readSettings()
-        return cleared
+        return disabled
     }
 
     fun addPrimeContact(name: String, number: String) {
@@ -316,9 +327,11 @@ class SecureSettingsRepository(context: Context) {
             overlayEnabled = prefs.getBoolean(KEY_OVERLAY_ENABLED, false),
             callMonitorEnabled = prefs.getBoolean(KEY_CALL_MONITOR_ENABLED, false),
             pcCompanionPort = prefs.getInt(KEY_PC_COMPANION_PORT, 8765),
-            voiceGuardianEnabled = secureStorageOperational &&
-                runCatching { securePrefs?.getBoolean(KEY_VOICE_GUARDIAN_ENABLED, false) == true }.getOrDefault(false) &&
-                getSecureString(KEY_VOICE_GUARDIAN_PROFILE).isNotBlank(),
+            // If the control preference cannot be read, default to ON (fail closed).
+            // Without a readable encrypted profile, authorizeVoiceAction will reject.
+            voiceGuardianEnabled = runCatching {
+                voiceGuardianControlPrefs.getBoolean(KEY_VOICE_GUARDIAN_ENABLED, false)
+            }.getOrDefault(true),
             voiceGuardianEnrolled = getSecureString(KEY_VOICE_GUARDIAN_PROFILE).isNotBlank(),
         )
     }
