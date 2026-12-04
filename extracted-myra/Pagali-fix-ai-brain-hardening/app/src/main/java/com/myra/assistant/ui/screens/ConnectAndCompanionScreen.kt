@@ -125,7 +125,7 @@ fun ConnectAndCompanionScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Column {
                                     Text("PC COMPANION SERVER", style = MaterialTheme.typography.titleMedium, color = MyraTextPrimary)
-                                    Text("LAN HTTP + WebSocket (PIN Auth)", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+                                    Text("LAN HTTP + WebSocket • PIN Auth • No TLS", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
                                 }
                             }
                             Switch(
@@ -147,6 +147,11 @@ fun ConnectAndCompanionScreen(
                                 "WebSocket: ws://${pcState.hostIp}:${pcState.port}/ws",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MyraTextSecondary,
+                            )
+                            Text(
+                                "Security warning: this connection is not encrypted (HTTP/WS). Use only on a trusted private Wi-Fi network. Anyone able to monitor that network may read traffic. Do not use public Wi-Fi or send sensitive commands.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MyraRed,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
