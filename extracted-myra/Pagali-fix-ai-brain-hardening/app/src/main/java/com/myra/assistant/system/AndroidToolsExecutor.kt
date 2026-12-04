@@ -233,6 +233,38 @@ class AndroidToolsExecutor(
                 if (changed) ToolExecutionResult(true, "मिशन की स्थिति ${status} कर दी गई। ध्यान दें: यह केवल स्थिति अपडेट है, वास्तविक फोन-कार्य execute नहीं हुआ।")
                 else ToolExecutionResult(false, "मिशन नहीं बदला। ID जाँचें और मान्य स्थिति क्रम का उपयोग करें; कोई फोन-कार्य execute नहीं हुआ।")
             }
+            AppCommand.OPEN_EMAIL_INBOX -> withContext(Dispatchers.Main) {
+                runCatching {
+                    val intent = Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_APP_EMAIL)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    ToolExecutionResult(true, "ईमेल ऐप खोला गया। MYRA ने कोई ईमेल नहीं पढ़ा या भेजा।")
+                }.getOrElse {
+                    ToolExecutionResult(false, "इस फोन में कोई समर्थित ईमेल ऐप नहीं मिला।")
+                }
+            }
+            AppCommand.EMAIL_DRAFT -> withContext(Dispatchers.Main) {
+                val recipient = command.params["recipient"].orEmpty().trim()
+                val subject = command.params["subject"].orEmpty().take(180)
+                val body = command.params["body"].orEmpty().take(8000)
+                if (body.isBlank()) {
+                    ToolExecutionResult(false, "ईमेल का संदेश खाली है; कोई ड्राफ्ट नहीं खोला गया।")
+                } else {
+                    runCatching {
+                        val mailUri = Uri.parse(if (recipient.isBlank()) "mailto:" else "mailto:${Uri.encode(recipient)}")
+                        val intent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+                            if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+                            putExtra(Intent.EXTRA_TEXT, body)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                        ToolExecutionResult(true, "ईमेल ड्राफ्ट तैयार है। भेजने से पहले प्राप्तकर्ता, विषय और संदेश जाँचें; Send आपको स्वयं दबाना है।")
+                    }.getOrElse {
+                        ToolExecutionResult(false, "ईमेल ड्राफ्ट नहीं खुल सका। इस फोन में mailto समर्थित ईमेल ऐप उपलब्ध नहीं है।")
+                    }
+                }
+            }
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
                 val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
