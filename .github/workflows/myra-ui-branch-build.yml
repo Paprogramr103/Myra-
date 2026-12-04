@@ -4,12 +4,16 @@ name: MYRA UI branch build
 # Re-run full verification after database migration recovery hardening.
 
 on:
-  # Deliberately manual: feature commits must not trigger builds.
-  # Run this workflow once after the complete feature batch is ready.
+  # Build and publish the debug APK whenever the completed feature branch changes.
+  push:
+    branches: [feature/voice-guardian]
+    paths:
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
+      - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
     inputs:
       run_final_device_verification:
-        description: 'Run the final APK build and emulator tests after all feature work is complete'
+        description: 'Also run the slower Android emulator instrumentation tests'
         required: false
         default: false
         type: boolean
@@ -94,7 +98,6 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -130,7 +133,6 @@ jobs:
           script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Upload debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-ui-preview-debug-apk
