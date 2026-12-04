@@ -1,6 +1,7 @@
 package com.myra.assistant.system
 
 import com.myra.assistant.ai.PlanningResearchEngine
+import com.myra.assistant.ai.WhatsAppSelectors
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -997,8 +998,8 @@ class AndroidToolsExecutor(
 
         // Normalize spoken honorifics and punctuation, but require complete name tokens.
         // Prefix matches can select a different person (for example Raj -> Rajesh).
-        if (!com.myra.assistant.ai.WhatsAppSelectors.matchesContactName(target, target)) return null
-        val wantedTokens = WhatsAppSelectors.normalize(target).split(" ").filter { it.isNotBlank() }
+        val wantedTokens = WhatsAppSelectors.contactSearchTokens(target)
+        if (wantedTokens.isEmpty()) return null
         fun matchesName(name: String): Boolean =
             WhatsAppSelectors.matchesContactName(name, target)
 
