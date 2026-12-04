@@ -229,7 +229,7 @@ class MainActivity : ComponentActivity() {
                             else -> {
                                 if (target.startsWith("creative|")) {
                                     val parts = target.split("|", limit = 3)
-                                    val mode = parts.getOrNull(1)?.takeIf { it in setOf("GREETING", "CREATE", "ENHANCE", "CREATE") } ?: "SKETCH"
+                                    val mode = parts.getOrNull(1)?.takeIf { it in setOf("GREETING", "CREATE", "ENHANCE", "SKETCH") } ?: "SKETCH"
                                     val prompt = android.net.Uri.decode(parts.getOrNull(2).orEmpty())
                                     navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
                                 } else when (target) {
