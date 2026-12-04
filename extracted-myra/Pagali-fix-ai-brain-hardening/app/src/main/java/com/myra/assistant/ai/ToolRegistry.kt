@@ -28,6 +28,13 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "control_media",
+            description = "Control the currently active Android media session in any supported media app. Actions: play, pause, next, previous, stop. Requires MYRA Notification Access so Android can expose media sessions. Select only one unambiguous active/paused session; verify playback state after play/pause/stop and metadata change after next/previous. Never claim a track changed if it cannot be verified.",
+            commandType = AppCommand.MEDIA_CONTROL,
+            parameters = mapOf("action" to ("STRING" to "One of: play, pause, next, previous, stop")),
+            requiredParams = listOf("action"),
+        ),
+        ToolDefinition(
             name = "open_app",
             description = "Open an installed Android application by its name (e.g. YouTube, WhatsApp, Maps, Spotify).",
             commandType = AppCommand.OPEN_APP,
@@ -486,6 +493,9 @@ object ToolRegistry {
                     return "Argument 'limit' must be from 1 to 10."
                 }
             }
+            "control_media" -> if (args.optString("action").lowercase() !in setOf("play", "pause", "next", "previous", "stop")) {
+                return "Argument 'action' must be play, pause, next, previous, or stop."
+            }
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
@@ -585,6 +595,7 @@ object ToolRegistry {
         if (validationError(functionName, args) != null) return null
         return when (functionName) {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
+            "control_media" -> AppCommand(AppCommand.MEDIA_CONTROL, mapOf("action" to args.getString("action").lowercase()))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "like_visible_social_post" -> AppCommand(AppCommand.SOCIAL_LIKE_POST)
             "send_social_message" -> AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
