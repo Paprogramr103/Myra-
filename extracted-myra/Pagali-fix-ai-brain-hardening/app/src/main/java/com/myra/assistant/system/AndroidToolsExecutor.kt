@@ -995,18 +995,12 @@ class AndroidToolsExecutor(
             return target to digitsOnly
         }
 
-        // Voice recognition often adds conversational particles/honorifics.
-        // Normalize spelling and punctuation, but never guess between two people.
-        fun nameTokens(value: String): List<String> = value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .split(Regex("\\s+"))
-            .filter { it.isNotBlank() && it !in setOf("ji", "jee", "mr", "mrs", "ms", "shri", "smt", "ko", "ka", "ki", "ke", "please", "जी", "श्री", "श्रीमती", "को", "का", "की", "के") }
-        val wantedTokens = nameTokens(target)
-        if (wantedTokens.isEmpty()) return null
-        fun matchesName(name: String): Boolean {
-            val actualTokens = nameTokens(name)
-            return actualTokens.isNotEmpty() && wantedTokens.all { wanted -> actualTokens.any { actual -> actual == wanted || actual.startsWith(wanted) } }
-        }
+        // Normalize spoken honorifics and punctuation, but require complete name tokens.
+        // Prefix matches can select a different person (for example Raj -> Rajesh).
+        if (!com.myra.assistant.ai.WhatsAppSelectors.matchesContactName(target, target)) return null
+        val wantedTokens = WhatsAppSelectors.normalize(target).split(" ").filter { it.isNotBlank() }
+        fun matchesName(name: String): Boolean =
+            WhatsAppSelectors.matchesContactName(name, target)
 
         val primeMatches = settingsRepo.getPrimeContacts()
             .filter { matchesName(it.name) }
