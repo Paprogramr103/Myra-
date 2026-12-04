@@ -103,10 +103,18 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         if (uri != null) status = runCatching { writePptx(context, uri, exportTitle, exportText); "PPTX प्रस्तुति बनाई गई।" }.getOrElse { "PPTX नहीं बन पाया: ${it.message}" }
     }
     val pdfReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) status = runCatching { readPdfInfo(context, uri) }.getOrElse { "PDF पढ़ नहीं पाया: ${it.message}" }
+        if (uri != null) {
+            selectedPdfUri = uri
+            loadPdfPage(uri, 0)
+        }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) status = runCatching { describeFile(context, uri) }.getOrElse { "फ़ाइल नहीं खुली: ${it.message}" }
+        if (uri != null) {
+            selectedFileUri = uri
+            status = runCatching { describeFile(context, uri) }.getOrElse { "फ़ाइल नहीं खुली: ${it.message}" }
+            selectedFileName = runCatching { displayName(context, uri) }.getOrDefault("")
+            renameValue = selectedFileName
+        }
     }
     val textFileSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) status = runCatching {
@@ -117,7 +125,8 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            status = "चुना गया फ़ोल्डर: ${uri}"
+            destinationFolderUri = uri
+            status = "Move के लिए गंतव्य फ़ोल्डर चुना गया।"
         }
     }
 
@@ -160,7 +169,17 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PDF Reader और Creator", style = MaterialTheme.typography.titleLarge)
-                Button(onClick = { pdfReader.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) { Text("PDF खोलें और पेज जानकारी पढ़ें") }
+                Button(onClick = { pdfReader.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) { Text("PDF खोलें और पेज-दर-पेज पढ़ें") }
+                if (pdfPageCount > 0 && pdfPageBitmap != null) {
+                    Text("पेज ${pdfPageIndex + 1} / $pdfPageCount", style = MaterialTheme.typography.titleMedium)
+                    Image(bitmap = pdfPageBitmap!!.asImageBitmap(), contentDescription = "PDF पेज ${pdfPageIndex + 1}", modifier = Modifier.fillMaxWidth().height(360.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { selectedPdfUri?.let { loadPdfPage(it, (pdfPageIndex - 1).coerceAtLeast(0)) } }, enabled = pdfPageIndex > 0) { Text("पिछला पेज") }
+                        Button(onClick = { selectedPdfUri?.let { loadPdfPage(it, (pdfPageIndex + 1).coerceAtMost(pdfPageCount - 1)) } }, enabled = pdfPageIndex < pdfPageCount - 1) { Text("अगला पेज") }
+                    }
+                    Text("Hindi + English OCR", style = MaterialTheme.typography.titleSmall)
+                    Text(pdfOcrText.ifBlank { "इस पेज पर पढ़ने योग्य टेक्स्ट नहीं मिला।" }, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(value = exportTitle, onValueChange = { exportTitle = it.take(120) }, label = { Text("PDF शीर्षक") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = exportText, onValueChange = { exportText = it.take(30000) }, label = { Text("PDF सामग्री") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
                 Button(onClick = {
@@ -173,7 +192,7 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PPT Creator", style = MaterialTheme.typography.titleLarge)
-                Text("शीर्षक और सामग्री से एक editable PowerPoint (.pptx) फ़ाइल बनाई जाएगी।")
+                Text("लंबी सामग्री को अपने-आप कई स्लाइड में बाँटकर editable PowerPoint (.pptx) बनाया जाएगा।")
                 Button(onClick = {
                     if (exportText.isBlank()) status = "PPT बनाने के लिए सामग्री लिखें।"
                     else pptCreator.launch(safeFileName(exportTitle) + ".pptx")
