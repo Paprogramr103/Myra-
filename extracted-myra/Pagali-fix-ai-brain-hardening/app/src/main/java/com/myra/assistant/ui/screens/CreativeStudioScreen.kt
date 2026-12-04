@@ -57,7 +57,7 @@ fun CreativeStudioScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf(StudioMode.ENHANCE) }
+    var mode by remember(initialMode) { mutableStateOf(when (initialMode.uppercase()) { "GREETING" -> StudioMode.GREETING; "ENHANCE" -> StudioMode.ENHANCE; "CREATE" -> StudioMode.CREATE; else -> StudioMode.SKETCH }) }
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var result by remember { mutableStateOf<Bitmap?>(null) }
     var greeting by remember { mutableStateOf("आपका दिन खुशियों से भरा रहे!") }
