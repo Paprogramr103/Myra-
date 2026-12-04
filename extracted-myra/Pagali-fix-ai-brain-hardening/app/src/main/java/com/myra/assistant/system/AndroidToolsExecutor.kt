@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -204,6 +205,13 @@ class AndroidToolsExecutor(
                 navigateRoute = "scanner",
             )
             AppCommand.SEND_SOS_ALERT -> sendSosAlert()
+            AppCommand.CREATE_CALENDAR_EVENT -> createCalendarEvent(
+                command.params["title"].orEmpty(),
+                command.params["start_time"].orEmpty(),
+                command.params["end_time"].orEmpty(),
+                command.params["description"].orEmpty(),
+                command.params["location"].orEmpty(),
+            )
             AppCommand.SET_ALARM -> setAlarm(command.params["hour"]?.toIntOrNull() ?: -1, command.params["minute"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
@@ -326,6 +334,49 @@ class AndroidToolsExecutor(
         }
     }
 
+
+    private suspend fun createCalendarEvent(
+        title: String,
+        startTime: String,
+        endTime: String,
+        description: String,
+        location: String,
+    ): ToolExecutionResult {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank() || cleanTitle.length > 120 ||
+            description.length > 2000 || location.length > 200
+        ) return ToolExecutionResult(false, "Calendar event details are invalid.")
+        val startMillis = runCatching {
+            java.time.OffsetDateTime.parse(startTime).toInstant().toEpochMilli()
+        }.getOrNull() ?: return ToolExecutionResult(false, "Start time must include a valid ISO-8601 UTC offset.")
+        val endMillis = runCatching {
+            java.time.OffsetDateTime.parse(endTime).toInstant().toEpochMilli()
+        }.getOrNull() ?: return ToolExecutionResult(false, "End time must include a valid ISO-8601 UTC offset.")
+        if (startMillis < System.currentTimeMillis() - 60_000L || endMillis <= startMillis) {
+            return ToolExecutionResult(false, "Calendar event needs a future start and an end after the start.")
+        }
+        return withContext(Dispatchers.Main) {
+            val intent = Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+                putExtra(CalendarContract.Events.TITLE, cleanTitle)
+                if (description.isNotBlank()) putExtra(CalendarContract.Events.DESCRIPTION, description.trim())
+                if (location.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, location.trim())
+                putExtra(CalendarContract.Events.ALL_DAY, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(intent)
+                ToolExecutionResult(
+                    true,
+                    "Calendar में event draft खुल गया है। तारीख, समय और विवरण जाँचकर Save आप स्वयं दबाएँ; event अभी saved होने की पुष्टि नहीं है।",
+                )
+            }.getOrElse {
+                ToolExecutionResult(false, "Calendar draft नहीं खुल सका। इस फोन में compatible calendar app उपलब्ध नहीं है।")
+            }
+        }
+    }
 
     private suspend fun setAlarm(hour: Int, minute: Int, label: String): ToolExecutionResult {
         if (hour !in 0..23 || minute !in 0..59) return ToolExecutionResult(false, "Alarm का समय सही नहीं है।")
