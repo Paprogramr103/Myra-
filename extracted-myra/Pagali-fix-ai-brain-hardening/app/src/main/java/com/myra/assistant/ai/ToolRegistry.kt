@@ -357,6 +357,17 @@ object ToolRegistry {
             requiredParams = listOf("body"),
         ),
         ToolDefinition(
+            name = "set_recurring_reminder",
+            description = "Create a repeating local reminder. Choose repeat as daily or weekly. The first notification is scheduled after 1 to 10080 minutes; later notifications repeat every day or every 7 days. Android may defer background alarms. The reminder is stored locally and restored after reboot.",
+            commandType = AppCommand.SET_RECURRING_REMINDER,
+            parameters = mapOf(
+                "title" to ("STRING" to "Reminder title"),
+                "delay_minutes" to ("STRING" to "Minutes until the first reminder, 1 to 10080"),
+                "repeat" to ("STRING" to "Repeat interval: daily or weekly"),
+            ),
+            requiredParams = listOf("title", "delay_minutes", "repeat"),
+        ),
+        ToolDefinition(
             name = "set_reminder",
             description = "Set a one-time reminder on this device. Use a concise reminder title and delay_minutes from 1 to 10080 (seven days). The reminder is scheduled locally and restored after reboot. Do not claim it is exact to the second; Android may defer background alarms.",
             commandType = AppCommand.SET_REMINDER,
@@ -509,6 +520,17 @@ object ToolRegistry {
                 if (subject.length > 180) return "Email subject is too long."
                 if (body.isBlank() || body.length > 8000) return "Email body must contain 1 to 8000 characters."
             }
+            "set_recurring_reminder" -> {
+                if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
+                    return "Argument 'delay_minutes' must be between 1 and 10080."
+                }
+                if (args.optString("repeat").lowercase() !in setOf("daily", "weekly")) {
+                    return "Argument 'repeat' must be daily or weekly."
+                }
+                if (args.optString("title").isBlank() || args.optString("title").length > 180) {
+                    return "Reminder title must contain 1 to 180 characters."
+                }
+            }
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
             }
@@ -613,6 +635,7 @@ object ToolRegistry {
             "update_mission_status" -> AppCommand(AppCommand.TRANSITION_MISSION, mapOf("mission_id" to args.getString("mission_id"), "status" to args.getString("status").uppercase()))
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
+            "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes"), "repeat" to args.getString("repeat").lowercase()))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
