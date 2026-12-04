@@ -315,7 +315,7 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
         private const val THRESHOLD_MARGIN = 0.04f
         private const val MIN_VERIFICATION_THRESHOLD = 0.68f
         private const val MAX_VERIFICATION_THRESHOLD = 0.86f
-        private const val MIN_VERIFY_AUDIO_BYTES = 16_000 * 2 * 2
+        private const val MIN_VERIFY_AUDIO_BYTES = 16_000 * 2 // 1 second of recent mic audio; VAD enforces active speech.
         private const val MAX_VERIFY_AUDIO_BYTES = 16_000 * 2 * 12
     }
 }
