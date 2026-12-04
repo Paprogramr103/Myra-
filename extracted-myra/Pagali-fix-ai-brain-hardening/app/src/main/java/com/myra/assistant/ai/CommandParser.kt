@@ -73,11 +73,11 @@ object CommandParser {
         }
         if (requestedSetting != null) {
             val enableIntent = Regex(
-                """(?<![\\p{L}\\p{N}])(?:turn\\s+on|switch\\s+on|enable|activate|on|chalu|chaalu)(?![\\p{L}\\p{N}])""",
+                """(?<![\p{L}\p{N}])(?:turn\s+on|switch\s+on|enable|activate|on|chalu|chaalu)(?![\p{L}\p{N}])""",
                 RegexOption.IGNORE_CASE,
             ).containsMatchIn(lower) || lower.contains("चालू") || lower.contains("ऑन")
             val disableIntent = Regex(
-                """(?<![\\p{L}\\p{N}])(?:turn\\s+off|switch\\s+off|disable|deactivate|off|band)(?![\\p{L}\\p{N}])""",
+                """(?<![\p{L}\p{N}])(?:turn\s+off|switch\s+off|disable|deactivate|off|band)(?![\p{L}\p{N}])""",
                 RegexOption.IGNORE_CASE,
             ).containsMatchIn(lower) || lower.contains("बंद") || lower.contains("ऑफ")
             if (enableIntent.xor(disableIntent)) {
@@ -310,6 +310,6 @@ object CommandParser {
         keywords.forEach { kw ->
             cleaned = cleaned.replace(Regex("\\b$kw\\b", RegexOption.IGNORE_CASE), " ")
         }
-        return cleaned.trim().replace(Regex("\\s+"), " ")
+        return cleaned.trim().replace(Regex("\s+"), " ")
     }
 }
