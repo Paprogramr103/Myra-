@@ -2,12 +2,15 @@ package com.myra.assistant.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,11 +27,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.myra.assistant.service.AccessibilityHelperService
@@ -36,11 +42,20 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 private data class MyraNote(val id: String, val title: String, val body: String)
+private data class PdfPageResult(val pageCount: Int, val bitmap: Bitmap, val recognizedText: String)
 
 @Composable
 fun ProductivityToolsScreen(onBack: () -> Unit) {
@@ -51,6 +66,35 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("आपकी Notes निजी encrypted storage में सेव होती हैं।") }
     var exportText by remember { mutableStateOf("") }
     var exportTitle by remember { mutableStateOf("MYRA Document") }
+    val scope = rememberCoroutineScope()
+    var selectedPdfUri by remember { mutableStateOf<Uri?>(null) }
+    var pdfPageCount by remember { mutableStateOf(0) }
+    var pdfPageIndex by remember { mutableStateOf(0) }
+    var pdfPageBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var pdfOcrText by remember { mutableStateOf("") }
+    var selectedFileUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedFileName by remember { mutableStateOf("") }
+    var renameValue by remember { mutableStateOf("") }
+    var destinationFolderUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun loadPdfPage(uri: Uri, pageIndex: Int) {
+        scope.launch {
+            status = "PDF पेज ${pageIndex + 1} पढ़ा जा रहा है…"
+            runCatching { withContext(Dispatchers.IO) { renderAndRecognizePdfPage(context, uri, pageIndex) } }
+                .onSuccess { page ->
+                    pdfPageCount = page.pageCount
+                    pdfPageIndex = pageIndex
+                    pdfPageBitmap = page.bitmap
+                    pdfOcrText = page.recognizedText
+                    status = "PDF पेज ${pageIndex + 1}/${page.pageCount} तैयार है। OCR डिवाइस पर हुआ।"
+                }
+                .onFailure { status = "PDF पेज नहीं पढ़ा जा सका: ${it.message}" }
+        }
+    }
+
+    DisposableEffect(pdfPageBitmap) {
+        onDispose { pdfPageBitmap?.recycle() }
+    }
 
     val pdfCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) status = runCatching { writePdf(context, uri, exportTitle, exportText); "PDF सफलतापूर्वक बनाया गया।" }.getOrElse { "PDF नहीं बन पाया: ${it.message}" }
