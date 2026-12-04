@@ -252,7 +252,7 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "ईमेल का संदेश खाली है; कोई ड्राफ्ट नहीं खोला गया।")
                 } else {
                     runCatching {
-                        val mailUri = Uri.parse(if (recipient.isBlank()) "mailto:" else "mailto:${Uri.encode(recipient)}")
+                        val mailUri = Uri.parse(if (recipient.isBlank()) "mailto:" else "mailto:${Uri.encode(recipient, "@.")}")
                         val intent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
                             if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
                             putExtra(Intent.EXTRA_TEXT, body)
