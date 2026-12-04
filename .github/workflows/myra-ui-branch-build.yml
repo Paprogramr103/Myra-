@@ -8,6 +8,7 @@ on:
     branches:
       - feature/maya-inspired-ui-settings
       - fix/ai-brain-hardening
+      - feature/voice-guardian
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'

@@ -172,6 +172,41 @@ class SecureSettingsRepository(context: Context) {
         _settings.value = readSettings()
     }
 
+    /** Stores speaker biometric data only in Android Keystore-backed encrypted preferences. */
+    fun saveVoiceGuardianProfile(profileJson: String): Boolean {
+        if (profileJson.isBlank() || !secureStorageOperational) return false
+        val store = securePrefs ?: return false
+        val saved = runCatching { store.edit().putString(KEY_VOICE_GUARDIAN_PROFILE, profileJson).commit() }
+            .getOrDefault(false)
+        if (!saved) secureStorageOperational = false
+        _settings.value = readSettings()
+        return saved
+    }
+
+    fun getVoiceGuardianProfile(): String = getSecureString(KEY_VOICE_GUARDIAN_PROFILE)
+
+    fun setVoiceGuardianEnabled(enabled: Boolean): Boolean {
+        val store = securePrefs?.takeIf { secureStorageOperational } ?: return false
+        if (enabled && getVoiceGuardianProfile().isBlank()) return false
+        val saved = runCatching {
+            store.edit().putBoolean(KEY_VOICE_GUARDIAN_ENABLED, enabled).commit()
+        }.getOrDefault(false)
+        if (!saved) secureStorageOperational = false
+        _settings.value = readSettings()
+        return saved
+    }
+
+    fun clearVoiceGuardianProfile(): Boolean {
+        val store = securePrefs ?: return false
+        val cleared = runCatching {
+            store.edit().remove(KEY_VOICE_GUARDIAN_PROFILE)
+                .putBoolean(KEY_VOICE_GUARDIAN_ENABLED, false).commit()
+        }.getOrDefault(false)
+        if (!cleared) secureStorageOperational = false
+        _settings.value = readSettings()
+        return cleared
+    }
+
     fun addPrimeContact(name: String, number: String) {
         val trimmedName = name.trim()
         val trimmedNumber = number.trim()
@@ -281,6 +316,10 @@ class SecureSettingsRepository(context: Context) {
             overlayEnabled = prefs.getBoolean(KEY_OVERLAY_ENABLED, false),
             callMonitorEnabled = prefs.getBoolean(KEY_CALL_MONITOR_ENABLED, false),
             pcCompanionPort = prefs.getInt(KEY_PC_COMPANION_PORT, 8765),
+            voiceGuardianEnabled = secureStorageOperational &&
+                runCatching { securePrefs?.getBoolean(KEY_VOICE_GUARDIAN_ENABLED, false) == true }.getOrDefault(false) &&
+                getSecureString(KEY_VOICE_GUARDIAN_PROFILE).isNotBlank(),
+            voiceGuardianEnrolled = getSecureString(KEY_VOICE_GUARDIAN_PROFILE).isNotBlank(),
         )
     }
 
@@ -305,5 +344,7 @@ class SecureSettingsRepository(context: Context) {
         const val KEY_OVERLAY_ENABLED = "overlay_enabled"
         const val KEY_CALL_MONITOR_ENABLED = "call_monitor_enabled"
         const val KEY_PC_COMPANION_PORT = "pc_companion_port"
+        private const val KEY_VOICE_GUARDIAN_PROFILE = "voice_guardian_profile_v1"
+        private const val KEY_VOICE_GUARDIAN_ENABLED = "voice_guardian_enabled"
     }
 }

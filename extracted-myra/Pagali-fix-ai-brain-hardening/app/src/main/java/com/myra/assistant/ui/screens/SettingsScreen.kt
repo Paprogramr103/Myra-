@@ -99,6 +99,7 @@ fun SettingsScreen(
     settings: MyraSettings,
     uiState: MainUiState,
     wakeWordStatusNote: String,
+    voiceGuardianStatus: String,
     isEncryptedStorage: Boolean,
     memories: List<UserMemoryEntity>,
     emotionalMemories: List<EmotionalMemoryEntity>,
@@ -128,6 +129,9 @@ fun SettingsScreen(
     onAddPrimeContact: (name: String, number: String) -> Unit,
     onRemovePrimeContact: (index: Int) -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
+    onEnrollVoice: () -> Unit,
+    onToggleVoiceGuardian: (Boolean) -> Unit,
+    onClearVoiceProfile: () -> Unit,
     onToggleOverlay: (Boolean) -> Unit,
     onToggleEdgeLighting: (Boolean) -> Unit,
     onToggleCallMonitor: (Boolean) -> Unit,
@@ -437,6 +441,53 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MyraTextSecondary,
                     )
+
+                    Spacer(Modifier.height(12.dp))
+                    SettingsCard(title = "VOICE GUARDIAN · SPEAKER MATCH") {
+                        Text(
+                            "Enroll your voice using three separate samples. MYRA compares voice features on this phone before executing microphone voice commands. The profile is encrypted locally; raw enrollment recordings are not saved.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MyraTextSecondary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        ServiceToggleRow(
+                            title = "Only accept commands in my voice",
+                            subtitle = "Unknown or unclear speaker: block voice-triggered actions. Typed input and on-screen quick actions remain available.",
+                            checked = settings.voiceGuardianEnabled,
+                            testTag = "toggle_voice_guardian",
+                            onCheckedChange = onToggleVoiceGuardian,
+                        )
+                        Text(
+                            voiceGuardianStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MyraAmber,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Button(
+                            onClick = onEnrollVoice,
+                            enabled = isEncryptedStorage && uiState.permissions.microphone,
+                            modifier = Modifier.fillMaxWidth().testTag("enroll_voice_guardian"),
+                            colors = ButtonDefaults.buttonColors(containerColor = MyraCyan),
+                        ) {
+                            Text(
+                                if (settings.voiceGuardianEnrolled) "Re-enroll my voice" else "Enroll my voice",
+                                color = MyraVoid,
+                            )
+                        }
+                        if (settings.voiceGuardianEnrolled) {
+                            TextButton(
+                                onClick = onClearVoiceProfile,
+                                modifier = Modifier.testTag("clear_voice_guardian_profile"),
+                            ) {
+                                Text("Remove saved voice profile", color = MyraRed)
+                            }
+                        }
+                        Text(
+                            "Important: speaker matching is not guaranteed anti-spoof protection; Vosk publishes no performance score for this speaker model. Recordings or AI-cloned voices may imitate a speaker. With Guardian on, Android's separate incoming-call voice shortcut is blocked; use the on-screen call buttons.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MyraAmber,
+                        )
+                    }
                 }
             }
 
