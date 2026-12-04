@@ -66,6 +66,16 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps media session actions`() {
+        assertNotNull(ToolRegistry.validationError("control_media", JSONObject()))
+        assertNotNull(ToolRegistry.validationError("control_media", JSONObject().put("action", "shuffle")))
+        val play = ToolRegistry.toAppCommand("control_media", JSONObject().put("action", "PLAY"))
+        assertEquals(AppCommand.MEDIA_CONTROL, play?.type)
+        assertEquals("play", play?.params?.get("action"))
+        val next = ToolRegistry.toAppCommand("control_media", JSONObject().put("action", "next"))
+        assertEquals("next", next?.params?.get("action"))
+    }
+    @Test
     fun `maps explicit incoming call answer and reject actions without extra arguments`() {
         assertNull(ToolRegistry.validationError("answer_incoming_call", JSONObject()))
         assertNull(ToolRegistry.validationError("reject_incoming_call", JSONObject()))
