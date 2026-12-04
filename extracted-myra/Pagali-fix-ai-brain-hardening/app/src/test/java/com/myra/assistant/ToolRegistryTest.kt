@@ -350,4 +350,27 @@ class ToolRegistryTest {
         assertEquals(AppCommand.OPEN_EMAIL_INBOX, ToolRegistry.toAppCommand("open_email_inbox", JSONObject())?.type)
     }
 
+    @Test
+    fun `maps daily and weekly recurring reminders`() {
+        assertNotNull(ToolRegistry.validationError(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Take medicine").put("delay_minutes", "30").put("repeat", "monthly"),
+        ))
+        assertNotNull(ToolRegistry.validationError(
+            "set_recurring_reminder",
+            JSONObject().put("title", "").put("delay_minutes", "30").put("repeat", "daily"),
+        ))
+        val daily = ToolRegistry.toAppCommand(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Read book").put("delay_minutes", "15").put("repeat", "DAILY"),
+        )
+        assertEquals(AppCommand.SET_RECURRING_REMINDER, daily?.type)
+        assertEquals("daily", daily?.params?.get("repeat"))
+        val weekly = ToolRegistry.toAppCommand(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Call family").put("delay_minutes", "60").put("repeat", "weekly"),
+        )
+        assertEquals("weekly", weekly?.params?.get("repeat"))
+    }
+
 }
