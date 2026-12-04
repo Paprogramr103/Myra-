@@ -331,4 +331,23 @@ class ToolRegistryTest {
         assertEquals("true", toggle?.params?.get("enabled"))
     }
 
+    @Test
+    fun `composes email drafts without sending`() {
+        assertNotNull(ToolRegistry.validationError("compose_email", JSONObject().put("body", "")))
+        assertNotNull(ToolRegistry.validationError("compose_email", JSONObject().put("recipient", "not-an-email").put("body", "Hello")))
+        assertNotNull(ToolRegistry.validationError("compose_email", JSONObject().put("recipient", "person@example.com").put("subject", "x".repeat(181)).put("body", "Hello")))
+
+        val draft = ToolRegistry.toAppCommand(
+            "compose_email",
+            JSONObject().put("recipient", "person@example.com").put("subject", "Meeting").put("body", "I will join at 5."),
+        )
+        assertEquals(AppCommand.EMAIL_DRAFT, draft?.type)
+        assertEquals("person@example.com", draft?.params?.get("recipient"))
+        assertEquals("Meeting", draft?.params?.get("subject"))
+        assertEquals("I will join at 5.", draft?.params?.get("body"))
+
+        assertNull(ToolRegistry.validationError("open_email_inbox", JSONObject()))
+        assertEquals(AppCommand.OPEN_EMAIL_INBOX, ToolRegistry.toAppCommand("open_email_inbox", JSONObject())?.type)
+    }
+
 }
