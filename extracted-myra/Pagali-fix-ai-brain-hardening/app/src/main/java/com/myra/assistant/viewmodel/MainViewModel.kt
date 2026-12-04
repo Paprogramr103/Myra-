@@ -307,6 +307,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             onSetupComplete = {
                 viewModelScope.launch(Dispatchers.Main) {
+                    pauseWakeWordListenerForLiveAudio()
                     engine.startPlayback()
                     val hasMic = telemetry.readPermissionSnapshot().microphone
                     if (hasMic && !_uiState.value.isMuted) {
@@ -572,6 +573,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Hands the microphone from offline wake detection to the Gemini Live engine.
+     * The wake-word foreground service remains installed but pauses AudioRecord.
+     */
+    private fun pauseWakeWordListenerForLiveAudio() {
+        if (!WakeWordService.isRunning) return
+        val pauseIntent = Intent(app, WakeWordService::class.java)
+            .setAction(WakeWordService.ACTION_PAUSE)
+        runCatching { app.startService(pauseIntent) }
+            .onFailure { error ->
+                viewModelScope.launch {
+                    myraRepo.log("ERROR", "WakeWord", "Could not hand microphone to Gemini Live: " + error.message)
+                }
+            }
+    }
     fun activateFromWakeWord() {
         activateAssistantFromTrigger(
             status = "Hey MYRA detected — listening...",
@@ -599,6 +615,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statusText = status,
         )
         if (geminiLive?.isConnected() == true) {
+            pauseWakeWordListenerForLiveAudio()
             ensureLiveAudioForegroundService()
             audioEngine?.resumeAudio()
             audioEngine?.startPlayback()
