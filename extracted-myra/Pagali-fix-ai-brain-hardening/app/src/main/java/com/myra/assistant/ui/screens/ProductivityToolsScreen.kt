@@ -329,7 +329,7 @@ private fun writePdf(context: Context, uri: Uri, title: String, text: String) {
 
 private fun renderAndRecognizePdfPage(context: Context, uri: Uri, pageIndex: Int): PdfPageResult {
     val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: error("PDF फ़ाइल नहीं खुली।")
-    pfd.use {
+    return pfd.use {
         val renderer = android.graphics.pdf.PdfRenderer(it)
         try {
             require(pageIndex in 0 until renderer.pageCount) { "PDF पेज नंबर सही नहीं है।" }
