@@ -598,21 +598,10 @@ class AccessibilityHelperService : AccessibilityService() {
     fun tapMatchingYouTubeResult(query: String): Boolean {
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() != "com.google.android.youtube") return false
-        val stopWords = setOf(
-            "youtube", "play", "song", "songs", "video", "music", "gana", "gaana",
-            "gane", "gaane", "chalao", "bajao", "lagao", "sunao", "sunna",
-            "ka", "ki", "ke", "ko", "par", "mera", "meri", "please",
-            "चलाओ", "बजाओ", "गाना", "गाने", "सुनाओ", "पर", "का", "की", "के",
-            "प्ले", "करो", "कर", "दो", "मेरा", "मेरी",
-        )
-        val tokens = query.lowercase(java.util.Locale.ROOT)
-            .split(Regex("""[^\p{L}\p{N}]+"""))
-            .filter { it.length > 1 && it !in stopWords }
-            .distinct()
-        if (tokens.isEmpty()) return false
 
-        data class Candidate(val node: AccessibilityNodeInfo, val score: Int, val length: Int)
+        data class Candidate(val node: AccessibilityNodeInfo, val label: String)
         val candidates = mutableListOf<Candidate>()
+
         fun subtreeText(node: AccessibilityNodeInfo): String {
             val parts = mutableListOf<String>()
             fun collect(current: AccessibilityNodeInfo) {
@@ -624,27 +613,32 @@ class AccessibilityHelperService : AccessibilityService() {
                 }
             }
             collect(node)
-            return parts.joinToString(" ").lowercase(java.util.Locale.ROOT)
+            return parts.distinct().joinToString(" ")
         }
+
         fun visit(node: AccessibilityNodeInfo) {
             if (node.isVisibleToUser && node.isClickable && node.isEnabled) {
-                val label = subtreeText(node)
-                if (label.isNotBlank()) {
-                    val score = tokens.count { label.contains(it) }
-                    if (score > 0) candidates += Candidate(node, score, label.length)
-                }
+                val ownLabel = listOfNotNull(
+                    node.text?.toString(),
+                    node.contentDescription?.toString(),
+                ).filter { it.isNotBlank() }.distinct().joinToString(" ")
+                val label = ownLabel.ifBlank { subtreeText(node) }
+                if (label.isNotBlank()) candidates += Candidate(node, label)
             }
             for (index in 0 until node.childCount) {
                 node.getChild(index)?.let(::visit)
             }
         }
         visit(root)
-        val minimumScore = if (tokens.size == 1) 1 else maxOf(2, kotlin.math.ceil(tokens.size * 0.6).toInt())
-        val best = candidates
-            .filter { it.score >= minimumScore }
-            .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.length })
-            .firstOrNull() ?: return false
-        return best.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+
+        // A query matching multiple visible videos is ambiguous. Never tap the
+        // first result or break ties by screen order/label length.
+        val selectedIndex = YouTubeResultMatcher.bestMatchIndex(
+            query = query,
+            visibleResultLabels = candidates.map { it.label },
+        ) ?: return false
+        return candidates.getOrNull(selectedIndex)?.node
+            ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     }
 
     /**
