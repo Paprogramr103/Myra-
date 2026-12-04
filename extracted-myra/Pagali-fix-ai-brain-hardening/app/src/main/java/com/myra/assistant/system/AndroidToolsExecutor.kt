@@ -265,6 +265,29 @@ class AndroidToolsExecutor(
                     }
                 }
             }
+            AppCommand.SET_RECURRING_REMINDER -> {
+                val title = command.params["title"].orEmpty()
+                val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
+                val repeat = command.params["repeat"].orEmpty()
+                val repeatDays = when (repeat) {
+                    "daily" -> 1
+                    "weekly" -> 7
+                    else -> 0
+                }
+                val scheduled = ReminderScheduler.scheduleRecurring(context, title, minutes, repeatDays)
+                if (!scheduled) {
+                    ToolExecutionResult(false, "दोहराने वाला रिमाइंडर सेट नहीं हो सका। शीर्षक, समय और daily/weekly विकल्प जाँचें।")
+                } else {
+                    val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    val cadence = if (repeatDays == 1) "हर दिन" else "हर सप्ताह"
+                    ToolExecutionResult(
+                        true,
+                        if (permissionGranted) "$title का पहला रिमाइंडर लगभग $minutes मिनट बाद आएगा और फिर $cadence दोहराएगा। Android बैटरी प्रबंधन के कारण सूचना में देरी हो सकती है।"
+                        else "रिमाइंडर सेव है और $cadence दोहराएगा। सूचना पाने के लिए MYRA की Notifications permission चालू करें।",
+                    )
+                }
+            }
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
                 val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
