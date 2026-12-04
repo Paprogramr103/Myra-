@@ -131,8 +131,40 @@ jobs:
           arch: x86_64
           profile: pixel_6
           # Avoid extra adb settings writes immediately after a slow emulator boot.
-          disable-animations: false
+          disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -partition-size 2048
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 4096 -cores 2 -partition-size 2048
           script: |
-            cd extracted-myra/Pagali-fix-ai-brain-hardening && chmod +x ./gradlew && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+            set -euo pipefail
+            adb wait-for-device
+            booted=0
+            for attempt in $(seq 1 90); do
+              completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$completed" = "1" ]; then
+                booted=1
+                break
+              fi
+              echo "Waiting for Android boot completion ($attempt/90)..."
+              sleep 5
+            done
+            if [ "$booted" -ne 1 ]; then
+              echo "::error::Emulator did not complete Android boot within 450 seconds."
+              adb devices -l || true
+              exit 1
+            fi
+            sdk_level=""
+            for attempt in $(seq 1 12); do
+              sdk_level="$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)"
+              if [ -n "$sdk_level" ] && [ "$sdk_level" != "0" ]; then break; fi
+              echo "Waiting for Android SDK level from emulator ($attempt/12)..."
+              sleep 5
+            done
+            echo "Detected emulator Android API level: ${sdk_level:-unknown}"
+            if [ -z "$sdk_level" ] || [ "$sdk_level" = "0" ]; then
+              echo "::error::Emulator booted but Android API level could not be read through ADB."
+              adb devices -l || true
+              exit 1
+            fi
+            cd extracted-myra/Pagali-fix-ai-brain-hardening
+            chmod +x ./gradlew
+            ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
