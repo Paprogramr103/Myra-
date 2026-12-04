@@ -156,7 +156,7 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
         val acoustic = speechModel ?: error("Hindi voice model is not loaded.")
         val speaker = speakerModel ?: error("Speaker recognition model is not loaded.")
         val recognizer = Recognizer(acoustic, SAMPLE_RATE.toFloat(), speaker)
-        val candidates = mutableListOf<Pair<Int, FloatArray>>()
+        val finalSpeakerVector: Pair<Int, FloatArray>?
         try {
             recognizer.setWords(false)
             var offset = 0
@@ -165,19 +165,16 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
                 val count = minOf(chunkSize, latestSpeech.size - offset)
                 if (count % 2 != 0) break
                 val chunk = latestSpeech.copyOfRange(offset, offset + count)
-                val completeUtterance = recognizer.acceptWaveForm(chunk, chunk.size)
-                if (completeUtterance) {
-                    extractSpeakerVector(recognizer.result)?.let { candidates += it }
-                }
+                recognizer.acceptWaveForm(chunk, chunk.size)
                 offset += count
             }
-            extractSpeakerVector(recognizer.finalResult)?.let { candidates += it }
+            // Trust only the vector flushed for this isolated latest speech segment.
+            // Never reuse a previous completed utterance from the same rolling buffer.
+            finalSpeakerVector = extractSpeakerVector(recognizer.finalResult)
         } finally {
             recognizer.close()
         }
-        // The newest available utterance is the one adjacent to the command.
-        // Do not let a long, earlier speaker segment authorize a later speaker's words.
-        val best = candidates.lastOrNull()
+        val best = finalSpeakerVector
             ?: error("MYRA could not obtain a clear speaker sample. Speak for longer in a quiet place.")
         require(best.first >= MIN_SPEAKER_FRAMES) { "Voice sample is too short for speaker matching." }
         return VoiceEmbeddingMath.normalize(best.second) ?: error("Speaker model returned an invalid vector.")
