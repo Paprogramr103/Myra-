@@ -16,6 +16,10 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
 import android.media.AudioManager
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
+import android.media.session.MediaSessionManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -65,6 +69,7 @@ class AndroidToolsExecutor(
         when (command.type) {
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
+            AppCommand.MEDIA_CONTROL -> controlMedia(command.params["action"].orEmpty())
             AppCommand.CLOSE_APP -> closeCurrentApp()
             AppCommand.GO_BACK -> goBack()
             AppCommand.CLICK_TEXT -> clickText(command.params["text"].orEmpty())
@@ -1057,6 +1062,65 @@ class AndroidToolsExecutor(
         return uniqueMatches.singleOrNull()
     }
 
+    /**
+     * Controls one unambiguous active Android media session. Notification Access is
+     * required by Android to enumerate sessions; actions are verified before success.
+     */
+    private suspend fun controlMedia(rawAction: String): ToolExecutionResult =
+        withContext(Dispatchers.Main) {
+            val action = rawAction.trim().lowercase(Locale.ROOT)
+            if (action !in setOf("play", "pause", "next", "previous", "stop")) {
+                return@withContext ToolExecutionResult(false, "Media action unsupported. Use play, pause, next, previous, or stop.")
+            }
+            val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+                ?: return@withContext ToolExecutionResult(false, "Android Media Session service is unavailable.")
+            val controllers = try {
+                manager.getActiveSessions(ComponentName(context, MyraNotificationListenerService::class.java))
+            } catch (_: SecurityException) {
+                return@withContext ToolExecutionResult(false, "Media control के लिए Android Settings में MYRA Notification Access चालू करें।")
+            } catch (error: Exception) {
+                return@withContext ToolExecutionResult(false, "Active media sessions नहीं पढ़ पाए: " + error.message.orEmpty())
+            }
+            if (controllers.isEmpty()) {
+                return@withContext ToolExecutionResult(false, "अभी कोई active media session नहीं मिला। पहले किसी music/video app में media चलाएँ।")
+            }
+            val playing = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val paused = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+            val selected = when {
+                playing.size == 1 -> playing.single()
+                playing.size > 1 -> null
+                paused.size == 1 -> paused.single()
+                paused.size > 1 -> null
+                controllers.size == 1 -> controllers.single()
+                else -> null
+            } ?: return@withContext ToolExecutionResult(false, "एक से अधिक media sessions मिले; MYRA ने गलत app नियंत्रित करने से बचने के लिए कोई action नहीं किया।")
+            val oldTitle = selected.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+            when (action) {
+                "play" -> if (selected.playbackState?.state != PlaybackState.STATE_PLAYING) selected.transportControls.play()
+                "pause" -> if (selected.playbackState?.state != PlaybackState.STATE_PAUSED) selected.transportControls.pause()
+                "next" -> selected.transportControls.skipToNext()
+                "previous" -> selected.transportControls.skipToPrevious()
+                "stop" -> selected.transportControls.stop()
+            }
+            var verified = false
+            repeat(20) {
+                delay(150L)
+                val state = runCatching { selected.playbackState?.state }.getOrNull()
+                verified = when (action) {
+                    "play" -> state == PlaybackState.STATE_PLAYING
+                    "pause" -> state == PlaybackState.STATE_PAUSED
+                    "stop" -> state == PlaybackState.STATE_STOPPED
+                    "next", "previous" -> {
+                        val newTitle = runCatching { selected.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty() }.getOrDefault("")
+                        newTitle.isNotBlank() && newTitle != oldTitle
+                    }
+                    else -> false
+                }
+                if (verified) return@repeat
+            }
+            if (verified) ToolExecutionResult(true, "Media action " + action + " verified for " + selected.packageName + ".")
+            else ToolExecutionResult(false, "Media action " + action + " was requested, but Android did not expose a confirming playback/track change. MYRA did not retry.")
+        }
     private fun adjustVolume(direction: Int): ToolExecutionResult {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return ToolExecutionResult(false, "AudioManager unavailable.")
