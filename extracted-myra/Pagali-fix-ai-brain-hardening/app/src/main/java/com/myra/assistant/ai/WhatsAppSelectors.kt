@@ -35,6 +35,21 @@ object WhatsAppSelectors {
         return normalize(firstLabel) == expected
     }
 
+    private val ignoredContactTokens = setOf("ji", "jee", "mr", "mrs", "ms", "shri", "smt", "ko", "ka", "ki", "ke", "please", "जी", "श्री", "श्रीमती", "को", "का", "की", "के")
+
+    fun contactSearchTokens(value: String): List<String> =
+        normalize(value).split(" ").filter { it.isNotBlank() && it !in ignoredContactTokens }
+
+    /**
+     * Match complete normalized name tokens only. Prefix matches such as Raj -> Rajesh
+     * are rejected; every spoken token must be present exactly in the contact name.
+     */
+    fun matchesContactName(contactName: String, requestedName: String): Boolean {
+        val requested = contactSearchTokens(requestedName)
+        val actual = contactSearchTokens(contactName)
+        return requested.isNotEmpty() && actual.isNotEmpty() && requested.all { it in actual }
+    }
+
     fun resolve(
         elements: List<WhatsAppUiElement>,
         observationId: Long,
