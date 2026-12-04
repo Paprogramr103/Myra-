@@ -67,4 +67,14 @@ class WhatsAppAutomationTest {
         assertTrue(task.copy(confirmedTaskId = task.taskId).hasFreshSendConfirmation())
         assertFalse(WhatsAppTask(action = WhatsAppAction.READ_CHAT).hasFreshSendConfirmation())
     }
+    @Test
+    fun contactNameMatchingRejectsTokenPrefixesAndRequiresEveryRequestedToken() {
+        assertFalse(WhatsAppSelectors.matchesContactName("Rajesh Kumar", "Raj"))
+        assertTrue(WhatsAppSelectors.matchesContactName("Raj Kumar", "Raj"))
+        assertTrue(WhatsAppSelectors.matchesContactName("Raj Kumar Singh", "Raj Kumar"))
+        assertFalse(WhatsAppSelectors.matchesContactName("Rajesh Kumar", "Raj Kumar"))
+        assertTrue(WhatsAppSelectors.matchesContactName("Papa Sharma", "Papa ji"))
+        assertFalse(WhatsAppSelectors.matchesContactName("Rahul Sharma", "Rahul Verma"))
+    }
+
 }
