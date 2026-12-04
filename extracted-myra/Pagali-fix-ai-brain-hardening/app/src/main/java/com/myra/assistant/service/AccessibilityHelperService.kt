@@ -197,6 +197,18 @@ class AccessibilityHelperService : AccessibilityService() {
 
     fun isMacroRecording(): Boolean = recordingMacro
 
+    fun isMacroPlaybackActive(): Boolean = replayingMacro || pendingMacroName != null
+
+    /** Immediately cancels queued and in-progress macro steps at the user's request. */
+    fun cancelMacroPlayback(): Boolean {
+        if (!isMacroPlaybackActive()) return false
+        macroHandler.removeCallbacksAndMessages(null)
+        replayingMacro = false
+        pendingMacroName = null
+        _macroStatus.value = "Macro playback cancelled by user."
+        return true
+    }
+
     fun removeMacro(name: String): Boolean {
         val removed = savedMacros.remove(name) != null
         if (removed) {
@@ -311,7 +323,7 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // No-op
+        cancelMacroPlayback()
     }
 
 
