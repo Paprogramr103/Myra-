@@ -149,6 +149,10 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
 
     private fun embeddingForAudio(audio: ByteArray): FloatArray {
         require(audio.size >= MIN_VERIFY_AUDIO_BYTES && audio.size % 2 == 0) { "Voice audio is incomplete." }
+        // Only score the latest contiguous speech segment, never an older speaker
+        // retained in the rolling audio buffer.
+        val latestSpeech = VoiceAudioSegmenter.latestSpeechSegment(audio)
+            ?: error("No clear recent speech segment was available for speaker verification.")
         val acoustic = speechModel ?: error("Hindi voice model is not loaded.")
         val speaker = speakerModel ?: error("Speaker recognition model is not loaded.")
         val recognizer = Recognizer(acoustic, SAMPLE_RATE.toFloat(), speaker)
@@ -157,12 +161,14 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
             recognizer.setWords(false)
             var offset = 0
             val chunkSize = 16_000
-            while (offset < audio.size) {
-                val count = minOf(chunkSize, audio.size - offset)
+            while (offset < latestSpeech.size) {
+                val count = minOf(chunkSize, latestSpeech.size - offset)
                 if (count % 2 != 0) break
-                val chunk = audio.copyOfRange(offset, offset + count)
-                recognizer.acceptWaveForm(chunk, chunk.size)
-                extractSpeakerVector(recognizer.result)?.let { candidates += it }
+                val chunk = latestSpeech.copyOfRange(offset, offset + count)
+                val completeUtterance = recognizer.acceptWaveForm(chunk, chunk.size)
+                if (completeUtterance) {
+                    extractSpeakerVector(recognizer.result)?.let { candidates += it }
+                }
                 offset += count
             }
             extractSpeakerVector(recognizer.finalResult)?.let { candidates += it }
