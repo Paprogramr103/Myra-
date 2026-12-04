@@ -225,7 +225,45 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                 Button(onClick = {
                     if (exportText.isBlank()) status = "पहले ऊपर सामग्री लिखें।" else textFileSaver.launch(safeFileName(exportTitle) + ".txt")
                 }, modifier = Modifier.fillMaxWidth()) { Text("Text फ़ाइल बनाएँ / सेव करें") }
-                Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("अपना फ़ोल्डर चुनें") }
+                Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Move के लिए गंतव्य फ़ोल्डर चुनें") }
+                if (selectedFileUri != null) {
+                    Text("चुनी गई फ़ाइल: $selectedFileName", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(180) }, label = { Text("नया फ़ाइल नाम") }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = {
+                        val uri = selectedFileUri
+                        if (uri == null || renameValue.isBlank()) status = "पहले फ़ाइल चुनें और नया नाम लिखें।"
+                        else runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, renameValue.trim()) }
+                            .onSuccess { renamed ->
+                                if (renamed == null) status = "यह फ़ाइल provider rename की अनुमति नहीं देता।"
+                                else { selectedFileUri = renamed; selectedFileName = renameValue.trim(); status = "फ़ाइल का नाम बदल गया।" }
+                            }.onFailure { status = "Rename नहीं हो पाया: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Rename करें") }
+                    Button(onClick = {
+                        val uri = selectedFileUri
+                        if (uri == null) status = "पहले फ़ाइल चुनें।"
+                        else runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                            .onSuccess { deleted ->
+                                if (deleted) { selectedFileUri = null; selectedFileName = ""; renameValue = ""; status = "फ़ाइल हटाई गई।" }
+                                else status = "फ़ाइल provider ने हटाने की अनुमति नहीं दी।"
+                            }.onFailure { status = "Delete नहीं हो पाया: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("चुनी गई फ़ाइल हटाएँ") }
+                    Button(onClick = {
+                        val source = selectedFileUri
+                        val targetTree = destinationFolderUri
+                        if (source == null || targetTree == null) status = "पहले फ़ाइल और गंतव्य फ़ोल्डर दोनों चुनें।"
+                        else runCatching {
+                            val sourceId = DocumentsContract.getDocumentId(source)
+                            val parentId = sourceId.substringBeforeLast('/', "")
+                            require(parentId.isNotBlank()) { "इस provider में source folder नहीं मिला।" }
+                            val sourceParent = DocumentsContract.buildDocumentUri(source.authority, parentId)
+                            val targetParent = DocumentsContract.buildDocumentUriUsingTree(targetTree, DocumentsContract.getTreeDocumentId(targetTree))
+                            DocumentsContract.moveDocument(context.contentResolver, source, sourceParent, targetParent)
+                        }.onSuccess { moved ->
+                            if (moved == null) status = "यह provider Move सपोर्ट नहीं करता।"
+                            else { selectedFileUri = moved; status = "फ़ाइल चुने गए फ़ोल्डर में Move हुई।" }
+                        }.onFailure { status = "Move उपलब्ध नहीं हुआ: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("चुने फ़ोल्डर में Move करें") }
+                }
             }
         }
         Text(status, style = MaterialTheme.typography.bodyMedium)
@@ -289,21 +327,42 @@ private fun writePdf(context: Context, uri: Uri, title: String, text: String) {
     pdf.close()
 }
 
-private fun readPdfInfo(context: Context, uri: Uri): String {
-    val name = describeFile(context, uri)
+private fun renderAndRecognizePdfPage(context: Context, uri: Uri, pageIndex: Int): PdfPageResult {
     val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: error("PDF फ़ाइल नहीं खुली।")
     pfd.use {
         val renderer = android.graphics.pdf.PdfRenderer(it)
-        val pages = renderer.pageCount
-        renderer.close()
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/pdf")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-        }
-        return "$name\nPDF Reader: कुल $pages पेज मिले। अगर PDF viewer उपलब्ध है तो वह खोल दिया गया है।"
+        try {
+            require(pageIndex in 0 until renderer.pageCount) { "PDF पेज नंबर सही नहीं है।" }
+            val page = renderer.openPage(pageIndex)
+            val bitmap = try {
+                val scale = minOf(1.6f, 1500f / page.width.toFloat())
+                Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { rendered ->
+                    page.render(rendered, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                }
+            } finally { page.close() }
+
+            val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+            val input = InputImage.fromBitmap(bitmap, 0)
+            val englishText = runCatching { Tasks.await(latin.process(input)).text }.getOrDefault("")
+            val hindiText = runCatching { Tasks.await(devanagari.process(input)).text }.getOrDefault("")
+            latin.close()
+            devanagari.close()
+            val recognized = listOf(hindiText, englishText).filter { it.isNotBlank() }.distinct().joinToString("\n\n")
+            PdfPageResult(renderer.pageCount, bitmap, recognized)
+        } finally { renderer.close() }
     }
+}
+
+private fun displayName(context: Context, uri: Uri): String {
+    var name = "चुनी गई फ़ाइल"
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) name = cursor.getString(index) ?: name
+        }
+    }
+    return name
 }
 
 private fun describeFile(context: Context, uri: Uri): String {
