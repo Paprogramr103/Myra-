@@ -341,6 +341,22 @@ object ToolRegistry {
             requiredParams = emptyList(),
         ),
         ToolDefinition(
+            name = "open_email_inbox",
+            description = "Open the user's installed email app inbox. This does not read, send, or modify any email.",
+            commandType = AppCommand.OPEN_EMAIL_INBOX,
+        ),
+        ToolDefinition(
+            name = "compose_email",
+            description = "Prepare an email draft in the installed email app. Always leave the final Send action to the user. Provide a valid recipient email address when known; subject is optional and body is required.",
+            commandType = AppCommand.EMAIL_DRAFT,
+            parameters = mapOf(
+                "recipient" to ("STRING" to "Recipient email address; optional if the user wants to choose it in the email app"),
+                "subject" to ("STRING" to "Email subject; optional"),
+                "body" to ("STRING" to "Exact email body written or dictated by the user"),
+            ),
+            requiredParams = listOf("body"),
+        ),
+        ToolDefinition(
             name = "set_reminder",
             description = "Set a one-time reminder on this device. Use a concise reminder title and delay_minutes from 1 to 10080 (seven days). The reminder is scheduled locally and restored after reboot. Do not claim it is exact to the second; Android may defer background alarms.",
             commandType = AppCommand.SET_REMINDER,
@@ -483,6 +499,16 @@ object ToolRegistry {
                 )
                 PlanningResearchEngine.validate(values)?.let { return it }
             }
+            "compose_email" -> {
+                val recipient = args.optString("recipient").trim()
+                val subject = args.optString("subject")
+                val body = args.optString("body")
+                if (recipient.length > 254 || (recipient.isNotEmpty() &&
+                    !Regex("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}$", RegexOption.IGNORE_CASE).matches(recipient))
+                ) return "Recipient must be a valid email address."
+                if (subject.length > 180) return "Email subject is too long."
+                if (body.isBlank() || body.length > 8000) return "Email body must contain 1 to 8000 characters."
+            }
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
             }
@@ -527,6 +553,8 @@ object ToolRegistry {
             "answer_incoming_call" -> AppCommand(AppCommand.ANSWER_CALL)
             "reject_incoming_call" -> AppCommand(AppCommand.REJECT_INCOMING_CALL)
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
+            "open_email_inbox" -> AppCommand(AppCommand.OPEN_EMAIL_INBOX)
+            "compose_email" -> AppCommand(AppCommand.EMAIL_DRAFT, buildMap { if (args.has("recipient")) put("recipient", args.optString("recipient")); if (args.has("subject")) put("subject", args.optString("subject")); put("body", args.getString("body")) })
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
             "read_recent_notifications" -> AppCommand(AppCommand.READ_RECENT_NOTIFICATIONS, mapOf("limit" to args.optString("limit", "5")))
