@@ -203,6 +203,7 @@ class AndroidToolsExecutor(
                 command.params["direction"].orEmpty(),
             )
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
+            AppCommand.BROWSER_CONTROL -> browserControl(command.params["action"].orEmpty(), command.params["url"].orEmpty())
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
             AppCommand.GET_LATEST_NEWS -> webResearch.news(command.params["topic"].orEmpty()).toToolExecutionResult()
@@ -1227,6 +1228,69 @@ class AndroidToolsExecutor(
      * Generic foreground-app automation. Only inspect, uniquely-labelled safe clicks,
      * and uniquely-labelled switch toggles are supported. No coordinate guessing.
      */
+    private suspend fun browserControl(action: String, rawUrl: String): ToolExecutionResult {
+        val normalized = action.trim().lowercase(Locale.ROOT)
+        if (normalized == "open_url") {
+            val uri = runCatching { android.net.Uri.parse(rawUrl.trim()) }.getOrNull()
+                ?: return ToolExecutionResult(false, "सही HTTPS URL दीजिए।")
+            if (!uri.scheme.equals("https", true) || uri.host.isNullOrBlank() || uri.userInfo != null) {
+                return ToolExecutionResult(false, "सुरक्षा के लिए केवल पूरा HTTPS URL खोला जाएगा; HTTP, credentials और invalid URLs ब्लॉक हैं।")
+            }
+            val opened = runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+            return if (opened) ToolExecutionResult(true, "HTTPS URL Android के चुने हुए browser में खोला गया। Page content या login state नहीं पढ़ी गई।")
+            else ToolExecutionResult(false, "इस HTTPS URL को browser में नहीं खोला जा सका।")
+        }
+        val service = AccessibilityHelperService.instance
+            ?: return ToolExecutionResult(false, "Browser controls के लिए MYRA Accessibility Service सक्रिय होनी चाहिए।")
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा चालू करें।")
+        }
+        val browserPackages = setOf(
+            "com.android.chrome", "org.mozilla.firefox", "com.microsoft.emmx",
+            "com.brave.browser", "com.sec.android.app.sbrowser", "com.opera.browser",
+            "com.opera.mini.native", "com.duckduckgo.mobile.android", "com.vivaldi.browser",
+        )
+        val foreground = withContext(Dispatchers.Main) { service.currentForegroundPackage() }
+        if (foreground == null || foreground !in browserPackages) {
+            return ToolExecutionResult(false, "किसी supported browser को पहले foreground में खोलें। MYRA ने दूसरी app पर control नहीं किया।")
+        }
+        return when (normalized) {
+            "inspect" -> {
+                val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                if (snapshot.isNullOrBlank()) ToolExecutionResult(false, "Browser की visible screen पढ़ी नहीं जा सकी।")
+                else ToolExecutionResult(true, snapshot)
+            }
+            "back" -> {
+                val moved = withContext(Dispatchers.Main) { service.goBack() }
+                if (moved) ToolExecutionResult(true, "Browser में एक कदम Back हुआ।")
+                else ToolExecutionResult(false, "Browser Back action उपलब्ध नहीं हुआ।")
+            }
+            "scroll_up", "scroll_down" -> {
+                val moved = withContext(Dispatchers.Main) {
+                    if (normalized == "scroll_up") service.scrollUp() else service.scrollDown()
+                }
+                if (moved) ToolExecutionResult(true, "Browser page scroll हुआ।")
+                else ToolExecutionResult(false, "Browser page में scrollable क्षेत्र नहीं मिला।")
+            }
+            "refresh" -> {
+                val labels = listOf("Reload", "Refresh", "Reload page", "पुनः लोड करें", "रीफ़्रेश")
+                var tapped = false
+                for (label in labels) {
+                    if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(label) }) {
+                        tapped = true
+                        break
+                    }
+                }
+                if (tapped) ToolExecutionResult(true, "Browser का visible Reload/Refresh control सक्रिय किया गया। Page load पूरा हुआ या नहीं, यह अलग से verify नहीं हुआ।")
+                else ToolExecutionResult(false, "एक unique visible Reload/Refresh control नहीं मिला; कोई अनुमानित tap नहीं किया गया।")
+            }
+            else -> ToolExecutionResult(false, "Supported browser actions: open_url, inspect, back, scroll_up, scroll_down, refresh.")
+        }
+    }
+
     private suspend fun automateAppScreen(
         action: String,
         label: String,
