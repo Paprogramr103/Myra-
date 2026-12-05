@@ -413,6 +413,11 @@ object ToolRegistry {
             requiredParams = listOf("title", "delay_minutes"),
         ),
         ToolDefinition(
+            name = "get_battery",
+            description = "Read the current battery percentage, charging state, power status, RAM usage and current time from Android. This is read-only.",
+            commandType = AppCommand.DEVICE_STATUS,
+        ),
+        ToolDefinition(
             name = "get_device_status",
             description = "Get battery percentage, RAM usage, and current time.",
             commandType = AppCommand.DEVICE_STATUS,
@@ -701,6 +706,7 @@ object ToolRegistry {
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes"), "repeat" to args.getString("repeat").lowercase()))
+            "get_battery" -> AppCommand(AppCommand.DEVICE_STATUS)
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
