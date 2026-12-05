@@ -48,6 +48,7 @@ data class AppCommand(
         const val SET_DEVICE_SETTING = "SET_DEVICE_SETTING"
         const val AUTOMATE_APP_SCREEN = "AUTOMATE_APP_SCREEN"
         const val WEB_SEARCH = "WEB_SEARCH"
+        const val BROWSER_CONTROL = "BROWSER_CONTROL"
         const val BUSINESS_PLAN_ANALYSIS = "BUSINESS_PLAN_ANALYSIS"
         const val GET_WEATHER = "GET_WEATHER"
         const val GET_LATEST_NEWS = "GET_LATEST_NEWS"
