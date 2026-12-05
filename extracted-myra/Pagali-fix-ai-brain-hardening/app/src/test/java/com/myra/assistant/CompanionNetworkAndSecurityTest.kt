@@ -75,6 +75,7 @@ class CompanionNetworkAndSecurityTest {
             onCommandFromPc = { name, cmd -> receivedCommands.add(name to cmd) },
             onClientAuthenticated = { name, _ -> authedClients.add(name) },
             onStatusLog = { _, _ -> },
+            testServerSocketFactory = { port, address -> ServerSocket(port, 50, address) },
         )
 
         val okClient = OkHttpClient.Builder()
@@ -179,6 +180,7 @@ class CompanionNetworkAndSecurityTest {
             onCommandFromPc = { _, _ -> },
             onClientAuthenticated = { _, _ -> },
             onStatusLog = { _, _ -> },
+            testServerSocketFactory = { port, address -> ServerSocket(port, 50, address) },
         )
         val okClient = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
         var ws: WebSocket? = null
@@ -549,6 +551,7 @@ class CompanionNetworkAndSecurityTest {
             onCommandFromPc = { _, _ -> },
             onClientAuthenticated = { _, _ -> },
             onStatusLog = { _, _ -> },
+            testServerSocketFactory = { port, address -> ServerSocket(port, 50, address) },
         )
         try {
             // Exercise the startup/stop race: stop may happen before the
