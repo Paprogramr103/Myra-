@@ -37,6 +37,7 @@ data class AppCommand(
         const val WIFI_SETTINGS = "WIFI_SETTINGS"
         const val BLUETOOTH_SETTINGS = "BLUETOOTH_SETTINGS"
         const val NAVIGATE_MAPS = "NAVIGATE_MAPS"
+        const val SEARCH_NEARBY = "SEARCH_NEARBY"
         const val GET_CURRENT_LOCATION = "GET_CURRENT_LOCATION"
         const val OPEN_LOCATION_SETTINGS = "OPEN_LOCATION_SETTINGS"
         const val OPEN_APP_SETTINGS = "OPEN_APP_SETTINGS"
