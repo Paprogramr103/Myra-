@@ -167,10 +167,15 @@ class AndroidToolsExecutor(
                 val taskId = command.params["taskId"].orEmpty()
                 val confirmedTaskId = command.params["confirmedTaskId"].orEmpty()
                 val key = command.params["notificationKey"].orEmpty()
+                val expectedPackage = command.params["expectedPackage"].orEmpty()
+                val expectedTitle = command.params["expectedTitle"].orEmpty()
+                val expectedTimestamp = command.params["expectedTimestamp"]?.toLongOrNull() ?: -1L
                 val message = command.params["message"].orEmpty()
                 if (taskId.isBlank() || taskId != confirmedTaskId) {
                     ToolExecutionResult(false, "Notification reply blocked: confirmation is not bound to this exact reply.")
-                } else if (MyraNotificationListenerService.sendConfirmedReply(key, message)) {
+                } else if (expectedPackage.isNotBlank() && expectedTitle.isNotBlank() && expectedTimestamp > 0L &&
+                    MyraNotificationListenerService.sendConfirmedReply(key, expectedPackage, expectedTitle, expectedTimestamp, message)
+                ) {
                     ToolExecutionResult(true, "Android accepted the reply action for the selected notification. Delivery and read receipt are not verified.")
                 } else {
                     ToolExecutionResult(false, "The notification is no longer active, its reply action changed, or Android rejected the reply. Nothing was retried.")
