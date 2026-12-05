@@ -163,6 +163,19 @@ class AndroidToolsExecutor(
             }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
             AppCommand.READ_RECENT_NOTIFICATIONS -> readRecentSafeNotifications(command.params["limit"]?.toIntOrNull() ?: 5)
+            AppCommand.NOTIFICATION_REPLY -> {
+                val taskId = command.params["taskId"].orEmpty()
+                val confirmedTaskId = command.params["confirmedTaskId"].orEmpty()
+                val key = command.params["notificationKey"].orEmpty()
+                val message = command.params["message"].orEmpty()
+                if (taskId.isBlank() || taskId != confirmedTaskId) {
+                    ToolExecutionResult(false, "Notification reply blocked: confirmation is not bound to this exact reply.")
+                } else if (MyraNotificationListenerService.sendConfirmedReply(key, message)) {
+                    ToolExecutionResult(true, "Android accepted the reply action for the selected notification. Delivery and read receipt are not verified.")
+                } else {
+                    ToolExecutionResult(false, "The notification is no longer active, its reply action changed, or Android rejected the reply. Nothing was retried.")
+                }
+            }
             AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty(), command.params["limit"]?.toIntOrNull() ?: 3)
             AppCommand.WHATSAPP_CALL -> openWhatsApp(
                 target = command.params["target"].orEmpty(),
