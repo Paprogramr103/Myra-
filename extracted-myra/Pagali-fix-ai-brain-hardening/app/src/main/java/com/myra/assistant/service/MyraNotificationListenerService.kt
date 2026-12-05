@@ -49,6 +49,9 @@ class MyraNotificationListenerService : NotificationListenerService() {
         processNotification(sbn)
     }
 
+    private fun activeNotificationSnapshot(): List<StatusBarNotification> =
+        runCatching { activeNotifications?.toList().orEmpty() }.getOrDefault(emptyList())
+
     private fun processNotification(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName == packageName) return
         val extras = sbn.notification.extras ?: return
@@ -138,7 +141,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
             val clean = target.trim()
             if (clean.isBlank()) return null
             val service = instance ?: return null
-            val active = runCatching { service.activeNotifications?.toList().orEmpty() }.getOrNull() ?: return null
+            val active = service.activeNotificationSnapshot()
             val matches = active.mapNotNull { sbn ->
                 if (sbn.packageName == service.packageName || service.isFinancialOrPaymentPackage(sbn.packageName)) return@mapNotNull null
                 val summary = _recentNotifications.value.firstOrNull { it.key == sbn.key } ?: return@mapNotNull null
@@ -154,7 +157,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
             val clean = message.trim()
             if (notificationKey.isBlank() || clean.isBlank() || clean.length > 1000) return false
             val service = instance ?: return false
-            val sbn = runCatching { service.activeNotifications?.firstOrNull { it.key == notificationKey } }.getOrNull() ?: return false
+            val sbn = service.activeNotificationSnapshot().firstOrNull { it.key == notificationKey } ?: return false
             if (sbn.packageName == service.packageName || service.isFinancialOrPaymentPackage(sbn.packageName)) return false
             val summary = _recentNotifications.value.firstOrNull { it.key == notificationKey } ?: return false
             if (service.containsSecretNotification(listOf(summary.title, summary.text, clean).joinToString(" "))) return false
