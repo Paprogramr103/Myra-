@@ -61,21 +61,40 @@ object CommandParser {
             ) return AppCommand(AppCommand.VOLUME_DOWN)
         }
 
-        // 4. Wi-Fi & Bluetooth Settings Panels
-        if (lower.contains("wifi") || lower.contains("wi-fi") || lower.contains("वाई-फाई") || lower.contains("वाईफाई")) {
-            if (lower.contains("on") || lower.contains("off") || lower.contains("setting") || lower.contains("kholo") ||
-                lower.contains("band") || lower.contains("chalu") || lower.contains("चालू") || lower.contains("बंद") ||
-                lower.contains("सेटिंग") || lower.contains("खोलो")
-            ) {
-                return AppCommand(AppCommand.WIFI_SETTINGS)
-            }
+        // 4. Android system toggles. Explicit ON/OFF intent must be routed to the
+        // verified toggle executor; generic "settings kholo" requests still open Settings.
+        val requestedSetting = when {
+            lower.contains("wifi") || lower.contains("wi-fi") ||
+                lower.contains("वाई-फाई") || lower.contains("वाई फाई") || lower.contains("वाईफाई") -> "wifi"
+            lower.contains("bluetooth") || lower.contains("ब्लूटूथ") -> "bluetooth"
+            lower.contains("location") || lower.contains("gps") ||
+                lower.contains("लोकेशन") || lower.contains("स्थान") -> "location"
+            else -> null
         }
-        if (lower.contains("bluetooth") || lower.contains("ब्लूटूथ")) {
-            if (lower.contains("on") || lower.contains("off") || lower.contains("setting") || lower.contains("kholo") ||
-                lower.contains("band") || lower.contains("chalu") || lower.contains("चालू") || lower.contains("बंद") ||
-                lower.contains("सेटिंग") || lower.contains("खोलो")
+        if (requestedSetting != null) {
+            val enableIntent = Regex(
+                """(?<![\p{L}\p{N}])(?:turn\s+on|switch\s+on|enable|activate|on|chalu|chaalu)(?![\p{L}\p{N}])""",
+                RegexOption.IGNORE_CASE,
+            ).containsMatchIn(lower) || lower.contains("चालू") || lower.contains("ऑन")
+            val disableIntent = Regex(
+                """(?<![\p{L}\p{N}])(?:turn\s+off|switch\s+off|disable|deactivate|off|band)(?![\p{L}\p{N}])""",
+                RegexOption.IGNORE_CASE,
+            ).containsMatchIn(lower) || lower.contains("बंद") || lower.contains("ऑफ")
+            if (enableIntent.xor(disableIntent)) {
+                return AppCommand(
+                    AppCommand.SET_DEVICE_SETTING,
+                    mapOf("setting" to requestedSetting, "enabled" to enableIntent.toString()),
+                )
+            }
+            if (lower.contains("setting") || lower.contains("settings") || lower.contains("kholo") ||
+                lower.contains("open") || lower.contains("सेटिंग") || lower.contains("खोलो") ||
+                lower.contains("दिखाओ") || lower.contains("dikhao")
             ) {
-                return AppCommand(AppCommand.BLUETOOTH_SETTINGS)
+                return when (requestedSetting) {
+                    "wifi" -> AppCommand(AppCommand.WIFI_SETTINGS)
+                    "bluetooth" -> AppCommand(AppCommand.BLUETOOTH_SETTINGS)
+                    else -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
+                }
             }
         }
 
@@ -291,6 +310,6 @@ object CommandParser {
         keywords.forEach { kw ->
             cleaned = cleaned.replace(Regex("\\b$kw\\b", RegexOption.IGNORE_CASE), " ")
         }
-        return cleaned.trim().replace(Regex("\\s+"), " ")
+        return cleaned.trim().replace(Regex("""\s+"""), " ")
     }
 }

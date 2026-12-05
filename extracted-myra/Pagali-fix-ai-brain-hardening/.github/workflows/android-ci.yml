@@ -7,9 +7,11 @@ on:
       - fix/credential-storage-fail-closed
       - fix/ai-brain-hardening
       - feature/maya-inspired-ui-settings
+      - feature/voice-guardian
   pull_request:
     branches:
       - main
+      - fix/ai-brain-hardening
   workflow_dispatch:
 
 permissions:
@@ -63,8 +65,9 @@ jobs:
             echo "Unit/Robolectric test attempt ${attempt}/3"
             if timeout 8m ./gradlew --no-daemon --console=plain --stacktrace testDebugUnitTest; then
               exit 0
+            else
+              status=$?
             fi
-            status=$?
             if [ "$attempt" -lt 3 ]; then
               delay=$((attempt * 30))
               echo "Gradle test attempt failed (exit $status); waiting ${delay}s before retry."

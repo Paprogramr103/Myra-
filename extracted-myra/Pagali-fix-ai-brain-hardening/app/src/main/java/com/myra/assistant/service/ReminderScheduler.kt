@@ -16,8 +16,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Local one-shot reminders. Uses inexact idle-capable alarms so MYRA does not
- * request the special exact-alarm access. Android may defer delivery.
+ * Local one-shot and recurring reminders. Uses inexact idle-capable alarms
+ * without requesting special exact-alarm access. Android may defer delivery.
  */
 object ReminderScheduler {
     private const val PREFS = "myra_local_reminders"
@@ -37,6 +37,30 @@ object ReminderScheduler {
         if (!prefs.edit().putString(ITEMS, items.toString()).commit()) return false
         scheduleAlarm(context, id, triggerAt)
         return true
+    }
+
+    @Synchronized
+    fun scheduleRecurring(context: Context, title: String, delayMinutes: Int, repeatDays: Int): Boolean {
+        val cleanTitle = title.trim().take(180)
+        if (cleanTitle.isBlank() || delayMinutes !in 1..10_080 || repeatDays !in setOf(1, 7)) return false
+        val id = (UUID.randomUUID().hashCode() and 0x7fffffff).coerceAtLeast(1)
+        val triggerAt = System.currentTimeMillis() + delayMinutes * 60_000L
+        val item = JSONObject()
+            .put("id", id)
+            .put("title", cleanTitle)
+            .put("at", triggerAt)
+            .put("repeat_days", repeatDays)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val items = readItems(prefs.getString(ITEMS, "[]"))
+        items.put(item)
+        if (!prefs.edit().putString(ITEMS, items.toString()).commit()) return false
+        scheduleAlarm(context, id, triggerAt)
+        return true
+    }
+
+    internal fun nextOccurrenceAt(nowMillis: Long, repeatDays: Int): Long? {
+        if (repeatDays !in setOf(1, 7)) return null
+        return nowMillis + repeatDays * 24L * 60L * 60L * 1000L
     }
 
     @Synchronized
@@ -62,11 +86,23 @@ object ReminderScheduler {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldItems = readItems(prefs.getString(ITEMS, "[]"))
         val remaining = JSONArray()
+        var repeatItem: JSONObject? = null
         for (i in 0 until oldItems.length()) {
             val item = oldItems.optJSONObject(i) ?: continue
-            if (item.optInt("id") != id) remaining.put(item)
+            if (item.optInt("id") == id) {
+                val repeatDays = item.optInt("repeat_days", 0)
+                val nextAt = nextOccurrenceAt(System.currentTimeMillis(), repeatDays)
+                if (nextAt != null) {
+                    item.put("at", nextAt)
+                    remaining.put(item)
+                    repeatItem = item
+                }
+            } else {
+                remaining.put(item)
+            }
         }
-        prefs.edit().putString(ITEMS, remaining.toString()).apply()
+        prefs.edit().putString(ITEMS, remaining.toString()).commit()
+        repeatItem?.let { scheduleAlarm(context, id, it.optLong("at")) }
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

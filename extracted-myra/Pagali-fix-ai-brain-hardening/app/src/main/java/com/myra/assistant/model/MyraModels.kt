@@ -99,6 +99,8 @@ data class MyraSettings(
     val overlayEnabled: Boolean = false,
     val callMonitorEnabled: Boolean = false,
     val pcCompanionPort: Int = 8765,
+    val voiceGuardianEnabled: Boolean = false,
+    val voiceGuardianEnrolled: Boolean = false,
 )
 
 data class SystemStatus(

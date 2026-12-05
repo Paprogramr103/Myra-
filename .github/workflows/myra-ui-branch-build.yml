@@ -4,18 +4,19 @@ name: MYRA UI branch build
 # Re-run full verification after database migration recovery hardening.
 
 on:
+  # Build and publish the debug APK whenever the completed feature branch changes.
   push:
-    branches:
-      - feature/maya-inspired-ui-settings
-      - fix/ai-brain-hardening
+    branches: [feature/voice-guardian]
     paths:
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
       - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
+    inputs:
+      run_final_device_verification:
+        description: 'Also run the slower Android emulator instrumentation tests'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: myra-ui-branch-${{ github.ref }}
@@ -113,18 +114,10 @@ jobs:
           done
           exit 1
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: MYRA-ui-preview-debug-apk
-          path: extracted-myra/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Run Android instrumentation tests
-        # Keep the normal APK build independent from flaky emulator/report generation.
-        # Run device instrumentation only when manually requested.
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        # Run only during the explicitly requested final verification.
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
@@ -138,3 +131,12 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 4096 -cores 2 -partition-size 2048
           script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MYRA-ui-preview-debug-apk
+          path: extracted-myra/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+

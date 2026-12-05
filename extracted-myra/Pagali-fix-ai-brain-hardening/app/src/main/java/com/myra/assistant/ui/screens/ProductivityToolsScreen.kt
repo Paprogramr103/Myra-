@@ -2,12 +2,15 @@ package com.myra.assistant.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,11 +27,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.myra.assistant.service.AccessibilityHelperService
@@ -36,11 +42,20 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 private data class MyraNote(val id: String, val title: String, val body: String)
+private data class PdfPageResult(val pageCount: Int, val bitmap: Bitmap, val recognizedText: String)
 
 @Composable
 fun ProductivityToolsScreen(onBack: () -> Unit) {
@@ -51,6 +66,35 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("आपकी Notes निजी encrypted storage में सेव होती हैं।") }
     var exportText by remember { mutableStateOf("") }
     var exportTitle by remember { mutableStateOf("MYRA Document") }
+    val scope = rememberCoroutineScope()
+    var selectedPdfUri by remember { mutableStateOf<Uri?>(null) }
+    var pdfPageCount by remember { mutableStateOf(0) }
+    var pdfPageIndex by remember { mutableStateOf(0) }
+    var pdfPageBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var pdfOcrText by remember { mutableStateOf("") }
+    var selectedFileUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedFileName by remember { mutableStateOf("") }
+    var renameValue by remember { mutableStateOf("") }
+    var destinationFolderUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun loadPdfPage(uri: Uri, pageIndex: Int) {
+        scope.launch {
+            status = "PDF पेज ${pageIndex + 1} पढ़ा जा रहा है…"
+            runCatching { withContext(Dispatchers.IO) { renderAndRecognizePdfPage(context, uri, pageIndex) } }
+                .onSuccess { page ->
+                    pdfPageCount = page.pageCount
+                    pdfPageIndex = pageIndex
+                    pdfPageBitmap = page.bitmap
+                    pdfOcrText = page.recognizedText
+                    status = "PDF पेज ${pageIndex + 1}/${page.pageCount} तैयार है। OCR डिवाइस पर हुआ।"
+                }
+                .onFailure { status = "PDF पेज नहीं पढ़ा जा सका: ${it.message}" }
+        }
+    }
+
+    DisposableEffect(pdfPageBitmap) {
+        onDispose { pdfPageBitmap?.recycle() }
+    }
 
     val pdfCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) status = runCatching { writePdf(context, uri, exportTitle, exportText); "PDF सफलतापूर्वक बनाया गया।" }.getOrElse { "PDF नहीं बन पाया: ${it.message}" }
@@ -59,10 +103,18 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         if (uri != null) status = runCatching { writePptx(context, uri, exportTitle, exportText); "PPTX प्रस्तुति बनाई गई।" }.getOrElse { "PPTX नहीं बन पाया: ${it.message}" }
     }
     val pdfReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) status = runCatching { readPdfInfo(context, uri) }.getOrElse { "PDF पढ़ नहीं पाया: ${it.message}" }
+        if (uri != null) {
+            selectedPdfUri = uri
+            loadPdfPage(uri, 0)
+        }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) status = runCatching { describeFile(context, uri) }.getOrElse { "फ़ाइल नहीं खुली: ${it.message}" }
+        if (uri != null) {
+            selectedFileUri = uri
+            status = runCatching { describeFile(context, uri) }.getOrElse { "फ़ाइल नहीं खुली: ${it.message}" }
+            selectedFileName = runCatching { displayName(context, uri) }.getOrDefault("")
+            renameValue = selectedFileName
+        }
     }
     val textFileSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) status = runCatching {
@@ -73,7 +125,8 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            status = "चुना गया फ़ोल्डर: ${uri}"
+            destinationFolderUri = uri
+            status = "Move के लिए गंतव्य फ़ोल्डर चुना गया।"
         }
     }
 
@@ -116,7 +169,17 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PDF Reader और Creator", style = MaterialTheme.typography.titleLarge)
-                Button(onClick = { pdfReader.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) { Text("PDF खोलें और पेज जानकारी पढ़ें") }
+                Button(onClick = { pdfReader.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) { Text("PDF खोलें और पेज-दर-पेज पढ़ें") }
+                if (pdfPageCount > 0 && pdfPageBitmap != null) {
+                    Text("पेज ${pdfPageIndex + 1} / $pdfPageCount", style = MaterialTheme.typography.titleMedium)
+                    Image(bitmap = pdfPageBitmap!!.asImageBitmap(), contentDescription = "PDF पेज ${pdfPageIndex + 1}", modifier = Modifier.fillMaxWidth().height(360.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { selectedPdfUri?.let { loadPdfPage(it, (pdfPageIndex - 1).coerceAtLeast(0)) } }, enabled = pdfPageIndex > 0) { Text("पिछला पेज") }
+                        Button(onClick = { selectedPdfUri?.let { loadPdfPage(it, (pdfPageIndex + 1).coerceAtMost(pdfPageCount - 1)) } }, enabled = pdfPageIndex < pdfPageCount - 1) { Text("अगला पेज") }
+                    }
+                    Text("Hindi + English OCR", style = MaterialTheme.typography.titleSmall)
+                    Text(pdfOcrText.ifBlank { "इस पेज पर पढ़ने योग्य टेक्स्ट नहीं मिला।" }, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(value = exportTitle, onValueChange = { exportTitle = it.take(120) }, label = { Text("PDF शीर्षक") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = exportText, onValueChange = { exportText = it.take(30000) }, label = { Text("PDF सामग्री") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
                 Button(onClick = {
@@ -129,7 +192,7 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PPT Creator", style = MaterialTheme.typography.titleLarge)
-                Text("शीर्षक और सामग्री से एक editable PowerPoint (.pptx) फ़ाइल बनाई जाएगी।")
+                Text("लंबी सामग्री को अपने-आप कई स्लाइड में बाँटकर editable PowerPoint (.pptx) बनाया जाएगा।")
                 Button(onClick = {
                     if (exportText.isBlank()) status = "PPT बनाने के लिए सामग्री लिखें।"
                     else pptCreator.launch(safeFileName(exportTitle) + ".pptx")
@@ -162,7 +225,45 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                 Button(onClick = {
                     if (exportText.isBlank()) status = "पहले ऊपर सामग्री लिखें।" else textFileSaver.launch(safeFileName(exportTitle) + ".txt")
                 }, modifier = Modifier.fillMaxWidth()) { Text("Text फ़ाइल बनाएँ / सेव करें") }
-                Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("अपना फ़ोल्डर चुनें") }
+                Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Move के लिए गंतव्य फ़ोल्डर चुनें") }
+                if (selectedFileUri != null) {
+                    Text("चुनी गई फ़ाइल: $selectedFileName", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(180) }, label = { Text("नया फ़ाइल नाम") }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = {
+                        val uri = selectedFileUri
+                        if (uri == null || renameValue.isBlank()) status = "पहले फ़ाइल चुनें और नया नाम लिखें।"
+                        else runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, renameValue.trim()) }
+                            .onSuccess { renamed ->
+                                if (renamed == null) status = "यह फ़ाइल provider rename की अनुमति नहीं देता।"
+                                else { selectedFileUri = renamed; selectedFileName = renameValue.trim(); status = "फ़ाइल का नाम बदल गया।" }
+                            }.onFailure { status = "Rename नहीं हो पाया: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Rename करें") }
+                    Button(onClick = {
+                        val uri = selectedFileUri
+                        if (uri == null) status = "पहले फ़ाइल चुनें।"
+                        else runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                            .onSuccess { deleted ->
+                                if (deleted) { selectedFileUri = null; selectedFileName = ""; renameValue = ""; status = "फ़ाइल हटाई गई।" }
+                                else status = "फ़ाइल provider ने हटाने की अनुमति नहीं दी।"
+                            }.onFailure { status = "Delete नहीं हो पाया: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("चुनी गई फ़ाइल हटाएँ") }
+                    Button(onClick = {
+                        val source = selectedFileUri
+                        val targetTree = destinationFolderUri
+                        if (source == null || targetTree == null) status = "पहले फ़ाइल और गंतव्य फ़ोल्डर दोनों चुनें।"
+                        else runCatching {
+                            val sourceId = DocumentsContract.getDocumentId(source)
+                            val parentId = sourceId.substringBeforeLast('/', "")
+                            require(parentId.isNotBlank()) { "इस provider में source folder नहीं मिला।" }
+                            val sourceParent = DocumentsContract.buildDocumentUri(source.authority, parentId)
+                            val targetParent = DocumentsContract.buildDocumentUriUsingTree(targetTree, DocumentsContract.getTreeDocumentId(targetTree))
+                            DocumentsContract.moveDocument(context.contentResolver, source, sourceParent, targetParent)
+                        }.onSuccess { moved ->
+                            if (moved == null) status = "यह provider Move सपोर्ट नहीं करता।"
+                            else { selectedFileUri = moved; status = "फ़ाइल चुने गए फ़ोल्डर में Move हुई।" }
+                        }.onFailure { status = "Move उपलब्ध नहीं हुआ: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("चुने फ़ोल्डर में Move करें") }
+                }
             }
         }
         Text(status, style = MaterialTheme.typography.bodyMedium)
@@ -226,21 +327,42 @@ private fun writePdf(context: Context, uri: Uri, title: String, text: String) {
     pdf.close()
 }
 
-private fun readPdfInfo(context: Context, uri: Uri): String {
-    val name = describeFile(context, uri)
+private fun renderAndRecognizePdfPage(context: Context, uri: Uri, pageIndex: Int): PdfPageResult {
     val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: error("PDF फ़ाइल नहीं खुली।")
-    pfd.use {
+    return pfd.use {
         val renderer = android.graphics.pdf.PdfRenderer(it)
-        val pages = renderer.pageCount
-        renderer.close()
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/pdf")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-        }
-        return "$name\nPDF Reader: कुल $pages पेज मिले। अगर PDF viewer उपलब्ध है तो वह खोल दिया गया है।"
+        try {
+            require(pageIndex in 0 until renderer.pageCount) { "PDF पेज नंबर सही नहीं है।" }
+            val page = renderer.openPage(pageIndex)
+            val bitmap = try {
+                val scale = minOf(1.6f, 1500f / page.width.toFloat())
+                Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { rendered ->
+                    page.render(rendered, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                }
+            } finally { page.close() }
+
+            val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+            val input = InputImage.fromBitmap(bitmap, 0)
+            val englishText = runCatching { Tasks.await(latin.process(input)).text }.getOrDefault("")
+            val hindiText = runCatching { Tasks.await(devanagari.process(input)).text }.getOrDefault("")
+            latin.close()
+            devanagari.close()
+            val recognized = listOf(hindiText, englishText).filter { it.isNotBlank() }.distinct().joinToString("\n\n")
+            PdfPageResult(renderer.pageCount, bitmap, recognized)
+        } finally { renderer.close() }
     }
+}
+
+private fun displayName(context: Context, uri: Uri): String {
+    var name = "चुनी गई फ़ाइल"
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) name = cursor.getString(index) ?: name
+        }
+    }
+    return name
 }
 
 private fun describeFile(context: Context, uri: Uri): String {
@@ -259,6 +381,11 @@ private fun describeFile(context: Context, uri: Uri): String {
 
 private fun writePptx(context: Context, uri: Uri, title: String, text: String) {
     val output = context.contentResolver.openOutputStream(uri) ?: error("PPTX destination नहीं खुला।")
+    val contentLines = text.lines().flatMap { raw ->
+        val line = raw.trim()
+        if (line.isBlank()) emptyList() else if (line.length <= 150) listOf(line) else line.chunked(140)
+    }
+    val slideBodies = contentLines.chunked(5).ifEmpty { listOf(listOf(" ")) }
     output.use { stream ->
         ZipOutputStream(stream).use { zip ->
             fun entry(path: String, value: String) {
@@ -266,13 +393,25 @@ private fun writePptx(context: Context, uri: Uri, title: String, text: String) {
                 zip.write(value.toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            val escapedTitle = xml(title)
-            val escapedBody = xml(text)
-            entry("[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>""")
+            val slideOverrides = slideBodies.indices.joinToString("") { index ->
+                "<Override PartName=\"/ppt/slides/slide${index + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>"
+            }
+            entry("[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>$slideOverrides</Types>""")
             entry("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>""")
-            entry("ppt/presentation.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500" type="wide"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>""")
-            entry("ppt/_rels/presentation.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>""")
-            entry("ppt/slides/slide1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Title and Content"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="hi-IN" sz="3000" b="1"/><a:t>$escapedTitle</a:t></a:r><a:endParaRPr lang="hi-IN"/></a:p><a:p><a:r><a:rPr lang="hi-IN" sz="1800"/><a:t>$escapedBody</a:t></a:r><a:endParaRPr lang="hi-IN"/></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>""")
+            val slideIds = slideBodies.indices.joinToString("") { index -> "<p:sldId id=\"${256 + index}\" r:id=\"rId${index + 1}\"/>" }
+            entry("ppt/presentation.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst>$slideIds</p:sldIdLst><p:sldSz cx="9144000" cy="5143500" type="wide"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>""")
+            val slideRels = slideBodies.indices.joinToString("") { index ->
+                "<Relationship Id=\"rId${index + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide${index + 1}.xml\"/>"
+            }
+            entry("ppt/_rels/presentation.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$slideRels</Relationships>""")
+            slideBodies.forEachIndexed { index, lines ->
+                val slideTitle = if (slideBodies.size == 1) title else "$title — ${index + 1}"
+                val bodyXml = lines.joinToString("") { line ->
+                    "<a:p><a:r><a:rPr lang=\"hi-IN\" sz=\"1800\"/><a:t xml:space=\"preserve\">${xml(line)}</a:t></a:r><a:endParaRPr lang=\"hi-IN\"/></a:p>"
+                }
+                val slideXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="hi-IN" sz="3000" b="1"/><a:t>${xml(slideTitle)}</a:t></a:r><a:endParaRPr lang="hi-IN"/></a:p></p:txBody></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Content"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>$bodyXml</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"""
+                entry("ppt/slides/slide${index + 1}.xml", slideXml)
+            }
         }
     }
 }

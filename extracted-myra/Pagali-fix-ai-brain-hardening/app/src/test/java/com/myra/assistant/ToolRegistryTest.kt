@@ -66,6 +66,30 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps media session actions`() {
+        assertNotNull(ToolRegistry.validationError("control_media", JSONObject()))
+        assertNotNull(ToolRegistry.validationError("control_media", JSONObject().put("action", "shuffle")))
+        val play = ToolRegistry.toAppCommand("control_media", JSONObject().put("action", "PLAY"))
+        assertEquals(AppCommand.MEDIA_CONTROL, play?.type)
+        assertEquals("play", play?.params?.get("action"))
+        val next = ToolRegistry.toAppCommand("control_media", JSONObject().put("action", "next"))
+        assertEquals("next", next?.params?.get("action"))
+    }
+    @Test
+    fun `maps read-only battery status tool`() {
+        assertNull(ToolRegistry.validationError("get_battery", JSONObject()))
+        assertEquals(AppCommand.DEVICE_STATUS, ToolRegistry.toAppCommand("get_battery", JSONObject())?.type)
+    }
+
+    @Test
+    fun `validates and maps read-only contact lookup`() {
+        assertNotNull(ToolRegistry.validationError("lookup_contact", JSONObject()))
+        assertNotNull(ToolRegistry.validationError("lookup_contact", JSONObject().put("target", "x".repeat(81))))
+        assertEquals(AppCommand.LOOKUP_CONTACT, ToolRegistry.toAppCommand("lookup_contact", JSONObject().put("target", "Raj"))?.type)
+        assertEquals("Raj", ToolRegistry.toAppCommand("lookup_contact", JSONObject().put("target", "Raj"))?.params?.get("target"))
+    }
+
+    @Test
     fun `maps explicit incoming call answer and reject actions without extra arguments`() {
         assertNull(ToolRegistry.validationError("answer_incoming_call", JSONObject()))
         assertNull(ToolRegistry.validationError("reject_incoming_call", JSONObject()))
@@ -77,6 +101,23 @@ class ToolRegistryTest {
         )
         assertEquals(AppCommand.ANSWER_CALL, ToolRegistry.toAppCommand("answer_incoming_call", JSONObject())?.type)
         assertEquals(AppCommand.REJECT_INCOMING_CALL, ToolRegistry.toAppCommand("reject_incoming_call", JSONObject())?.type)
+    }
+
+    @Test
+    fun `validates and maps nearby Maps search without claiming results`() {
+        assertNotNull(ToolRegistry.validationError("search_nearby", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "search_nearby",
+                JSONObject().put("query", "x".repeat(101)),
+            ),
+        )
+        val command = ToolRegistry.toAppCommand(
+            "search_nearby",
+            JSONObject().put("query", "ATM"),
+        )
+        assertEquals(AppCommand.SEARCH_NEARBY, command?.type)
+        assertEquals("ATM", command?.params?.get("query"))
     }
 
     @Test
@@ -329,6 +370,74 @@ class ToolRegistryTest {
             JSONObject().put("action", "toggle").put("label", "Notifications").put("enabled", true),
         )
         assertEquals("true", toggle?.params?.get("enabled"))
+    }
+
+    @Test
+    fun `composes email drafts without sending`() {
+        assertNotNull(ToolRegistry.validationError("compose_email", JSONObject().put("body", "")))
+        assertNotNull(ToolRegistry.validationError("compose_email", JSONObject().put("recipient", "not-an-email").put("body", "Hello")))
+        assertNotNull(ToolRegistry.validationError("compose_email", JSONObject().put("recipient", "person@example.com").put("subject", "x".repeat(181)).put("body", "Hello")))
+
+        val draft = ToolRegistry.toAppCommand(
+            "compose_email",
+            JSONObject().put("recipient", "person@example.com").put("subject", "Meeting").put("body", "I will join at 5."),
+        )
+        assertEquals(AppCommand.EMAIL_DRAFT, draft?.type)
+        assertEquals("person@example.com", draft?.params?.get("recipient"))
+        assertEquals("Meeting", draft?.params?.get("subject"))
+        assertEquals("I will join at 5.", draft?.params?.get("body"))
+
+        assertNull(ToolRegistry.validationError("open_email_inbox", JSONObject()))
+        assertEquals(AppCommand.OPEN_EMAIL_INBOX, ToolRegistry.toAppCommand("open_email_inbox", JSONObject())?.type)
+    }
+
+    @Test
+    fun `maps daily and weekly recurring reminders`() {
+        assertNotNull(ToolRegistry.validationError(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Take medicine").put("delay_minutes", "30").put("repeat", "monthly"),
+        ))
+        assertNotNull(ToolRegistry.validationError(
+            "set_recurring_reminder",
+            JSONObject().put("title", "").put("delay_minutes", "30").put("repeat", "daily"),
+        ))
+        val daily = ToolRegistry.toAppCommand(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Read book").put("delay_minutes", "15").put("repeat", "DAILY"),
+        )
+        assertEquals(AppCommand.SET_RECURRING_REMINDER, daily?.type)
+        assertEquals("daily", daily?.params?.get("repeat"))
+        val weekly = ToolRegistry.toAppCommand(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Call family").put("delay_minutes", "60").put("repeat", "weekly"),
+        )
+        assertEquals("weekly", weekly?.params?.get("repeat"))
+    }
+
+    @Test
+    fun `validates and maps calendar event drafts`() {
+        val missingOffset = JSONObject()
+            .put("title", "Doctor appointment")
+            .put("start_time", "2027-01-05T14:00:00")
+            .put("end_time", "2027-01-05T15:00:00+05:30")
+        assertNotNull(ToolRegistry.validationError("create_calendar_event", missingOffset))
+
+        val reversed = JSONObject()
+            .put("title", "Meeting")
+            .put("start_time", "2027-01-05T15:00:00+05:30")
+            .put("end_time", "2027-01-05T14:00:00+05:30")
+        assertNotNull(ToolRegistry.validationError("create_calendar_event", reversed))
+
+        val valid = JSONObject()
+            .put("title", "Doctor appointment")
+            .put("start_time", "2027-01-05T14:00:00+05:30")
+            .put("end_time", "2027-01-05T15:00:00+05:30")
+            .put("location", "Clinic")
+        assertNull(ToolRegistry.validationError("create_calendar_event", valid))
+        val command = ToolRegistry.toAppCommand("create_calendar_event", valid)
+        assertEquals(AppCommand.CREATE_CALENDAR_EVENT, command?.type)
+        assertEquals("Doctor appointment", command?.params?.get("title"))
+        assertEquals("Clinic", command?.params?.get("location"))
     }
 
 }

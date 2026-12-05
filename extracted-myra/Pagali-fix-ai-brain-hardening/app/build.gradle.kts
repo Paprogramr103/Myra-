@@ -131,6 +131,9 @@ dependencies {
   // Offline Hindi speech recognition for native wake phrase matching.
   implementation("net.java.dev.jna:jna:5.18.1@aar")
   implementation("com.alphacephei:vosk-android:0.3.75@aar")
+  // On-device OCR for English and Hindi PDF pages; no document upload required.
+  implementation("com.google.mlkit:text-recognition:16.0.1")
+  implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

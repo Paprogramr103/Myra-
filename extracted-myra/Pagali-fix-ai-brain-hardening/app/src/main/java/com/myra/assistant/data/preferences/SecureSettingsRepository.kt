@@ -30,6 +30,9 @@ class SecureSettingsRepository(context: Context) {
     val isSecureStorageAvailable: Boolean get() = secureStorageOperational
     private val prefs: SharedPreferences
     private val securePrefs: SharedPreferences?
+    // This non-secret control bit remains readable if Keystore-backed storage later fails.
+    private val voiceGuardianControlPrefs =
+        appContext.getSharedPreferences(PREFS_NAME_FALLBACK, Context.MODE_PRIVATE)
 
     init {
         val encryptedPrefsCandidate = runCatching {
@@ -45,7 +48,7 @@ class SecureSettingsRepository(context: Context) {
             )
         }.getOrNull()
 
-        val fallbackPrefs = appContext.getSharedPreferences(PREFS_NAME_FALLBACK, Context.MODE_PRIVATE)
+        val fallbackPrefs = voiceGuardianControlPrefs
         val usableEncryptedPrefs = encryptedPrefsCandidate?.takeIf { candidate ->
             runCatching { migrateLegacyNonSecretPreferences(candidate, fallbackPrefs) }.isSuccess
         }
@@ -172,6 +175,49 @@ class SecureSettingsRepository(context: Context) {
         _settings.value = readSettings()
     }
 
+    /** Stores speaker biometric data only in Android Keystore-backed encrypted preferences. */
+    fun saveVoiceGuardianProfile(profileJson: String): Boolean {
+        if (profileJson.isBlank() || !secureStorageOperational) return false
+        val store = securePrefs ?: return false
+        val saved = runCatching { store.edit().putString(KEY_VOICE_GUARDIAN_PROFILE, profileJson).commit() }
+            .getOrDefault(false)
+        if (!saved) secureStorageOperational = false
+        _settings.value = readSettings()
+        return saved
+    }
+
+    fun getVoiceGuardianProfile(): String = getSecureString(KEY_VOICE_GUARDIAN_PROFILE)
+
+    fun setVoiceGuardianEnabled(enabled: Boolean): Boolean {
+        // A non-secret ON/OFF bit is mirrored to fallback prefs so the app can
+        // still fail closed if encrypted storage becomes unreadable later.
+        if (enabled && (!secureStorageOperational || getVoiceGuardianProfile().isBlank())) return false
+        val saved = runCatching {
+            voiceGuardianControlPrefs.edit().putBoolean(KEY_VOICE_GUARDIAN_ENABLED, enabled).commit()
+        }.getOrDefault(false)
+        _settings.value = readSettings()
+        return saved
+    }
+
+    fun clearVoiceGuardianProfile(): Boolean {
+        val store = securePrefs ?: return false
+        val profileCleared = runCatching {
+            store.edit().remove(KEY_VOICE_GUARDIAN_PROFILE).commit()
+        }.getOrDefault(false)
+        if (!profileCleared) {
+            secureStorageOperational = false
+            _settings.value = readSettings()
+            return false
+        }
+        // Keep Guardian ON if turning it off cannot be durably recorded. With the
+        // profile gone, the command gate will reject all voice actions.
+        val disabled = runCatching {
+            voiceGuardianControlPrefs.edit().putBoolean(KEY_VOICE_GUARDIAN_ENABLED, false).commit()
+        }.getOrDefault(false)
+        _settings.value = readSettings()
+        return disabled
+    }
+
     fun addPrimeContact(name: String, number: String) {
         val trimmedName = name.trim()
         val trimmedNumber = number.trim()
@@ -281,6 +327,12 @@ class SecureSettingsRepository(context: Context) {
             overlayEnabled = prefs.getBoolean(KEY_OVERLAY_ENABLED, false),
             callMonitorEnabled = prefs.getBoolean(KEY_CALL_MONITOR_ENABLED, false),
             pcCompanionPort = prefs.getInt(KEY_PC_COMPANION_PORT, 8765),
+            // If the control preference cannot be read, default to ON (fail closed).
+            // Without a readable encrypted profile, authorizeVoiceAction will reject.
+            voiceGuardianEnabled = runCatching {
+                voiceGuardianControlPrefs.getBoolean(KEY_VOICE_GUARDIAN_ENABLED, false)
+            }.getOrDefault(true),
+            voiceGuardianEnrolled = getSecureString(KEY_VOICE_GUARDIAN_PROFILE).isNotBlank(),
         )
     }
 
@@ -305,5 +357,7 @@ class SecureSettingsRepository(context: Context) {
         const val KEY_OVERLAY_ENABLED = "overlay_enabled"
         const val KEY_CALL_MONITOR_ENABLED = "call_monitor_enabled"
         const val KEY_PC_COMPANION_PORT = "pc_companion_port"
+        private const val KEY_VOICE_GUARDIAN_PROFILE = "voice_guardian_profile_v1"
+        private const val KEY_VOICE_GUARDIAN_ENABLED = "voice_guardian_enabled"
     }
 }

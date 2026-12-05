@@ -3,6 +3,7 @@ package com.myra.assistant.ai
 import com.myra.assistant.model.AppCommand
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.OffsetDateTime
 
 data class ToolDefinition(
     val name: String,
@@ -25,6 +26,13 @@ object ToolRegistry {
             commandType = AppCommand.YOUTUBE_SEARCH_PLAY,
             parameters = mapOf("query" to ("STRING" to "Exact song, artist, or video search query")),
             requiredParams = listOf("query"),
+        ),
+        ToolDefinition(
+            name = "control_media",
+            description = "Control the currently active Android media session in any supported media app. Actions: play, pause, next, previous, stop. Requires MYRA Notification Access so Android can expose media sessions. Select only one unambiguous active/paused session; verify playback state after play/pause/stop and metadata change after next/previous. Never claim a track changed if it cannot be verified.",
+            commandType = AppCommand.MEDIA_CONTROL,
+            parameters = mapOf("action" to ("STRING" to "One of: play, pause, next, previous, stop")),
+            requiredParams = listOf("action"),
         ),
         ToolDefinition(
             name = "open_app",
@@ -57,6 +65,13 @@ object ToolRegistry {
             name = "close_app",
             description = "Close the current foreground application by returning to the home screen via Accessibility Service.",
             commandType = AppCommand.CLOSE_APP,
+        ),
+        ToolDefinition(
+            name = "lookup_contact",
+            description = "Look up one exact saved contact or Prime Contact and read back the matched display name and phone number. Never place a call or send a message. Refuse ambiguous matches and require Contacts permission for device contacts.",
+            commandType = AppCommand.LOOKUP_CONTACT,
+            parameters = mapOf("target" to ("STRING" to "Exact contact name or phone number to look up")),
+            requiredParams = listOf("target"),
         ),
         ToolDefinition(
             name = "make_call",
@@ -160,6 +175,13 @@ object ToolRegistry {
             commandType = AppCommand.NAVIGATE_MAPS,
             parameters = mapOf("destination" to ("STRING" to "Place or address to navigate to")),
             requiredParams = listOf("destination"),
+        ),
+        ToolDefinition(
+            name = "search_nearby",
+            description = "Open an Android Maps search for a nearby category or place such as ATM, hospital, petrol pump, or pharmacy. Search results depend on the map area and the Maps app's own location access. Opening the search is not proof that a place is open, nearby, or available; report only that the search screen opened.",
+            commandType = AppCommand.SEARCH_NEARBY,
+            parameters = mapOf("query" to ("STRING" to "Nearby place or category to search, maximum 100 characters")),
+            requiredParams = listOf("query"),
         ),
         ToolDefinition(
             name = "get_current_location",
@@ -276,6 +298,19 @@ object ToolRegistry {
             commandType = AppCommand.SEND_SOS_ALERT,
         ),
         ToolDefinition(
+            name = "create_calendar_event",
+            description = "Open a calendar event draft for the user to review and save. Require an event title and explicit start/end date-times in ISO-8601 format including UTC offset, for example 2027-01-05T14:00:00+05:30. If timezone is unknown, ask the user instead of guessing. Optional description and location may be included. Never claim the event is saved; the user must review and tap Save in their calendar app.",
+            commandType = AppCommand.CREATE_CALENDAR_EVENT,
+            parameters = mapOf(
+                "title" to ("STRING" to "Event title, 1 to 120 characters"),
+                "start_time" to ("STRING" to "ISO-8601 start date-time including UTC offset"),
+                "end_time" to ("STRING" to "ISO-8601 end date-time including UTC offset"),
+                "description" to ("STRING" to "Optional event description, maximum 2000 characters"),
+                "location" to ("STRING" to "Optional event location, maximum 200 characters"),
+            ),
+            requiredParams = listOf("title", "start_time", "end_time"),
+        ),
+        ToolDefinition(
             name = "set_alarm",
             description = "Open Android Clock alarm setup for a requested local hour and minute. The user reviews and saves the alarm in Clock; never claim it is saved merely because setup opened.",
             commandType = AppCommand.SET_ALARM,
@@ -341,6 +376,33 @@ object ToolRegistry {
             requiredParams = emptyList(),
         ),
         ToolDefinition(
+            name = "open_email_inbox",
+            description = "Open the user's installed email app inbox. This does not read, send, or modify any email.",
+            commandType = AppCommand.OPEN_EMAIL_INBOX,
+        ),
+        ToolDefinition(
+            name = "compose_email",
+            description = "Prepare an email draft in the installed email app. Always leave the final Send action to the user. Provide a valid recipient email address when known; subject is optional and body is required.",
+            commandType = AppCommand.EMAIL_DRAFT,
+            parameters = mapOf(
+                "recipient" to ("STRING" to "Recipient email address; optional if the user wants to choose it in the email app"),
+                "subject" to ("STRING" to "Email subject; optional"),
+                "body" to ("STRING" to "Exact email body written or dictated by the user"),
+            ),
+            requiredParams = listOf("body"),
+        ),
+        ToolDefinition(
+            name = "set_recurring_reminder",
+            description = "Create a repeating local reminder. Choose repeat as daily or weekly. The first notification is scheduled after 1 to 10080 minutes; later notifications repeat every day or every 7 days. Android may defer background alarms. The reminder is stored locally and restored after reboot.",
+            commandType = AppCommand.SET_RECURRING_REMINDER,
+            parameters = mapOf(
+                "title" to ("STRING" to "Reminder title"),
+                "delay_minutes" to ("STRING" to "Minutes until the first reminder, 1 to 10080"),
+                "repeat" to ("STRING" to "Repeat interval: daily or weekly"),
+            ),
+            requiredParams = listOf("title", "delay_minutes", "repeat"),
+        ),
+        ToolDefinition(
             name = "set_reminder",
             description = "Set a one-time reminder on this device. Use a concise reminder title and delay_minutes from 1 to 10080 (seven days). The reminder is scheduled locally and restored after reboot. Do not claim it is exact to the second; Android may defer background alarms.",
             commandType = AppCommand.SET_REMINDER,
@@ -349,6 +411,11 @@ object ToolRegistry {
                 "delay_minutes" to ("STRING" to "Number of minutes from now, between 1 and 10080"),
             ),
             requiredParams = listOf("title", "delay_minutes"),
+        ),
+        ToolDefinition(
+            name = "get_battery",
+            description = "Read the current battery percentage, charging state, power status, RAM usage and current time from Android. This is read-only.",
+            commandType = AppCommand.DEVICE_STATUS,
         ),
         ToolDefinition(
             name = "get_device_status",
@@ -432,6 +499,10 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "lookup_contact" -> if (args.optString("target").length > 80) return "Contact name or number is too long."
+            "search_nearby" -> if (args.optString("query").length > 100) {
+                return "Nearby search query must be 100 characters or fewer."
+            }
             "send_social_message" -> {
                 if (args.optString("target").length > 80 || args.optString("message").length > 2000) {
                     return "Social message recipient or message is too long."
@@ -444,6 +515,9 @@ object ToolRegistry {
                 if (args.has("limit") && args.optString("limit").toIntOrNull()?.let { it in 1..10 } != true) {
                     return "Argument 'limit' must be from 1 to 10."
                 }
+            }
+            "control_media" -> if (args.optString("action").lowercase() !in setOf("play", "pause", "next", "previous", "stop")) {
+                return "Argument 'action' must be play, pause, next, previous, or stop."
             }
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
@@ -483,8 +557,42 @@ object ToolRegistry {
                 )
                 PlanningResearchEngine.validate(values)?.let { return it }
             }
+            "compose_email" -> {
+                val recipient = args.optString("recipient").trim()
+                val subject = args.optString("subject")
+                val body = args.optString("body")
+                if (recipient.length > 254 || (recipient.isNotEmpty() &&
+                    !Regex("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$", RegexOption.IGNORE_CASE).matches(recipient))
+                ) return "Recipient must be a valid email address."
+                if (subject.length > 180) return "Email subject is too long."
+                if (body.isBlank() || body.length > 8000) return "Email body must contain 1 to 8000 characters."
+            }
+            "set_recurring_reminder" -> {
+                if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
+                    return "Argument 'delay_minutes' must be between 1 and 10080."
+                }
+                if (args.optString("repeat").lowercase() !in setOf("daily", "weekly")) {
+                    return "Argument 'repeat' must be daily or weekly."
+                }
+                if (args.optString("title").isBlank() || args.optString("title").length > 180) {
+                    return "Reminder title must contain 1 to 180 characters."
+                }
+            }
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
+            }
+            "create_calendar_event" -> {
+                val title = args.optString("title").trim()
+                if (title.isBlank() || title.length > 120) return "Event title must contain 1 to 120 characters."
+                if (args.optString("description").length > 2000) return "Event description is too long."
+                if (args.optString("location").length > 200) return "Event location is too long."
+                val start = runCatching { OffsetDateTime.parse(args.optString("start_time")).toInstant().toEpochMilli() }.getOrNull()
+                    ?: return "start_time must be ISO-8601 with an explicit UTC offset."
+                val end = runCatching { OffsetDateTime.parse(args.optString("end_time")).toInstant().toEpochMilli() }.getOrNull()
+                    ?: return "end_time must be ISO-8601 with an explicit UTC offset."
+                if (start < System.currentTimeMillis() - 60_000L || end <= start) {
+                    return "Calendar event must have a future start time and an end time after its start."
+                }
             }
             "set_alarm" -> {
                 if (args.optString("hour").toIntOrNull()?.let { it in 0..23 } != true) return "Argument 'hour' must be 0..23."
@@ -510,11 +618,13 @@ object ToolRegistry {
         if (validationError(functionName, args) != null) return null
         return when (functionName) {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
+            "control_media" -> AppCommand(AppCommand.MEDIA_CONTROL, mapOf("action" to args.getString("action").lowercase()))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "like_visible_social_post" -> AppCommand(AppCommand.SOCIAL_LIKE_POST)
             "send_social_message" -> AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_visible_social_screen" -> AppCommand(AppCommand.SOCIAL_READ_SCREEN)
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
+            "lookup_contact" -> AppCommand(AppCommand.LOOKUP_CONTACT, mapOf("target" to args.getString("target")))
             "make_call" -> AppCommand(
                 AppCommand.CALL,
                 buildMap {
@@ -527,6 +637,8 @@ object ToolRegistry {
             "answer_incoming_call" -> AppCommand(AppCommand.ANSWER_CALL)
             "reject_incoming_call" -> AppCommand(AppCommand.REJECT_INCOMING_CALL)
             "draft_sms" -> AppCommand(AppCommand.SMS, mapOf("target" to args.getString("target"), "message" to args.optString("message")))
+            "open_email_inbox" -> AppCommand(AppCommand.OPEN_EMAIL_INBOX)
+            "compose_email" -> AppCommand(AppCommand.EMAIL_DRAFT, buildMap { if (args.has("recipient")) put("recipient", args.optString("recipient")); if (args.has("subject")) put("subject", args.optString("subject")); put("body", args.getString("body")) })
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
             "read_recent_notifications" -> AppCommand(AppCommand.READ_RECENT_NOTIFICATIONS, mapOf("limit" to args.optString("limit", "5")))
@@ -535,6 +647,7 @@ object ToolRegistry {
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
+            "search_nearby" -> AppCommand(AppCommand.SEARCH_NEARBY, mapOf("query" to args.getString("query").trim()))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS)
@@ -571,6 +684,13 @@ object ToolRegistry {
             "open_barcode_scanner" -> AppCommand(AppCommand.SCAN_BARCODE)
             "open_creative_studio" -> AppCommand(AppCommand.CREATIVE_STUDIO, mapOf("mode" to args.optString("mode", "CREATE"), "prompt" to args.getString("prompt")))
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
+            "create_calendar_event" -> AppCommand(AppCommand.CREATE_CALENDAR_EVENT, buildMap {
+                put("title", args.getString("title").trim())
+                put("start_time", args.getString("start_time"))
+                put("end_time", args.getString("end_time"))
+                if (args.has("description")) put("description", args.optString("description"))
+                if (args.has("location")) put("location", args.optString("location"))
+            })
             "set_alarm" -> AppCommand(AppCommand.SET_ALARM, buildMap {
                 put("hour", args.getString("hour"))
                 put("minute", args.getString("minute"))
@@ -585,6 +705,8 @@ object ToolRegistry {
             "update_mission_status" -> AppCommand(AppCommand.TRANSITION_MISSION, mapOf("mission_id" to args.getString("mission_id"), "status" to args.getString("status").uppercase()))
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
+            "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes"), "repeat" to args.getString("repeat").lowercase()))
+            "get_battery" -> AppCommand(AppCommand.DEVICE_STATUS)
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null

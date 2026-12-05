@@ -40,6 +40,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
     var macroName by remember { mutableStateOf("") }
     var macroNames by remember { mutableStateOf(AccessibilityHelperService.instance?.availableMacroNames().orEmpty()) }
     var recording by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroRecording() == true) }
+    var playbackActive by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroPlaybackActive() == true) }
     var pendingReplay by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Macros are saved privately on this device and restored when MYRA Accessibility reconnects.") }
     val accessibilityEnabled = AccessibilityHelperService.isEnabled(context)
@@ -48,6 +49,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
         val current = AccessibilityHelperService.instance
         macroNames = current?.availableMacroNames().orEmpty()
         recording = current?.isMacroRecording() == true
+        playbackActive = current?.isMacroPlaybackActive() == true
         serviceConnected = current != null
     }
 
@@ -136,6 +138,16 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                         refresh()
                     },
                 ) { Text("Stop") }
+            }
+            if (playbackActive) {
+                OutlinedButton(
+                    onClick = {
+                        val cancelled = AccessibilityHelperService.instance?.cancelMacroPlayback() == true
+                        status = if (cancelled) "Macro playback cancelled." else "No active macro playback."
+                        refresh()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Stop playback immediately") }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

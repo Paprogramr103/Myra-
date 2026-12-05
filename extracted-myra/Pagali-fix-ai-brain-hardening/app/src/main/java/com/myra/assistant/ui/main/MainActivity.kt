@@ -106,6 +106,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val wakeDetectedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == WakeWordService.ACTION_WAKE_DETECTED) {
+                // This package-scoped, non-exported signal is delivered while the
+                // Activity is backgrounded; do not require isActivityResumed here.
+                viewModel.activateFromWakeWord()
+            }
+        }
+    }
     private val callEndedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == CallMonitorService.ACTION_CALL_ENDED) {
@@ -120,6 +129,7 @@ class MainActivity : ComponentActivity() {
 
         registerCallEndedReceiver()
         registerIncomingCallReceiver()
+        registerWakeDetectedReceiver()
         requestCoreRuntimePermissionsIfNeeded()
         val wakeTriggered = intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_TRIGGERED, false) == true
         val overlayTriggered = intent?.getBooleanExtra(MyraOverlayService.EXTRA_FROM_OVERLAY, false) == true
@@ -201,6 +211,7 @@ class MainActivity : ComponentActivity() {
                 val otpAlert by viewModel.otpAlert.collectAsStateWithLifecycle()
                 val recentNotifications by viewModel.recentNotifications.collectAsStateWithLifecycle()
                 val wakeWordStatus by viewModel.wakeWordStatusNote.collectAsStateWithLifecycle()
+                val voiceGuardianStatus by viewModel.voiceGuardianStatus.collectAsStateWithLifecycle()
                 val pcState by viewModel.pcCompanionState.collectAsStateWithLifecycle()
                 val connectState by viewModel.myraConnectState.collectAsStateWithLifecycle()
 
@@ -302,6 +313,7 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             uiState = uiState,
                             wakeWordStatusNote = wakeWordStatus,
+                            voiceGuardianStatus = voiceGuardianStatus,
                             isEncryptedStorage = viewModel.isSecureStorageAvailable,
                             memories = memories,
                             emotionalMemories = emotionalMemories,
@@ -334,6 +346,9 @@ class MainActivity : ComponentActivity() {
                             onAddPrimeContact = { n, p -> viewModel.addPrimeContact(n, p) },
                             onRemovePrimeContact = { idx -> viewModel.removePrimeContact(idx) },
                             onToggleWakeWord = { viewModel.toggleWakeWordService(it) },
+                            onEnrollVoice = { viewModel.enrollVoiceGuardian() },
+                            onToggleVoiceGuardian = { viewModel.toggleVoiceGuardian(it) },
+                            onClearVoiceProfile = { viewModel.clearVoiceGuardianProfile() },
                             onToggleOverlay = { viewModel.toggleOverlayService(it) },
                             onToggleEdgeLighting = { enable ->
                                 val edgeIntent = Intent(this@MainActivity, MyraEdgeLightingService::class.java)
@@ -531,6 +546,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun registerWakeDetectedReceiver() {
+        val filter = IntentFilter(WakeWordService.ACTION_WAKE_DETECTED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(wakeDetectedReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(wakeDetectedReceiver, filter)
+        }
+    }
     private fun registerCallEndedReceiver() {
         val filter = IntentFilter(CallMonitorService.ACTION_CALL_ENDED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -569,6 +593,7 @@ class MainActivity : ComponentActivity() {
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(callEndedReceiver) }
         runCatching { unregisterReceiver(incomingCallReceiver) }
+        runCatching { unregisterReceiver(wakeDetectedReceiver) }
         super.onDestroy()
     }
 }

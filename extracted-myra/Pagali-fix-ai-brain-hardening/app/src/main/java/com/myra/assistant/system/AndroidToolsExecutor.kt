@@ -1,6 +1,7 @@
 package com.myra.assistant.system
 
 import com.myra.assistant.ai.PlanningResearchEngine
+import com.myra.assistant.ai.WhatsAppSelectors
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -15,11 +16,16 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
 import android.media.AudioManager
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
+import android.media.session.MediaSessionManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -63,12 +69,14 @@ class AndroidToolsExecutor(
         when (command.type) {
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
+            AppCommand.MEDIA_CONTROL -> controlMedia(command.params["action"].orEmpty())
             AppCommand.CLOSE_APP -> closeCurrentApp()
             AppCommand.GO_BACK -> goBack()
             AppCommand.CLICK_TEXT -> clickText(command.params["text"].orEmpty())
             AppCommand.TYPE_TEXT -> typeText(command.params["text"].orEmpty())
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
+            AppCommand.LOOKUP_CONTACT -> lookupContact(command.params["target"].orEmpty())
             AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
             AppCommand.ANSWER_CALL -> acceptRingingCall()
             AppCommand.REJECT_INCOMING_CALL -> rejectCall()
@@ -166,6 +174,7 @@ class AndroidToolsExecutor(
             AppCommand.WIFI_SETTINGS -> openWifiPanel()
             AppCommand.BLUETOOTH_SETTINGS -> openBluetoothSettings()
             AppCommand.NAVIGATE_MAPS -> navigateMaps(command.params["destination"].orEmpty())
+            AppCommand.SEARCH_NEARBY -> searchNearbyPlaces(command.params["query"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -204,6 +213,13 @@ class AndroidToolsExecutor(
                 navigateRoute = "scanner",
             )
             AppCommand.SEND_SOS_ALERT -> sendSosAlert()
+            AppCommand.CREATE_CALENDAR_EVENT -> createCalendarEvent(
+                command.params["title"].orEmpty(),
+                command.params["start_time"].orEmpty(),
+                command.params["end_time"].orEmpty(),
+                command.params["description"].orEmpty(),
+                command.params["location"].orEmpty(),
+            )
             AppCommand.SET_ALARM -> setAlarm(command.params["hour"]?.toIntOrNull() ?: -1, command.params["minute"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
@@ -232,6 +248,61 @@ class AndroidToolsExecutor(
                 val changed = myraRepo.transitionMission(missionId, status)
                 if (changed) ToolExecutionResult(true, "मिशन की स्थिति ${status} कर दी गई। ध्यान दें: यह केवल स्थिति अपडेट है, वास्तविक फोन-कार्य execute नहीं हुआ।")
                 else ToolExecutionResult(false, "मिशन नहीं बदला। ID जाँचें और मान्य स्थिति क्रम का उपयोग करें; कोई फोन-कार्य execute नहीं हुआ।")
+            }
+            AppCommand.OPEN_EMAIL_INBOX -> withContext(Dispatchers.Main) {
+                runCatching {
+                    val intent = Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_APP_EMAIL)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    ToolExecutionResult(true, "ईमेल ऐप खोला गया। MYRA ने कोई ईमेल नहीं पढ़ा या भेजा।")
+                }.getOrElse {
+                    ToolExecutionResult(false, "इस फोन में कोई समर्थित ईमेल ऐप नहीं मिला।")
+                }
+            }
+            AppCommand.EMAIL_DRAFT -> withContext(Dispatchers.Main) {
+                val recipient = command.params["recipient"].orEmpty().trim()
+                val subject = command.params["subject"].orEmpty().take(180)
+                val body = command.params["body"].orEmpty().take(8000)
+                if (body.isBlank()) {
+                    ToolExecutionResult(false, "ईमेल का संदेश खाली है; कोई ड्राफ्ट नहीं खोला गया।")
+                } else {
+                    runCatching {
+                        val mailUri = Uri.parse(if (recipient.isBlank()) "mailto:" else "mailto:${Uri.encode(recipient, "@.")}")
+                        val intent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+                            if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+                            putExtra(Intent.EXTRA_TEXT, body)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                        ToolExecutionResult(true, "ईमेल ड्राफ्ट तैयार है। भेजने से पहले प्राप्तकर्ता, विषय और संदेश जाँचें; Send आपको स्वयं दबाना है।")
+                    }.getOrElse {
+                        ToolExecutionResult(false, "ईमेल ड्राफ्ट नहीं खुल सका। इस फोन में mailto समर्थित ईमेल ऐप उपलब्ध नहीं है।")
+                    }
+                }
+            }
+            AppCommand.SET_RECURRING_REMINDER -> {
+                val title = command.params["title"].orEmpty()
+                val minutes = command.params["delay_minutes"]?.toIntOrNull() ?: 0
+                val repeat = command.params["repeat"].orEmpty()
+                val repeatDays = when (repeat) {
+                    "daily" -> 1
+                    "weekly" -> 7
+                    else -> 0
+                }
+                val scheduled = ReminderScheduler.scheduleRecurring(context, title, minutes, repeatDays)
+                if (!scheduled) {
+                    ToolExecutionResult(false, "दोहराने वाला रिमाइंडर सेट नहीं हो सका। शीर्षक, समय और daily/weekly विकल्प जाँचें।")
+                } else {
+                    val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    val cadence = if (repeatDays == 1) "हर दिन" else "हर सप्ताह"
+                    ToolExecutionResult(
+                        true,
+                        if (permissionGranted) "$title का पहला रिमाइंडर लगभग $minutes मिनट बाद आएगा और फिर $cadence दोहराएगा। Android बैटरी प्रबंधन के कारण सूचना में देरी हो सकती है।"
+                        else "रिमाइंडर सेव है और $cadence दोहराएगा। सूचना पाने के लिए MYRA की Notifications permission चालू करें।",
+                    )
+                }
             }
             AppCommand.SET_REMINDER -> {
                 val title = command.params["title"].orEmpty()
@@ -271,6 +342,49 @@ class AndroidToolsExecutor(
         }
     }
 
+
+    private suspend fun createCalendarEvent(
+        title: String,
+        startTime: String,
+        endTime: String,
+        description: String,
+        location: String,
+    ): ToolExecutionResult {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank() || cleanTitle.length > 120 ||
+            description.length > 2000 || location.length > 200
+        ) return ToolExecutionResult(false, "Calendar event details are invalid.")
+        val startMillis = runCatching {
+            java.time.OffsetDateTime.parse(startTime).toInstant().toEpochMilli()
+        }.getOrNull() ?: return ToolExecutionResult(false, "Start time must include a valid ISO-8601 UTC offset.")
+        val endMillis = runCatching {
+            java.time.OffsetDateTime.parse(endTime).toInstant().toEpochMilli()
+        }.getOrNull() ?: return ToolExecutionResult(false, "End time must include a valid ISO-8601 UTC offset.")
+        if (startMillis < System.currentTimeMillis() - 60_000L || endMillis <= startMillis) {
+            return ToolExecutionResult(false, "Calendar event needs a future start and an end after the start.")
+        }
+        return withContext(Dispatchers.Main) {
+            val intent = Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+                putExtra(CalendarContract.Events.TITLE, cleanTitle)
+                if (description.isNotBlank()) putExtra(CalendarContract.Events.DESCRIPTION, description.trim())
+                if (location.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, location.trim())
+                putExtra(CalendarContract.Events.ALL_DAY, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(intent)
+                ToolExecutionResult(
+                    true,
+                    "Calendar में event draft खुल गया है। तारीख, समय और विवरण जाँचकर Save आप स्वयं दबाएँ; event अभी saved होने की पुष्टि नहीं है।",
+                )
+            }.getOrElse {
+                ToolExecutionResult(false, "Calendar draft नहीं खुल सका। इस फोन में compatible calendar app उपलब्ध नहीं है।")
+            }
+        }
+    }
 
     private suspend fun setAlarm(hour: Int, minute: Int, label: String): ToolExecutionResult {
         if (hour !in 0..23 || minute !in 0..59) return ToolExecutionResult(false, "Alarm का समय सही नहीं है।")
@@ -659,6 +773,14 @@ class AndroidToolsExecutor(
         return launchSmsDraft(contact.name, contact.number, message)
     }
 
+    private fun lookupContact(target: String): ToolExecutionResult {
+        val clean = target.trim()
+        if (clean.isEmpty()) return ToolExecutionResult(false, "किस contact का नंबर देखना है?")
+        val resolved = resolvePhoneNumber(clean)
+            ?: return ToolExecutionResult(false, "Contact '$clean' नहीं मिला, Contacts permission नहीं है, या एक से अधिक match मिले। कोई कॉल या संदेश नहीं किया गया।")
+        return ToolExecutionResult(true, "Contact मिला: ${resolved.first} — ${resolved.second}. कोई कॉल या संदेश नहीं किया गया।")
+    }
+
     private suspend fun makeCall(target: String, simSlot: String? = null): ToolExecutionResult {
         val clean = target.trim()
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify who to call.")
@@ -889,18 +1011,12 @@ class AndroidToolsExecutor(
             return target to digitsOnly
         }
 
-        // Voice recognition often adds conversational particles/honorifics.
-        // Normalize spelling and punctuation, but never guess between two people.
-        fun nameTokens(value: String): List<String> = value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .split(Regex("\\s+"))
-            .filter { it.isNotBlank() && it !in setOf("ji", "jee", "mr", "mrs", "ms", "shri", "smt", "ko", "ka", "ki", "ke", "please", "जी", "श्री", "श्रीमती", "को", "का", "की", "के") }
-        val wantedTokens = nameTokens(target)
+        // Normalize spoken honorifics and punctuation, but require complete name tokens.
+        // Prefix matches can select a different person (for example Raj -> Rajesh).
+        val wantedTokens = WhatsAppSelectors.contactSearchTokens(target)
         if (wantedTokens.isEmpty()) return null
-        fun matchesName(name: String): Boolean {
-            val actualTokens = nameTokens(name)
-            return actualTokens.isNotEmpty() && wantedTokens.all { wanted -> actualTokens.any { actual -> actual == wanted || actual.startsWith(wanted) } }
-        }
+        fun matchesName(name: String): Boolean =
+            WhatsAppSelectors.matchesContactName(name, target)
 
         val primeMatches = settingsRepo.getPrimeContacts()
             .filter { matchesName(it.name) }
@@ -956,6 +1072,65 @@ class AndroidToolsExecutor(
         return uniqueMatches.singleOrNull()
     }
 
+    /**
+     * Controls one unambiguous active Android media session. Notification Access is
+     * required by Android to enumerate sessions; actions are verified before success.
+     */
+    private suspend fun controlMedia(rawAction: String): ToolExecutionResult =
+        withContext(Dispatchers.Main) {
+            val action = rawAction.trim().lowercase(Locale.ROOT)
+            if (action !in setOf("play", "pause", "next", "previous", "stop")) {
+                return@withContext ToolExecutionResult(false, "Media action unsupported. Use play, pause, next, previous, or stop.")
+            }
+            val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+                ?: return@withContext ToolExecutionResult(false, "Android Media Session service is unavailable.")
+            val controllers = try {
+                manager.getActiveSessions(ComponentName(context, MyraNotificationListenerService::class.java))
+            } catch (_: SecurityException) {
+                return@withContext ToolExecutionResult(false, "Media control के लिए Android Settings में MYRA Notification Access चालू करें।")
+            } catch (error: Exception) {
+                return@withContext ToolExecutionResult(false, "Active media sessions नहीं पढ़ पाए: " + error.message.orEmpty())
+            }
+            if (controllers.isEmpty()) {
+                return@withContext ToolExecutionResult(false, "अभी कोई active media session नहीं मिला। पहले किसी music/video app में media चलाएँ।")
+            }
+            val playing = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val paused = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+            val selected = when {
+                playing.size == 1 -> playing.single()
+                playing.size > 1 -> null
+                paused.size == 1 -> paused.single()
+                paused.size > 1 -> null
+                controllers.size == 1 -> controllers.single()
+                else -> null
+            } ?: return@withContext ToolExecutionResult(false, "एक से अधिक media sessions मिले; MYRA ने गलत app नियंत्रित करने से बचने के लिए कोई action नहीं किया।")
+            val oldTitle = selected.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+            when (action) {
+                "play" -> if (selected.playbackState?.state != PlaybackState.STATE_PLAYING) selected.transportControls.play()
+                "pause" -> if (selected.playbackState?.state != PlaybackState.STATE_PAUSED) selected.transportControls.pause()
+                "next" -> selected.transportControls.skipToNext()
+                "previous" -> selected.transportControls.skipToPrevious()
+                "stop" -> selected.transportControls.stop()
+            }
+            var verified = false
+            repeat(20) {
+                delay(150L)
+                val state = runCatching { selected.playbackState?.state }.getOrNull()
+                verified = when (action) {
+                    "play" -> state == PlaybackState.STATE_PLAYING
+                    "pause" -> state == PlaybackState.STATE_PAUSED
+                    "stop" -> state == PlaybackState.STATE_STOPPED
+                    "next", "previous" -> {
+                        val newTitle = runCatching { selected.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty() }.getOrDefault("")
+                        newTitle.isNotBlank() && newTitle != oldTitle
+                    }
+                    else -> false
+                }
+                if (verified) return@repeat
+            }
+            if (verified) ToolExecutionResult(true, "Media action " + action + " verified for " + selected.packageName + ".")
+            else ToolExecutionResult(false, "Media action " + action + " was requested, but Android did not expose a confirming playback/track change. MYRA did not retry.")
+        }
     private fun adjustVolume(direction: Int): ToolExecutionResult {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return ToolExecutionResult(false, "AudioManager unavailable.")
@@ -1258,6 +1433,28 @@ class AndroidToolsExecutor(
                 )
             }.getOrElse {
                 ToolExecutionResult(false, "Could not open Bluetooth settings: ${it.message}")
+            }
+        }
+    }
+
+    private suspend fun searchNearbyPlaces(rawQuery: String): ToolExecutionResult {
+        val query = rawQuery.trim().take(100)
+        if (query.isBlank()) return ToolExecutionResult(false, "किस जगह या सेवा को आसपास खोजना है?")
+        val uri = Uri.parse("geo:0,0?q=${Uri.encode(query)}")
+        return withContext(Dispatchers.Main) {
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(context.packageManager) == null) {
+                ToolExecutionResult(false, "इस फोन में कोई compatible Maps app नहीं मिला। Nearby search नहीं खोली गई।")
+            } else {
+                runCatching {
+                    context.startActivity(intent)
+                    ToolExecutionResult(
+                        true,
+                        "'$query' के लिए Maps search खोली गई है। परिणाम Maps के मौजूदा map area और उसकी Location permission पर निर्भर हैं; MYRA ने किसी दुकान, दूरी या खुले होने की पुष्टि नहीं की है।",
+                    )
+                }.getOrElse {
+                    ToolExecutionResult(false, "Nearby Maps search नहीं खुल सकी: ${it.message}")
+                }
             }
         }
     }
