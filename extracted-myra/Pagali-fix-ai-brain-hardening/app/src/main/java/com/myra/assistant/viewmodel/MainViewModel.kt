@@ -110,7 +110,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val outputTranscriptBuffer = StringBuilder()
     private var hasSentGreetingThisSession = false
     private var callSpeechRecognizer: SpeechRecognizer? = null
-    private data class PendingNotificationReply(val notificationKey: String, val appLabel: String, val title: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
+    private data class PendingNotificationReply(val notificationKey: String, val packageName: String, val appLabel: String, val title: String, val notificationTimestamp: Long, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
     private var pendingNotificationReply: PendingNotificationReply? = null
     private var lastPromptedNotificationReply: PendingNotificationReply? = null
     private data class PendingWhatsAppMessage(val target: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
@@ -1037,7 +1037,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val old = pendingNotificationReply
         val candidate = if (old != null && old.notificationKey == targetNotification.key && old.message == message &&
             System.currentTimeMillis() - old.createdAtMs <= 90_000L
-        ) old else PendingNotificationReply(targetNotification.key, targetNotification.appLabel, targetNotification.title, message)
+        ) old else PendingNotificationReply(
+            notificationKey = targetNotification.key,
+            packageName = targetNotification.packageName,
+            appLabel = targetNotification.appLabel,
+            title = targetNotification.title,
+            notificationTimestamp = targetNotification.timestamp,
+            message = message,
+        )
         if (pendingNotificationReply?.taskId != candidate.taskId) {
             pendingNotificationReply = candidate
             lastPromptedNotificationReply = null
@@ -1079,6 +1086,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val result = runCatching {
             toolsExecutor.execute(AppCommand(AppCommand.NOTIFICATION_REPLY, mapOf(
                 "notificationKey" to pending.notificationKey,
+                "expectedPackage" to pending.packageName,
+                "expectedTitle" to pending.title,
+                "expectedTimestamp" to pending.notificationTimestamp.toString(),
                 "message" to pending.message,
                 "taskId" to pending.taskId,
                 "confirmedTaskId" to pending.taskId,
