@@ -63,6 +63,7 @@ private data class PdfPageResult(val pageCount: Int, val bitmap: Bitmap, val rec
 private data class StorageSnapshot(val totalBytes: Long, val freeBytes: Long) {
     val usedBytes: Long get() = (totalBytes - freeBytes).coerceAtLeast(0L)
 }
+private data class TreeStorageSnapshot(val fileCount: Int, val folderCount: Int, val totalBytes: Long, val extensionCounts: Map<String, Int>, val truncated: Boolean)
 
 @Composable
 fun ProductivityToolsScreen(onBack: () -> Unit) {
@@ -86,6 +87,8 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var newFolderName by remember { mutableStateOf("") }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var storageSnapshot by remember { mutableStateOf(readStorageSnapshot()) }
+    var treeStorageSnapshot by remember { mutableStateOf<TreeStorageSnapshot?>(null) }
+    var isScanningStorage by remember { mutableStateOf(false) }
 
     fun loadPdfPage(uri: Uri, pageIndex: Int) {
         scope.launch {
@@ -238,6 +241,24 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                 }
                 Text("यह Android के internal data partition का अनुमान है; SD card और सभी media folders का पूर्ण हिसाब नहीं है।", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { storageSnapshot = readStorageSnapshot() }, modifier = Modifier.fillMaxWidth()) { Text("Storage फिर से जाँचें") }
+                Button(onClick = {
+                    val tree = destinationFolderUri
+                    if (tree == null) status = "पहले नीचे File Management में फ़ोन की Internal Storage या SD card का root folder चुनें।"
+                    else scope.launch {
+                        isScanningStorage = true
+                        status = "चुने हुए storage folder और उसके subfolders की जाँच हो रही है…"
+                        val result = withContext(Dispatchers.IO) { scanStorageTree(context, tree) }
+                        treeStorageSnapshot = result.getOrNull()
+                        status = result.fold({ if (it.truncated) "50,000 entries की सुरक्षित सीमा पूरी हुई; परिणाम आंशिक है।" else "चुने हुए folder का scan पूरा हुआ।" }, { "Storage scan नहीं हो सका: ${it.message}" })
+                        isScanningStorage = false
+                    }
+                }, enabled = !isScanningStorage, modifier = Modifier.fillMaxWidth()) { Text(if (isScanningStorage) "Storage scan हो रहा है…" else "चुने हुए Internal / SD folder का पूरा scan") }
+                treeStorageSnapshot?.let { result ->
+                    Text("चुने folder में: ${result.folderCount} folders • ${result.fileCount} files • ${formatBytes(result.totalBytes)} कुल फ़ाइल आकार")
+                    Text("फ़ाइल प्रकार: " + result.extensionCounts.entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}: ${it.value}" }, style = MaterialTheme.typography.bodySmall)
+                    if (result.truncated) Text("सीमा के कारण कुछ entries छूट सकती हैं।", color = MaterialTheme.colorScheme.error)
+                }
+                Text("पूरे फोन/SD card का scan करने के लिए Android picker में संबंधित storage का root चुनें। Android अनुमति के बिना दूसरे folders नहीं पढ़े जाएँगे।", style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -320,6 +341,53 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         Text(status, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private fun scanStorageTree(context: Context, treeUri: Uri): Result<TreeStorageSnapshot> = runCatching {
+    val resolver = context.contentResolver
+    val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+    val stack = ArrayDeque<Pair<String, Int>>()
+    stack.add(rootId to 0)
+    val extensions = linkedMapOf<String, Int>()
+    var files = 0
+    var folders = 0
+    var bytes = 0L
+    var visited = 0
+    var truncated = false
+    while (stack.isNotEmpty()) {
+        val (parentId, depth) = stack.removeLast()
+        if (depth > 32) { truncated = true; continue }
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        resolver.query(childrenUri, arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        ), null, null, null)?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val typeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            while (cursor.moveToNext()) {
+                visited++
+                if (visited > 50_000) { truncated = true; break }
+                val id = cursor.getString(idCol) ?: continue
+                val name = cursor.getString(nameCol).orEmpty()
+                val mime = cursor.getString(typeCol).orEmpty()
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    folders++
+                    stack.add(id to depth + 1)
+                } else {
+                    files++
+                    if (sizeCol >= 0 && !cursor.isNull(sizeCol)) bytes += cursor.getLong(sizeCol).coerceAtLeast(0L)
+                    val ext = name.substringAfterLast('.', "").lowercase().ifBlank { "(no extension)" }
+                    extensions[ext] = (extensions[ext] ?: 0) + 1
+                }
+            }
+        } ?: error("Storage provider ने folder contents उपलब्ध नहीं कराए।")
+        if (truncated) break
+    }
+    TreeStorageSnapshot(files, folders, bytes, extensions, truncated)
 }
 
 private fun securePrefs(context: Context) = runCatching {
