@@ -778,7 +778,7 @@ class AndroidToolsExecutor(
         if (clean.isEmpty()) return ToolExecutionResult(false, "किस contact का नंबर देखना है?")
         val resolved = resolvePhoneNumber(clean)
             ?: return ToolExecutionResult(false, "Contact '$clean' नहीं मिला, Contacts permission नहीं है, या एक से अधिक match मिले। कोई कॉल या संदेश नहीं किया गया।")
-        return ToolExecutionResult(true, "Contact मिला: \${resolved.first} — \${resolved.second}. कोई कॉल या संदेश नहीं किया गया।")
+        return ToolExecutionResult(true, "Contact मिला: ${resolved.first} — ${resolved.second}. कोई कॉल या संदेश नहीं किया गया।")
     }
 
     private suspend fun makeCall(target: String, simSlot: String? = null): ToolExecutionResult {
