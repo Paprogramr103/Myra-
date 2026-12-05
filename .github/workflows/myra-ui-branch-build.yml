@@ -120,7 +120,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -156,7 +156,7 @@ jobs:
           script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Upload debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-ui-preview-debug-apk
