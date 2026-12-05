@@ -15,6 +15,7 @@ data class AppCommand(
         const val SCROLL_DOWN = "SCROLL_DOWN"
         const val SCROLL_UP = "SCROLL_UP"
         const val CALL = "CALL"
+        const val LOOKUP_CONTACT = "LOOKUP_CONTACT"
         const val ANSWER_CALL = "ANSWER_CALL"
         const val REJECT_INCOMING_CALL = "REJECT_INCOMING_CALL"
         const val PRIME_CALL = "PRIME_CALL"
