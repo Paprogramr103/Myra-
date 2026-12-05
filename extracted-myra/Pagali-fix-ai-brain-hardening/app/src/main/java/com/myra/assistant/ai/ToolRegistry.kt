@@ -128,6 +128,16 @@ object ToolRegistry {
             parameters = mapOf("limit" to ("STRING" to "Optional maximum number of safe recent notifications, 1 to 10; default 5")),
         ),
         ToolDefinition(
+            name = "reply_to_notification",
+            description = "Prepare a reply to one exact currently active safe notification that exposes exactly one Android RemoteInput reply action. Match target exactly to the notification sender/title or app label. Read the exact app, sender and reply text aloud and wait for one explicit yes/no confirmation. On yes, recheck that the same notification is still active and submit only through its RemoteInput action. Never reply to OTP, password, PIN, CVV, account/card or financial/payment notifications; never invent a reply action or claim delivery/read receipt.",
+            commandType = AppCommand.NOTIFICATION_REPLY,
+            parameters = mapOf(
+                "target" to ("STRING" to "Exact visible notification sender/title or app label"),
+                "message" to ("STRING" to "Exact reply text, maximum 1000 characters"),
+            ),
+            requiredParams = listOf("target", "message"),
+        ),
+        ToolDefinition(
             name = "manage_whatsapp_chat",
             description = "Open or search a WhatsApp chat for one named contact, read only the currently visible messages in that opened chat on explicit request, or request mute/unmute/mark-as-read on the exact visible chat. Use one contact and one action per call. Never send, reply, forward, delete, or change privacy settings. Report when WhatsApp does not expose a verifiable matching control.",
             commandType = AppCommand.WHATSAPP_CHAT_ACTION,
@@ -647,6 +657,7 @@ object ToolRegistry {
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
             "read_recent_notifications" -> AppCommand(AppCommand.READ_RECENT_NOTIFICATIONS, mapOf("limit" to args.optString("limit", "5")))
+            "reply_to_notification" -> AppCommand(AppCommand.NOTIFICATION_REPLY, mapOf("target" to args.getString("target").trim(), "message" to args.getString("message").trim()))
             "manage_whatsapp_chat" -> AppCommand(AppCommand.WHATSAPP_CHAT_ACTION, mapOf("target" to args.getString("target"), "action" to args.getString("action").lowercase(), "limit" to args.optString("limit", "3")))
             "set_flashlight" -> AppCommand(if (args.getBoolean("enabled")) AppCommand.FLASHLIGHT_ON else AppCommand.FLASHLIGHT_OFF)
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
