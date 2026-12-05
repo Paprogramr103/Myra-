@@ -26,6 +26,7 @@ import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.CalendarContract
+import android.provider.CallLog
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -77,6 +78,7 @@ class AndroidToolsExecutor(
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
             AppCommand.LOOKUP_CONTACT -> lookupContact(command.params["target"].orEmpty())
+            AppCommand.READ_MISSED_CALLS -> readMissedCalls()
             AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
             AppCommand.ANSWER_CALL -> acceptRingingCall()
             AppCommand.REJECT_INCOMING_CALL -> rejectCall()
@@ -771,6 +773,40 @@ class AndroidToolsExecutor(
         val contact = primes.getOrNull(index)
             ?: return ToolExecutionResult(false, "Prime Contact #${index + 1} does not exist.")
         return launchSmsDraft(contact.name, contact.number, message)
+    }
+
+    private fun readMissedCalls(): ToolExecutionResult {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(false, "Missed-call history permission is not granted. Open MYRA → Settings → Permissions and grant ‘Missed call history’ only if you want MYRA to read it. No call history was accessed.")
+        }
+        val projection = arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE)
+        val rows = runCatching {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                projection,
+                "${CallLog.Calls.TYPE} = ?",
+                arrayOf(CallLog.Calls.MISSED_TYPE.toString()),
+                "${CallLog.Calls.DATE} DESC",
+            )?.use { cursor ->
+                buildList {
+                    val nameIndex = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                    val numberIndex = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                    val dateIndex = cursor.getColumnIndex(CallLog.Calls.DATE)
+                    while (cursor.moveToNext() && size < 5) {
+                        val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty().trim() else ""
+                        val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty().filter { it.isDigit() } else ""
+                        val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                        val masked = if (number.length >= 4) "•••• ${number.takeLast(4)}" else "number hidden"
+                        val time = if (date > 0L) java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(date)) else "time unavailable"
+                        add("${name.ifBlank { "Unknown caller" }} ($masked), $time")
+                    }
+                }
+            }.orEmpty()
+        }.getOrElse {
+            return ToolExecutionResult(false, "Android could not provide missed-call history. Check the Call Log permission in MYRA settings. No call or message was made.")
+        }
+        if (rows.isEmpty()) return ToolExecutionResult(true, "No missed incoming cellular calls were found in the available call history.")
+        return ToolExecutionResult(true, "Latest missed calls (up to 5; phone numbers masked):\n" + rows.joinToString("\n"))
     }
 
     private fun lookupContact(target: String): ToolExecutionResult {
