@@ -109,6 +109,7 @@ fun DiagnosticsAndPermissionsScreen(
                         PermissionRow("Contacts · caller lookup", p.contacts)
                         PermissionRow("Phone call", p.phoneCall)
                         PermissionRow("Phone state · incoming calls", p.phoneState)
+                        PermissionRow("Missed call history · read-only", p.callLog)
                         PermissionRow("Answer / reject calls", p.answerCalls)
                         PermissionRow("Camera · torch and barcode", p.camera)
                         PermissionRow("Location · parking", p.location)
