@@ -14,6 +14,7 @@ import okio.ByteString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.net.Proxy
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -170,7 +171,13 @@ class GeminiLiveClient(
             }
         }
 
-        webSocket = client.newWebSocket(
+        // Loopback proxies are local trust boundaries; never send localhost traffic through
+        // a system-configured HTTP proxy (which can intercept or prevent the local handshake).
+        val socketClient = if (settings.connectionMode == ConnectionMode.BACKEND_PROXY &&
+            runCatching { URI(settings.proxyUrl.trim()).host?.lowercase() in setOf("localhost", "127.0.0.1", "::1") }.getOrDefault(false)
+        ) client.newBuilder().proxy(Proxy.NO_PROXY).build() else client
+
+        webSocket = socketClient.newWebSocket(
             reqBuilder.build(),
             object : WebSocketListener() {
                 override fun onOpen(ws: WebSocket, response: Response) {
