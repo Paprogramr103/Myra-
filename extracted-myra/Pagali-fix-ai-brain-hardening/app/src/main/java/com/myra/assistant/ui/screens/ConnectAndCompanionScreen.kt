@@ -149,6 +149,16 @@ fun ConnectAndCompanionScreen(
                                 color = MyraTextSecondary,
                             )
                             Text(
+                                "TLS certificate SHA-256: ${pcState.certificateFingerprint.ifBlank { "not available" }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MyraCyan,
+                            )
+                            Text(
+                                "PC browser certificate details में SHA-256 fingerprint को इस फोन के fingerprint से मिलाएँ। Match न हो तो connection स्वीकार न करें।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MyraRed,
+                            )
+                            Text(
                                 "TLS encrypts the connection. On first PC visit, open the HTTPS address, review the browser certificate warning for this self-signed device certificate, accept it only on your own trusted PC, then refresh and pair with the PIN. Use a trusted private Wi-Fi network.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MyraRed,
