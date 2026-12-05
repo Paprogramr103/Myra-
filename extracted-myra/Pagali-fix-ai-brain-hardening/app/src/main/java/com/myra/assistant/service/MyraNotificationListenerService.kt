@@ -153,13 +153,14 @@ class MyraNotificationListenerService : NotificationListenerService() {
             return matches.singleOrNull()
         }
 
-        fun sendConfirmedReply(notificationKey: String, message: String): Boolean {
+        fun sendConfirmedReply(notificationKey: String, expectedPackage: String, expectedTitle: String, expectedTimestamp: Long, message: String): Boolean {
             val clean = message.trim()
             if (notificationKey.isBlank() || clean.isBlank() || clean.length > 1000) return false
             val service = instance ?: return false
             val sbn = service.activeNotificationSnapshot().firstOrNull { it.key == notificationKey } ?: return false
             if (sbn.packageName == service.packageName || service.isFinancialOrPaymentPackage(sbn.packageName)) return false
             val summary = _recentNotifications.value.firstOrNull { it.key == notificationKey } ?: return false
+            if (summary.packageName != expectedPackage || summary.title != expectedTitle || summary.timestamp != expectedTimestamp) return false
             if (service.containsSecretNotification(listOf(summary.title, summary.text, clean).joinToString(" "))) return false
             val actions = sbn.notification.actions.orEmpty().filter { action ->
                 action.actionIntent != null && !action.remoteInputs.isNullOrEmpty()
