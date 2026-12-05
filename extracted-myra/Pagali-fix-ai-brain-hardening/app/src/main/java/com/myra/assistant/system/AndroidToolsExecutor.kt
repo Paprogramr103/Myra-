@@ -244,6 +244,7 @@ class AndroidToolsExecutor(
             AppCommand.SET_ALARM -> setAlarm(command.params["hour"]?.toIntOrNull() ?: -1, command.params["minute"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
+            AppCommand.OPEN_MACRO_AUTOMATION -> ToolExecutionResult(true, "MYRA Macro Automation स्क्रीन खोल रही हूँ। कोई macro अपने-आप शुरू नहीं होगा।", navigateRoute = "macros")
             AppCommand.OPEN_PRODUCTIVITY_TOOLS -> {
                 val query = command.params["query"].orEmpty().trim().take(120)
                 ToolExecutionResult(true, if (query.isBlank()) "MYRA Productivity workspace खोल रहा हूँ।" else "MYRA Productivity में '$query' नाम की फ़ाइल खोजने के लिए चुना हुआ storage scan दिखा रही हूँ।", navigateRoute = if (query.isBlank()) "productivity" else "productivity|${Uri.encode(query)}")
