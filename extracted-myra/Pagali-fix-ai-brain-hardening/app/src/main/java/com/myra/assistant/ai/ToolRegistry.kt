@@ -170,6 +170,13 @@ object ToolRegistry {
             requiredParams = listOf("destination"),
         ),
         ToolDefinition(
+            name = "search_nearby",
+            description = "Open an Android Maps search for a nearby category or place such as ATM, hospital, petrol pump, or pharmacy. Search results depend on the map area and the Maps app's own location access. Opening the search is not proof that a place is open, nearby, or available; report only that the search screen opened.",
+            commandType = AppCommand.SEARCH_NEARBY,
+            parameters = mapOf("query" to ("STRING" to "Nearby place or category to search, maximum 100 characters")),
+            requiredParams = listOf("query"),
+        ),
+        ToolDefinition(
             name = "get_current_location",
             description = "Get the user current device location only when they ask where they are. If system Location is off, first use set_device_setting with setting=location and enabled=true; proceed only after the device reports Location enabled and a fresh location fix is available. Never invent a location.",
             commandType = AppCommand.GET_CURRENT_LOCATION,
@@ -480,6 +487,9 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "search_nearby" -> if (args.optString("query").length > 100) {
+                return "Nearby search query must be 100 characters or fewer."
+            }
             "send_social_message" -> {
                 if (args.optString("target").length > 80 || args.optString("message").length > 2000) {
                     return "Social message recipient or message is too long."
@@ -623,6 +633,7 @@ object ToolRegistry {
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
             "open_connectivity_settings" -> AppCommand(if (args.getString("type").lowercase() == "bluetooth") AppCommand.BLUETOOTH_SETTINGS else AppCommand.WIFI_SETTINGS)
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
+            "search_nearby" -> AppCommand(AppCommand.SEARCH_NEARBY, mapOf("query" to args.getString("query").trim()))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS)
