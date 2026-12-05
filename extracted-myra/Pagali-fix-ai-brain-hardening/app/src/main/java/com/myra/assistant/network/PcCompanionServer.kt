@@ -180,9 +180,9 @@ class PcCompanionServer(
     }
 
     private fun handleSocket(socket: Socket) {
-        if (socket is SSLSocket) socket.startHandshake()
         val remoteIp = socket.inetAddress.hostAddress.orEmpty()
         try {
+            if (socket is SSLSocket) socket.startHandshake()
             socket.soTimeout = CLIENT_READ_TIMEOUT_MS
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())
