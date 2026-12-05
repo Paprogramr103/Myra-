@@ -6,7 +6,7 @@ name: MYRA UI branch build
 on:
   # Build and publish the debug APK whenever the completed feature branch changes.
   push:
-    branches: [feature/voice-guardian]
+    branches: [feature/voice-guardian, feature/advanced-safe-tools]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
       - '.github/workflows/myra-ui-branch-build.yml'
