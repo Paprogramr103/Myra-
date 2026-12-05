@@ -63,10 +63,11 @@ private data class PdfPageResult(val pageCount: Int, val bitmap: Bitmap, val rec
 private data class StorageSnapshot(val totalBytes: Long, val freeBytes: Long) {
     val usedBytes: Long get() = (totalBytes - freeBytes).coerceAtLeast(0L)
 }
-private data class TreeStorageSnapshot(val fileCount: Int, val folderCount: Int, val totalBytes: Long, val extensionCounts: Map<String, Int>, val truncated: Boolean)
+private data class TreeFileEntry(val documentId: String, val name: String, val sizeBytes: Long)
+private data class TreeStorageSnapshot(val fileCount: Int, val folderCount: Int, val totalBytes: Long, val extensionCounts: Map<String, Int>, val truncated: Boolean, val entries: List<TreeFileEntry>)
 
 @Composable
-fun ProductivityToolsScreen(onBack: () -> Unit) {
+fun ProductivityToolsScreen(onBack: () -> Unit, initialFileQuery: String = "") {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -89,6 +90,7 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var storageSnapshot by remember { mutableStateOf(readStorageSnapshot()) }
     var treeStorageSnapshot by remember { mutableStateOf<TreeStorageSnapshot?>(null) }
     var isScanningStorage by remember { mutableStateOf(false) }
+    var fileSearchQuery by remember { mutableStateOf(initialFileQuery) }
 
     fun loadPdfPage(uri: Uri, pageIndex: Int) {
         scope.launch {
@@ -271,6 +273,22 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                     if (exportText.isBlank()) status = "पहले ऊपर सामग्री लिखें।" else textFileSaver.launch(safeFileName(exportTitle) + ".txt")
                 }, modifier = Modifier.fillMaxWidth()) { Text("Text फ़ाइल बनाएँ / सेव करें") }
                 Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("फ़ोल्डर चुनें / प्रबंधित करें") }
+                OutlinedTextField(value = fileSearchQuery, onValueChange = { fileSearchQuery = it.take(120) }, label = { Text("चुने storage में फ़ाइल खोजें") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                treeStorageSnapshot?.let { snapshot ->
+                    val matches = snapshot.entries.filter { fileSearchQuery.isBlank() || it.name.contains(fileSearchQuery.trim(), ignoreCase = true) }.take(12)
+                    Text(if (matches.isEmpty()) "कोई मिलती हुई फ़ाइल नहीं मिली।" else "मिलती हुई फ़ाइलें (अधिकतम 12):", style = MaterialTheme.typography.titleSmall)
+                    matches.forEach { entry ->
+                        TextButton(onClick = {
+                            val tree = destinationFolderUri
+                            if (tree != null) {
+                                selectedFileUri = DocumentsContract.buildDocumentUriUsingTree(tree, entry.documentId)
+                                selectedFileName = entry.name
+                                renameValue = entry.name
+                                status = "${entry.name} चुनी गई। अब Rename, Move या Delete से पहले विवरण जाँचें।"
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("${entry.name}  •  ${formatBytes(entry.sizeBytes)}") }
+                    }
+                }
                 if (destinationFolderUri != null) {
                     OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it.take(80) }, label = { Text("नए फ़ोल्डर का नाम") }, modifier = Modifier.fillMaxWidth())
                     Button(onClick = {
@@ -354,6 +372,7 @@ private fun scanStorageTree(context: Context, treeUri: Uri): Result<TreeStorageS
     var bytes = 0L
     var visited = 0
     var truncated = false
+    val entries = mutableListOf<TreeFileEntry>()
     while (stack.isNotEmpty()) {
         val (parentId, depth) = stack.removeLast()
         if (depth > 32) { truncated = true; continue }
@@ -379,7 +398,9 @@ private fun scanStorageTree(context: Context, treeUri: Uri): Result<TreeStorageS
                     stack.add(id to depth + 1)
                 } else {
                     files++
-                    if (sizeCol >= 0 && !cursor.isNull(sizeCol)) bytes += cursor.getLong(sizeCol).coerceAtLeast(0L)
+                    val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L
+                    bytes += size
+                    entries += TreeFileEntry(id, name, size)
                     val ext = name.substringAfterLast('.', "").lowercase().ifBlank { "(no extension)" }
                     extensions[ext] = (extensions[ext] ?: 0) + 1
                 }
@@ -387,7 +408,7 @@ private fun scanStorageTree(context: Context, treeUri: Uri): Result<TreeStorageS
         } ?: error("Storage provider ने folder contents उपलब्ध नहीं कराए।")
         if (truncated) break
     }
-    TreeStorageSnapshot(files, folders, bytes, extensions, truncated)
+    TreeStorageSnapshot(files, folders, bytes, extensions, truncated, entries.toList())
 }
 
 private fun securePrefs(context: Context) = runCatching {
