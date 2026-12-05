@@ -184,7 +184,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled local-network PC companion WebSocket server and authenticated message relay." />
+                android:value="User-enabled local-network PC companion TLS WebSocket server and authenticated message relay." />
         </service>
 
         <!-- Accessibility Helper Service -->
