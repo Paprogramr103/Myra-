@@ -1,6 +1,9 @@
 package com.myra.assistant.service
 
 import android.app.Notification
+import android.app.RemoteInput
+import android.content.Intent
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.myra.assistant.model.NotificationSummary
@@ -16,9 +19,15 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class MyraNotificationListenerService : NotificationListenerService() {
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         _ephemeralOtpAlert.value = null
+        instance = this
         _isConnected.value = true
         // Notifications may already be active when Android rebinds the listener.
         // Seed the volatile WhatsApp preview cache without opening WhatsApp.
@@ -27,6 +36,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         _isConnected.value = false
+        if (instance === this) instance = null
         // Notification previews are deliberately volatile. Drop them as soon as Android
         // disconnects the listener so stale message text is not retained in process memory.
         _ephemeralOtpAlert.value = null
@@ -80,6 +90,9 @@ class MyraNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    private fun hasOneReplyAction(notification: Notification): Boolean =
+        notification.actions.orEmpty().count { it.actionIntent != null && !it.remoteInputs.isNullOrEmpty() } == 1
+
     private fun containsSecretNotification(text: String): Boolean {
         val secretTerms = Regex(
             """(?i)\b(otp|one[- ]?time\s*password|verification\s*code|security\s*code|passcode|password|pin|upi\s*pin|cvv|cvc|mpin|authentication\s*code|login\s*code|account\s*number|card\s*number|ifsc)\b|ओटीपी|पासवर्ड|पासकोड|पिन|सीवीवी|सत्यापन कोड|सुरक्षा कोड|खाता संख्या|डेबिट कार्ड|क्रेडिट कार्ड|यूपीआई""",
@@ -118,6 +131,48 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
         private val _ephemeralOtpAlert = MutableStateFlow<OtpAlert?>(null)
         val ephemeralOtpAlert: StateFlow<OtpAlert?> = _ephemeralOtpAlert.asStateFlow()
+
+        @Volatile private var instance: MyraNotificationListenerService? = null
+
+        fun findReplyTarget(target: String): NotificationSummary? {
+            val clean = target.trim()
+            if (clean.isBlank()) return null
+            val service = instance ?: return null
+            val active = runCatching { service.activeNotifications?.toList().orEmpty() }.getOrNull() ?: return null
+            val matches = active.mapNotNull { sbn ->
+                if (sbn.packageName == service.packageName || service.isFinancialOrPaymentPackage(sbn.packageName)) return@mapNotNull null
+                val summary = _recentNotifications.value.firstOrNull { it.key == sbn.key } ?: return@mapNotNull null
+                if (service.containsSecretNotification(listOf(summary.title, summary.text).joinToString(" ")) ||
+                    !service.hasOneReplyAction(sbn.notification)
+                ) return@mapNotNull null
+                if (clean.equals(summary.appLabel, true) || clean.equals(summary.title, true)) summary else null
+            }
+            return matches.singleOrNull()
+        }
+
+        fun sendConfirmedReply(notificationKey: String, message: String): Boolean {
+            val clean = message.trim()
+            if (notificationKey.isBlank() || clean.isBlank() || clean.length > 1000) return false
+            val service = instance ?: return false
+            val sbn = runCatching { service.activeNotifications?.firstOrNull { it.key == notificationKey } }.getOrNull() ?: return false
+            if (sbn.packageName == service.packageName || service.isFinancialOrPaymentPackage(sbn.packageName)) return false
+            val summary = _recentNotifications.value.firstOrNull { it.key == notificationKey } ?: return false
+            if (service.containsSecretNotification(listOf(summary.title, summary.text, clean).joinToString(" "))) return false
+            val actions = sbn.notification.actions.orEmpty().filter { action ->
+                action.actionIntent != null && !action.remoteInputs.isNullOrEmpty()
+            }
+            if (actions.size != 1) return false
+            val action = actions.single()
+            val remoteInputs = action.remoteInputs ?: return false
+            if (remoteInputs.isEmpty() || remoteInputs.any { it.resultKey.isBlank() }) return false
+            return runCatching {
+                val results = Bundle().apply { remoteInputs.forEach { putCharSequence(it.resultKey, clean) } }
+                val fillInIntent = Intent()
+                RemoteInput.addResultsToIntent(remoteInputs, fillInIntent, results)
+                action.actionIntent.send(service, 0, fillInIntent)
+                true
+            }.getOrDefault(false)
+        }
 
         private val _recentNotifications = MutableStateFlow<List<NotificationSummary>>(emptyList())
         val recentNotifications: StateFlow<List<NotificationSummary>> = _recentNotifications.asStateFlow()
