@@ -413,6 +413,11 @@ object ToolRegistry {
             requiredParams = listOf("title", "delay_minutes"),
         ),
         ToolDefinition(
+            name = "read_missed_calls",
+            description = "Read up to the five most recent missed incoming cellular calls from Android call history. This is read-only, requires the user to grant Call Log permission in MYRA Diagnostics, masks phone numbers to the last four digits, and never calls or messages anyone.",
+            commandType = AppCommand.READ_MISSED_CALLS,
+        ),
+        ToolDefinition(
             name = "get_battery",
             description = "Read the current battery percentage, charging state, power status, RAM usage and current time from Android. This is read-only.",
             commandType = AppCommand.DEVICE_STATUS,
@@ -706,6 +711,7 @@ object ToolRegistry {
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes"), "repeat" to args.getString("repeat").lowercase()))
+            "read_missed_calls" -> AppCommand(AppCommand.READ_MISSED_CALLS)
             "get_battery" -> AppCommand(AppCommand.DEVICE_STATUS)
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
