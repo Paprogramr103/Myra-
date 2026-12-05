@@ -194,6 +194,9 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
         url: String, expectedSha256: String?, archiveName: String, modelName: String,
         destination: File, maxArchiveBytes: Long, maxExpandedBytes: Long, requiredFiles: List<String>,
     ) {
+        // Never install a remotely downloaded model unless its archive integrity
+        // is pinned to a trusted SHA-256 value. HTTPS alone does not pin the artifact.
+        val trustedSha256 = requireTrustedModelChecksum(expectedSha256)
         if (requiredFiles.all { File(destination, it).isFile }) return
         val modelsRoot = destination.parentFile ?: error("Invalid model directory.")
         val archive = File(context.cacheDir, archiveName)
@@ -230,7 +233,7 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
                 }
             }
         } finally { connection.disconnect() }
-        if (expectedSha256 != null) {
+        run {
             val digest = MessageDigest.getInstance("SHA-256")
             val actual = archive.inputStream().use { input ->
                 val buffer = ByteArray(64 * 1024)
@@ -241,7 +244,7 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
                 }
                 digest.digest().joinToString("") { "%02x".format(it) }
             }
-            check(actual.equals(expectedSha256, ignoreCase = true)) { "Hindi voice model checksum verification failed." }
+            check(actual.equals(trustedSha256, ignoreCase = true)) { "Voice model checksum verification failed." }
         }
         staging.mkdirs()
         var expanded = 0L
@@ -300,6 +303,13 @@ class VoiceGuardianEngine(private val context: Context) : AutoCloseable {
     }
 
     companion object {
+        internal fun requireTrustedModelChecksum(value: String?): String {
+            require(value != null && value.matches(Regex("[0-9a-fA-F]{64}"))) {
+                "Voice model integrity checksum is unavailable or invalid; refusing installation."
+            }
+            return value.lowercase()
+        }
+
         private const val SAMPLE_RATE = 16_000
         private const val SAMPLE_DURATION_MS = 5_000
         private const val MODEL_ROOT = "voice_guardian_models"

@@ -59,6 +59,7 @@ fun DiagnosticsAndPermissionsScreen(
     isEncryptedStorage: Boolean,
     onBack: () -> Unit,
     onRequestRuntimePermissions: () -> Unit,
+    onRequestMissedCallPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenNotificationListenerSettings: () -> Unit,
@@ -109,6 +110,11 @@ fun DiagnosticsAndPermissionsScreen(
                         PermissionRow("Contacts · caller lookup", p.contacts)
                         PermissionRow("Phone call", p.phoneCall)
                         PermissionRow("Phone state · incoming calls", p.phoneState)
+                        PermissionRow("Missed call history · read-only", p.callLog)
+                        OutlinedButton(
+                            onClick = onRequestMissedCallPermission,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("request_missed_call_permission_button"),
+                        ) { Text(if (p.callLog) "Missed call history permission granted" else "Allow missed-call history only") }
                         PermissionRow("Answer / reject calls", p.answerCalls)
                         PermissionRow("Camera · torch and barcode", p.camera)
                         PermissionRow("Location · parking", p.location)

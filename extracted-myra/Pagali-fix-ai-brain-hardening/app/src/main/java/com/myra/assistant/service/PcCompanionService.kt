@@ -52,6 +52,10 @@ class PcCompanionService : Service() {
     }
 
     override fun onDestroy() {
+        // The embedded TLS listener belongs to this foreground service. Always close it
+        // when Android or the user stops the service so the socket cannot outlive its
+        // notification/lifecycle owner.
+        runCatching { (application as MyraApplication).pcCompanionServer.stop() }
         MyraServiceNotifications.markInactive(this, "pc_companion")
         isRunning = false
         super.onDestroy()
@@ -85,7 +89,7 @@ class PcCompanionService : Service() {
             .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_myra_notif)
             .setContentTitle("MYRA PC Companion Running")
-            .setContentText("Starting local Wi-Fi WebSocket server; verify status in MYRA.")
+            .setContentText("Starting encrypted local Wi-Fi TLS server; verify status in MYRA.")
             .setContentIntent(openIntent)
             .addAction(0, "Stop", stopIntent)
             .setOngoing(true)

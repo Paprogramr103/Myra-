@@ -210,12 +210,16 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     fun removeMacro(name: String): Boolean {
-        val removed = savedMacros.remove(name) != null
-        if (removed) {
-            persistSavedMacros()
+        val removed = savedMacros.remove(name) ?: return false
+        if (persistSavedMacros()) {
             _macroStatus.value = "Deleted macro: $name"
+            return true
         }
-        return removed
+
+        // Keep memory and disk consistent if the private preferences write fails.
+        savedMacros[name] = removed
+        _macroStatus.value = "Could not delete macro: device storage write failed."
+        return false
     }
 
     fun launchAndReplayMacro(name: String): Boolean {
@@ -331,6 +335,8 @@ class AccessibilityHelperService : AccessibilityService() {
     fun closeCurrentApp(): Boolean {
         return performGlobalAction(GLOBAL_ACTION_HOME)
     }
+
+    fun currentForegroundPackage(): String? = rootInActiveWindow?.packageName?.toString()?.takeIf { it.isNotBlank() }
 
     fun goBack(): Boolean {
         val success = performGlobalAction(GLOBAL_ACTION_BACK)

@@ -56,6 +56,7 @@ class DeviceTelemetryHelper(private val context: Context) {
             contacts = isGranted(Manifest.permission.READ_CONTACTS),
             phoneCall = isGranted(Manifest.permission.CALL_PHONE),
             phoneState = isGranted(Manifest.permission.READ_PHONE_STATE),
+            callLog = isGranted(Manifest.permission.READ_CALL_LOG),
             answerCalls = isGranted(Manifest.permission.ANSWER_PHONE_CALLS),
             camera = isGranted(Manifest.permission.CAMERA),
             location = isGranted(Manifest.permission.ACCESS_FINE_LOCATION) ||

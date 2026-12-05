@@ -134,6 +134,7 @@ data class PermissionSnapshot(
     val contacts: Boolean = false,
     val phoneCall: Boolean = false,
     val phoneState: Boolean = false,
+    val callLog: Boolean = false,
     val answerCalls: Boolean = false,
     val camera: Boolean = false,
     val location: Boolean = false,

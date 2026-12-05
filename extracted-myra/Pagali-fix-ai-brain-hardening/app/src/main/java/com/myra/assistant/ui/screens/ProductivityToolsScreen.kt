@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,11 +23,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,9 +60,14 @@ import java.util.zip.ZipOutputStream
 
 private data class MyraNote(val id: String, val title: String, val body: String)
 private data class PdfPageResult(val pageCount: Int, val bitmap: Bitmap, val recognizedText: String)
+private data class StorageSnapshot(val totalBytes: Long, val freeBytes: Long) {
+    val usedBytes: Long get() = (totalBytes - freeBytes).coerceAtLeast(0L)
+}
+private data class TreeFileEntry(val documentId: String, val name: String, val sizeBytes: Long)
+private data class TreeStorageSnapshot(val fileCount: Int, val folderCount: Int, val totalBytes: Long, val extensionCounts: Map<String, Int>, val truncated: Boolean, val entries: List<TreeFileEntry>)
 
 @Composable
-fun ProductivityToolsScreen(onBack: () -> Unit) {
+fun ProductivityToolsScreen(onBack: () -> Unit, initialFileQuery: String = "") {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -76,6 +85,12 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var selectedFileName by remember { mutableStateOf("") }
     var renameValue by remember { mutableStateOf("") }
     var destinationFolderUri by remember { mutableStateOf<Uri?>(null) }
+    var newFolderName by remember { mutableStateOf("") }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var storageSnapshot by remember { mutableStateOf(readStorageSnapshot()) }
+    var treeStorageSnapshot by remember { mutableStateOf<TreeStorageSnapshot?>(null) }
+    var isScanningStorage by remember { mutableStateOf(false) }
+    var fileSearchQuery by remember { mutableStateOf(initialFileQuery) }
 
     fun loadPdfPage(uri: Uri, pageIndex: Int) {
         scope.launch {
@@ -219,13 +234,76 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Storage Overview", style = MaterialTheme.typography.titleLarge)
+                val snapshot = storageSnapshot
+                if (snapshot == null) {
+                    Text("Android internal storage usage उपलब्ध नहीं हुआ।", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("कुल: ${formatBytes(snapshot.totalBytes)}  •  उपयोग: ${formatBytes(snapshot.usedBytes)}  •  खाली: ${formatBytes(snapshot.freeBytes)}")
+                }
+                Text("यह Android के internal data partition का अनुमान है; SD card और सभी media folders का पूर्ण हिसाब नहीं है।", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { storageSnapshot = readStorageSnapshot() }, modifier = Modifier.fillMaxWidth()) { Text("Storage फिर से जाँचें") }
+                Button(onClick = {
+                    val tree = destinationFolderUri
+                    if (tree == null) status = "पहले नीचे File Management में फ़ोन की Internal Storage या SD card का root folder चुनें।"
+                    else scope.launch {
+                        isScanningStorage = true
+                        status = "चुने हुए storage folder और उसके subfolders की जाँच हो रही है…"
+                        val result = withContext(Dispatchers.IO) { scanStorageTree(context, tree) }
+                        treeStorageSnapshot = result.getOrNull()
+                        status = result.fold({ if (it.truncated) "50,000 entries की सुरक्षित सीमा पूरी हुई; परिणाम आंशिक है।" else "चुने हुए folder का scan पूरा हुआ।" }, { "Storage scan नहीं हो सका: ${it.message}" })
+                        isScanningStorage = false
+                    }
+                }, enabled = !isScanningStorage, modifier = Modifier.fillMaxWidth()) { Text(if (isScanningStorage) "Storage scan हो रहा है…" else "चुने हुए Internal / SD folder का पूरा scan") }
+                treeStorageSnapshot?.let { result ->
+                    Text("चुने folder में: ${result.folderCount} folders • ${result.fileCount} files • ${formatBytes(result.totalBytes)} कुल फ़ाइल आकार")
+                    Text("फ़ाइल प्रकार: " + result.extensionCounts.entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}: ${it.value}" }, style = MaterialTheme.typography.bodySmall)
+                    if (result.truncated) Text("सीमा के कारण कुछ entries छूट सकती हैं।", color = MaterialTheme.colorScheme.error)
+                }
+                Text("पूरे फोन/SD card का scan करने के लिए Android picker में संबंधित storage का root चुनें। Android अनुमति के बिना दूसरे folders नहीं पढ़े जाएँगे।", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("File Management", style = MaterialTheme.typography.titleLarge)
                 Text("Android के system file picker से ही फ़ाइल/फ़ोल्डर चुनें। MYRA को पूरी storage का छिपा access नहीं मिलता।")
                 Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("फ़ाइल चुनें / खोलें") }
                 Button(onClick = {
                     if (exportText.isBlank()) status = "पहले ऊपर सामग्री लिखें।" else textFileSaver.launch(safeFileName(exportTitle) + ".txt")
                 }, modifier = Modifier.fillMaxWidth()) { Text("Text फ़ाइल बनाएँ / सेव करें") }
-                Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Move के लिए गंतव्य फ़ोल्डर चुनें") }
+                Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("फ़ोल्डर चुनें / प्रबंधित करें") }
+                OutlinedTextField(value = fileSearchQuery, onValueChange = { fileSearchQuery = it.take(120) }, label = { Text("चुने storage में फ़ाइल खोजें") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                treeStorageSnapshot?.let { snapshot ->
+                    val matches = snapshot.entries.filter { fileSearchQuery.isBlank() || it.name.contains(fileSearchQuery.trim(), ignoreCase = true) }.take(12)
+                    Text(if (matches.isEmpty()) "कोई मिलती हुई फ़ाइल नहीं मिली।" else "मिलती हुई फ़ाइलें (अधिकतम 12):", style = MaterialTheme.typography.titleSmall)
+                    matches.forEach { entry ->
+                        TextButton(onClick = {
+                            val tree = destinationFolderUri
+                            if (tree != null) {
+                                selectedFileUri = DocumentsContract.buildDocumentUriUsingTree(tree, entry.documentId)
+                                selectedFileName = entry.name
+                                renameValue = entry.name
+                                status = "${entry.name} चुनी गई। अब Rename, Move या Delete से पहले विवरण जाँचें।"
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("${entry.name}  •  ${formatBytes(entry.sizeBytes)}") }
+                    }
+                }
+                if (destinationFolderUri != null) {
+                    OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it.take(80) }, label = { Text("नए फ़ोल्डर का नाम") }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = {
+                        val tree = destinationFolderUri
+                        val cleanName = newFolderName.trim().replace("/", "_").replace("\\", "_")
+                        if (tree == null || cleanName.isBlank()) status = "पहले फ़ोल्डर चुनें और नया नाम लिखें।"
+                        else runCatching {
+                            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+                            DocumentsContract.createDocument(context.contentResolver, parent, DocumentsContract.Document.MIME_TYPE_DIR, cleanName)
+                        }.onSuccess { created ->
+                            if (created == null) status = "इस provider में नया फ़ोल्डर बनाना उपलब्ध नहीं है।"
+                            else { newFolderName = ""; status = "नया फ़ोल्डर बनाया गया।" }
+                        }.onFailure { status = "फ़ोल्डर नहीं बन पाया: ${it.message}" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("नया फ़ोल्डर बनाएँ") }
+                }
                 if (selectedFileUri != null) {
                     Text("चुनी गई फ़ाइल: $selectedFileName", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(180) }, label = { Text("नया फ़ाइल नाम") }, modifier = Modifier.fillMaxWidth())
@@ -238,15 +316,7 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                                 else { selectedFileUri = renamed; selectedFileName = renameValue.trim(); status = "फ़ाइल का नाम बदल गया।" }
                             }.onFailure { status = "Rename नहीं हो पाया: ${it.message}" }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Rename करें") }
-                    Button(onClick = {
-                        val uri = selectedFileUri
-                        if (uri == null) status = "पहले फ़ाइल चुनें।"
-                        else runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-                            .onSuccess { deleted ->
-                                if (deleted) { selectedFileUri = null; selectedFileName = ""; renameValue = ""; status = "फ़ाइल हटाई गई।" }
-                                else status = "फ़ाइल provider ने हटाने की अनुमति नहीं दी।"
-                            }.onFailure { status = "Delete नहीं हो पाया: ${it.message}" }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("चुनी गई फ़ाइल हटाएँ") }
+                    Button(onClick = { showDeleteConfirmation = true }, modifier = Modifier.fillMaxWidth()) { Text("चुनी गई फ़ाइल हटाएँ") }
                     Button(onClick = {
                         val source = selectedFileUri
                         val targetTree = destinationFolderUri
@@ -266,9 +336,79 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        if (showDeleteConfirmation) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirmation = false },
+                title = { Text("फ़ाइल हटाएँ?") },
+                text = { Text("क्या आप सच में चुनी गई फ़ाइल '$selectedFileName' हटाना चाहते हैं? यह कार्रवाई वापस नहीं हो सकती।") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val uri = selectedFileUri
+                        if (uri == null) status = "पहले फ़ाइल चुनें।"
+                        else runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                            .onSuccess { deleted ->
+                                if (deleted) { selectedFileUri = null; selectedFileName = ""; renameValue = ""; status = "फ़ाइल हटाई गई।" }
+                                else status = "फ़ाइल provider ने हटाने की अनुमति नहीं दी।"
+                            }.onFailure { status = "Delete नहीं हो पाया: ${it.message}" }
+                        showDeleteConfirmation = false
+                    }) { Text("हटाएँ") }
+                },
+                dismissButton = { TextButton(onClick = { showDeleteConfirmation = false }) { Text("रद्द करें") } },
+            )
+        }
         Text(status, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private fun scanStorageTree(context: Context, treeUri: Uri): Result<TreeStorageSnapshot> = runCatching {
+    val resolver = context.contentResolver
+    val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+    val stack = ArrayDeque<Pair<String, Int>>()
+    stack.add(rootId to 0)
+    val extensions = linkedMapOf<String, Int>()
+    var files = 0
+    var folders = 0
+    var bytes = 0L
+    var visited = 0
+    var truncated = false
+    val entries = mutableListOf<TreeFileEntry>()
+    while (stack.isNotEmpty()) {
+        val (parentId, depth) = stack.removeLast()
+        if (depth > 32) { truncated = true; continue }
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        resolver.query(childrenUri, arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        ), null, null, null)?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val typeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            while (cursor.moveToNext()) {
+                visited++
+                if (visited > 50_000) { truncated = true; break }
+                val id = cursor.getString(idCol) ?: continue
+                val name = cursor.getString(nameCol).orEmpty()
+                val mime = cursor.getString(typeCol).orEmpty()
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    folders++
+                    stack.add(id to depth + 1)
+                } else {
+                    files++
+                    val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L
+                    bytes += size
+                    entries += TreeFileEntry(id, name, size)
+                    val ext = name.substringAfterLast('.', "").lowercase().ifBlank { "(no extension)" }
+                    extensions[ext] = (extensions[ext] ?: 0) + 1
+                }
+            }
+        } ?: error("Storage provider ने folder contents उपलब्ध नहीं कराए।")
+        if (truncated) break
+    }
+    TreeStorageSnapshot(files, folders, bytes, extensions, truncated, entries.toList())
 }
 
 private fun securePrefs(context: Context) = runCatching {
@@ -291,6 +431,20 @@ private fun saveNotes(context: Context, notes: List<MyraNote>): Boolean = runCat
     notes.takeLast(500).forEach { array.put(JSONObject().put("id", it.id).put("title", it.title).put("body", it.body)) }
     securePrefs(context).edit().putString("items", array.toString()).commit()
 }.getOrDefault(false)
+
+private fun readStorageSnapshot(): StorageSnapshot? = runCatching {
+    val stat = StatFs(Environment.getDataDirectory().absolutePath)
+    StorageSnapshot(
+        totalBytes = stat.blockCountLong * stat.blockSizeLong,
+        freeBytes = stat.availableBlocksLong * stat.blockSizeLong,
+    )
+}.getOrNull()
+
+private fun formatBytes(bytes: Long): String {
+    val gib = bytes / (1024.0 * 1024.0 * 1024.0)
+    return if (gib >= 1.0) String.format(java.util.Locale.getDefault(), "%.1f GB", gib)
+    else String.format(java.util.Locale.getDefault(), "%.0f MB", bytes / (1024.0 * 1024.0))
+}
 
 private fun safeFileName(raw: String): String = raw.trim().replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').take(60).ifBlank { "MYRA_Document" }
 
