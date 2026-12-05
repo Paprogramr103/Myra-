@@ -332,6 +332,8 @@ class AccessibilityHelperService : AccessibilityService() {
         return performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
+    fun currentForegroundPackage(): String? = rootInActiveWindow?.packageName?.toString()?.takeIf { it.isNotBlank() }
+
     fun goBack(): Boolean {
         val success = performGlobalAction(GLOBAL_ACTION_BACK)
         if (success) recordMacroStep("back")
