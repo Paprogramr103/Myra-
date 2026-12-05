@@ -90,6 +90,23 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps nearby Maps search without claiming results`() {
+        assertNotNull(ToolRegistry.validationError("search_nearby", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "search_nearby",
+                JSONObject().put("query", "x".repeat(101)),
+            ),
+        )
+        val command = ToolRegistry.toAppCommand(
+            "search_nearby",
+            JSONObject().put("query", "ATM"),
+        )
+        assertEquals(AppCommand.SEARCH_NEARBY, command?.type)
+        assertEquals("ATM", command?.params?.get("query"))
+    }
+
+    @Test
     fun `validates reminder delay and maps reminder command`() {
         assertNotNull(ToolRegistry.validationError("set_reminder", JSONObject()))
         assertNotNull(
