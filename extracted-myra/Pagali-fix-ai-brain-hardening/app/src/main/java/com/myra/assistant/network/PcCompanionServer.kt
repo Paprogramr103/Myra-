@@ -40,6 +40,7 @@ data class PcCompanionState(
     val pairingPin: String = "",
     val authenticatedClients: List<String> = emptyList(),
     val lastMessage: String = "",
+    val certificateFingerprint: String = "",
 )
 
 /**
@@ -110,6 +111,7 @@ class PcCompanionServer(
                         hostIp = ip,
                         port = localServer!!.localPort,
                         pairingPin = currentPin,
+                        certificateFingerprint = if (localServer is SSLServerSocket) readTlsCertificateFingerprint() else "",
                     )
                 }
                 onStatusLog("INFO", "PC Companion TLS server listening at https://$ip:${localServer!!.localPort} (wss://$ip:${localServer!!.localPort}/ws)")
@@ -501,8 +503,15 @@ class PcCompanionServer(
         }
     }
 
+    private fun readTlsCertificateFingerprint(): String = runCatching {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val certificate = keyStore.getCertificate(TLS_KEY_ALIAS) ?: return@runCatching "Unavailable"
+        MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+            .joinToString(":") { byte -> "%02X".format(byte) }
+    }.getOrDefault("Unavailable")
+
     private fun createTlsServerSocket(port: Int, bindAddress: InetAddress): SSLServerSocket {
-        val alias = "myra_pc_companion_tls"
+        val alias = TLS_KEY_ALIAS
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (!keyStore.containsAlias(alias)) {
             val now = System.currentTimeMillis()
@@ -581,6 +590,7 @@ class PcCompanionServer(
     """.trimIndent()
 
     companion object {
+        private const val TLS_KEY_ALIAS = "myra_pc_companion_tls"
         private const val MAX_PIN_ATTEMPTS = 5
         private const val LOCKOUT_MS = 60_000L
         private const val CLIENT_READ_TIMEOUT_MS = 10_000
