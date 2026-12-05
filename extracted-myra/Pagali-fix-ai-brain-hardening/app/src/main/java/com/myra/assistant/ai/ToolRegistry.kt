@@ -22,7 +22,7 @@ object ToolRegistry {
     val definitions: List<ToolDefinition> = listOf(
         ToolDefinition(
             name = "search_play_youtube",
-            description = "Play the exact song or video requested. Pass the song title and artist as the search query, excluding voice-command filler such as 'play', 'gana chalao', or 'bajao'. Open YouTube search, use MYRA Accessibility Service to select only a sufficiently matching visible result, then verify the watch page/player and start playback only through an explicit Play control if paused. Never tap an unrelated result or claim playback started without observing a Play/Pause player state.",
+            description = "Play a requested song/video OR recommend one for a mood/genre request such as romantic, sad, devotional, party or relaxing. For an exact title, pass title and artist. For a mood-only request, pass the mood plus optional language (for example 'Hindi romantic songs'); YouTube's relevance-ranked matching result may be selected automatically. Use MYRA Accessibility Service to select a relevant visible result, then verify the watch page/player and start playback only through an explicit Play control if paused. Never tap an unrelated result or claim playback started without observing a Play/Pause player state.",
             commandType = AppCommand.YOUTUBE_SEARCH_PLAY,
             parameters = mapOf("query" to ("STRING" to "Exact song, artist, or video search query")),
             requiredParams = listOf("query"),
