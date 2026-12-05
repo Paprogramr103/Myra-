@@ -396,6 +396,11 @@ object ToolRegistry {
             requiredParams = emptyList(),
         ),
         ToolDefinition(
+            name = "open_macro_automation",
+            description = "Open MYRA Macro Automation to record, review, or manage safe visible UI macros. This only opens the screen; it never starts recording or replays a macro automatically. Every replay remains subject to the on-screen step preview and explicit confirmation.",
+            commandType = AppCommand.OPEN_MACRO_AUTOMATION,
+        ),
+        ToolDefinition(
             name = "open_email_inbox",
             description = "Open the user's installed email app inbox. This does not read, send, or modify any email.",
             commandType = AppCommand.OPEN_EMAIL_INBOX,
@@ -677,6 +682,7 @@ object ToolRegistry {
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS, mapOf("query" to args.optString("query").take(120)))
+            "open_macro_automation" -> AppCommand(AppCommand.OPEN_MACRO_AUTOMATION)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "automate_app_screen" -> AppCommand(
                 AppCommand.AUTOMATE_APP_SCREEN,
