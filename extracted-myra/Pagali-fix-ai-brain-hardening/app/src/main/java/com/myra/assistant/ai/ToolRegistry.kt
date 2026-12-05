@@ -67,6 +67,13 @@ object ToolRegistry {
             commandType = AppCommand.CLOSE_APP,
         ),
         ToolDefinition(
+            name = "lookup_contact",
+            description = "Look up one exact saved contact or Prime Contact and read back the matched display name and phone number. Never place a call or send a message. Refuse ambiguous matches and require Contacts permission for device contacts.",
+            commandType = AppCommand.LOOKUP_CONTACT,
+            parameters = mapOf("target" to ("STRING" to "Exact contact name or phone number to look up")),
+            requiredParams = listOf("target"),
+        ),
+        ToolDefinition(
             name = "make_call",
             description = "Call a contact by name or phone number. Optionally select sim_slot '1' or '2' for the physical SIM slot. If omitted, Android's default calling SIM is used.",
             commandType = AppCommand.CALL,
@@ -487,6 +494,7 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "lookup_contact" -> if (args.optString("target").length > 80) return "Contact name or number is too long."
             "search_nearby" -> if (args.optString("query").length > 100) {
                 return "Nearby search query must be 100 characters or fewer."
             }
@@ -611,6 +619,7 @@ object ToolRegistry {
             "send_social_message" -> AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_visible_social_screen" -> AppCommand(AppCommand.SOCIAL_READ_SCREEN)
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
+            "lookup_contact" -> AppCommand(AppCommand.LOOKUP_CONTACT, mapOf("target" to args.getString("target")))
             "make_call" -> AppCommand(
                 AppCommand.CALL,
                 buildMap {
