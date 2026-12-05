@@ -390,9 +390,9 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_productivity_tools",
-            description = "When the user asks by voice to open File Manager, manage phone files, inspect storage, or use productivity tools, open MYRA Productivity workspace. From there the user must choose an accessible folder/file in Android system picker; file scan, create folder, rename, move and delete remain user-selected UI actions with Android provider permissions and explicit delete confirmation. This tool only opens the workspace; it does not silently scan or modify storage.",
+            description = "Open MYRA Productivity workspace. If the user names a file, pass its exact or distinctive name as query; the user must first select an accessible storage root in Android Picker and run the scan. MYRA then shows matching file names for the user to select. Rename, move and delete still require the user to select the exact file; delete always requires on-screen confirmation. Never claim a file operation happened merely because the workspace opened.",
             commandType = AppCommand.OPEN_PRODUCTIVITY_TOOLS,
-            parameters = emptyMap(),
+            parameters = mapOf("query" to ("STRING" to "Optional file name or distinctive search text requested by the user")),
             requiredParams = emptyList(),
         ),
         ToolDefinition(
@@ -676,7 +676,7 @@ object ToolRegistry {
             "search_nearby" -> AppCommand(AppCommand.SEARCH_NEARBY, mapOf("query" to args.getString("query").trim()))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
-            "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS)
+            "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS, mapOf("query" to args.optString("query").take(120)))
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "automate_app_screen" -> AppCommand(
                 AppCommand.AUTOMATE_APP_SCREEN,
