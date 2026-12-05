@@ -170,7 +170,7 @@ fun ConnectAndCompanionScreen(
 
                             val qrBitmap = remember(pcState.hostIp, pcState.port, pcState.pairingPin) {
                                 PairingCrypto.generateQrBitmap(
-                                    "http://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
+                                    "https://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
                                     280,
                                 )
                             }
