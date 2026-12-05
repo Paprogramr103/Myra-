@@ -35,7 +35,10 @@ object ReminderScheduler {
         val items = readItems(prefs.getString(ITEMS, "[]"))
         items.put(item)
         if (!prefs.edit().putString(ITEMS, items.toString()).commit()) return false
-        scheduleAlarm(context, id, triggerAt)
+        if (!scheduleAlarm(context, id, triggerAt)) {
+            removeReminder(context, id)
+            return false
+        }
         return true
     }
 
@@ -54,7 +57,10 @@ object ReminderScheduler {
         val items = readItems(prefs.getString(ITEMS, "[]"))
         items.put(item)
         if (!prefs.edit().putString(ITEMS, items.toString()).commit()) return false
-        scheduleAlarm(context, id, triggerAt)
+        if (!scheduleAlarm(context, id, triggerAt)) {
+            removeReminder(context, id)
+            return false
+        }
         return true
     }
 
@@ -153,7 +159,7 @@ object ReminderScheduler {
         }
     }
 
-    private fun scheduleAlarm(context: Context, id: Int, at: Long) {
+    private fun scheduleAlarm(context: Context, id: Int, at: Long): Boolean = runCatching {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, ReminderAlarmReceiver::class.java)
             .setAction("com.myra.assistant.REMINDER_$id")
@@ -163,6 +169,19 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        true
+    }.getOrDefault(false)
+
+    @Synchronized
+    private fun removeReminder(context: Context, id: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldItems = readItems(prefs.getString(ITEMS, "[]"))
+        val remaining = JSONArray()
+        for (i in 0 until oldItems.length()) {
+            val item = oldItems.optJSONObject(i) ?: continue
+            if (item.optInt("id") != id) remaining.put(item)
+        }
+        prefs.edit().putString(ITEMS, remaining.toString()).apply()
     }
 
     private fun readItems(raw: String?): JSONArray =
