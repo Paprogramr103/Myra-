@@ -246,6 +246,16 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "browser_control",
+            description = "Provide safe controls for a supported foreground Android browser (Chrome, Firefox, Edge, Brave, Samsung Internet, Opera, DuckDuckGo or Vivaldi): inspect visible page labels, go back, scroll up/down, or activate one unique visible Reload/Refresh control. Also open only a user-supplied HTTPS URL. For back/scroll/refresh, require MYRA Accessibility Service and verify the foreground package is an approved browser. Never read hidden page data, passwords, autofill, OTPs or payment details; never clear history/cookies, download files, submit forms, purchase, or change account settings. Report only actions actually accepted by Android/UI.",
+            commandType = AppCommand.BROWSER_CONTROL,
+            parameters = mapOf(
+                "action" to ("STRING" to "One of: open_url, inspect, back, scroll_up, scroll_down, refresh"),
+                "url" to ("STRING" to "Required only for open_url: full HTTPS URL supplied by the user"),
+            ),
+            requiredParams = listOf("action"),
+        ),
+        ToolDefinition(
             name = "analyze_business_numbers",
             description = "Run a deterministic India-rupee business unit-economics calculation using ONLY the user's supplied numbers. Requires starting budget, monthly fixed costs, unit purchase cost, unit selling price, and expected monthly units. Never invent missing inputs or demand. Returns revenue, contribution margin, gross profit, operating profit/loss, break-even units, and one-month stock plus fixed-cost cash requirement with explicit exclusions. For current market demand, competitor prices, licensing or local business facts, separately call web_search with the product/category and user-provided city/region before making recommendations.",
             commandType = AppCommand.BUSINESS_PLAN_ANALYSIS,
@@ -682,6 +692,10 @@ object ToolRegistry {
             "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
             "check_myra_permissions" -> AppCommand(AppCommand.CHECK_MYRA_PERMISSIONS)
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
+            "browser_control" -> AppCommand(AppCommand.BROWSER_CONTROL, buildMap {
+                put("action", args.getString("action").trim().lowercase())
+                if (args.has("url")) put("url", args.optString("url").trim())
+            })
             "analyze_business_numbers" -> AppCommand(
                 AppCommand.BUSINESS_PLAN_ANALYSIS,
                 mapOf(
