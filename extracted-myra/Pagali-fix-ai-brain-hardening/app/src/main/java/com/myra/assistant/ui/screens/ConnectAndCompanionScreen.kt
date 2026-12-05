@@ -159,7 +159,7 @@ fun ConnectAndCompanionScreen(
                                 color = MyraRed,
                             )
                             Text(
-                                "TLS encrypts the connection. On first PC visit, open the HTTPS address, review the browser certificate warning for this self-signed device certificate, accept it only on your own trusted PC, then refresh and pair with the PIN. Use a trusted private Wi-Fi network.",
+                                "TLS encrypts the connection, but this is a self-signed certificate. Do NOT bypass the browser warning merely because the PIN is correct. Before accepting any certificate exception, inspect the certificate on the PC and compare its SHA-256 fingerprint character-for-character with the fingerprint shown in MYRA on this phone. If the PC browser/OS does not let you verify that fingerprint, cancel and do not connect. Only after an exact match, accept the certificate on your own trusted PC, reload this page, then pair with the one-time PIN over a private Wi-Fi network.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MyraRed,
                             )
