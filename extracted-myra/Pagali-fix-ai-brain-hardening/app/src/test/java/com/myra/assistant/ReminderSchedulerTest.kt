@@ -14,7 +14,8 @@ class ReminderSchedulerTest {
     @Test
     fun advancesMissedDailyOccurrenceToNextFutureSlot() {
         val day = 24L * 60L * 60L * 1000L
-        assertEquals(4_000_000L + day, ReminderScheduler.nextOccurrenceAt(4_000_000L, 4_000_000L - day, 1))
+        val now = 100_000_000L
+        assertEquals(now + day, ReminderScheduler.nextOccurrenceAt(now, now - day, 1))
     }
 
     @Test
