@@ -184,6 +184,14 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `opens Macro Automation without starting or replaying a macro`() {
+        assertNull(ToolRegistry.validationError("open_macro_automation", JSONObject()))
+        val command = ToolRegistry.toAppCommand("open_macro_automation", JSONObject())
+        assertEquals(AppCommand.OPEN_MACRO_AUTOMATION, command?.type)
+        assertTrue(command?.params?.isEmpty() == true)
+    }
+
+    @Test
     fun `validates and maps explicit dual SIM call selection`() {
         assertNotNull(
             ToolRegistry.validationError(
