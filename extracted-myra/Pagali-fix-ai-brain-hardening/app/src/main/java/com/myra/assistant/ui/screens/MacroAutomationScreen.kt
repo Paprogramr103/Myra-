@@ -42,6 +42,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
     var recording by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroRecording() == true) }
     var playbackActive by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroPlaybackActive() == true) }
     var pendingReplay by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Macros are saved privately on this device and restored when MYRA Accessibility reconnects.") }
     val accessibilityEnabled = AccessibilityHelperService.isEnabled(context)
 
@@ -58,6 +59,26 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
             refresh()
             delay(700L)
         }
+    }
+
+    if (pendingDelete != null) {
+        val deleteName = pendingDelete.orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete saved macro?") },
+            text = { Text("“$deleteName” will be permanently removed from this device. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val removed = AccessibilityHelperService.instance?.removeMacro(deleteName) == true
+                    pendingDelete = null
+                    status = if (removed) "Deleted $deleteName" else "Could not delete $deleteName. Reconnect MYRA Accessibility and try again."
+                    refresh()
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
     }
 
     if (pendingReplay != null) {
@@ -181,11 +202,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                         ) {
                             Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             TextButton(onClick = { pendingReplay = name }) { Text("Run") }
-                            TextButton(onClick = {
-                                AccessibilityHelperService.instance?.removeMacro(name)
-                                status = "Deleted $name"
-                                refresh()
-                            }) { Text("Delete") }
+                            TextButton(onClick = { pendingDelete = name }) { Text("Delete") }
                         }
                     }
                 }
