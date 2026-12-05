@@ -172,11 +172,15 @@ class ToolRegistryTest {
     }
 
     @Test
-    fun `opens productivity workspace without arguments`() {
+    fun `opens productivity workspace and carries optional spoken file search query`() {
         assertNull(ToolRegistry.validationError("open_productivity_tools", JSONObject()))
-        val command = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject())
-        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, command?.type)
-        assertTrue(command?.params?.isEmpty() == true)
+        val plain = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject())
+        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, plain?.type)
+        assertEquals("", plain?.params?.get("query"))
+
+        val search = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject().put("query", "family photos"))
+        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, search?.type)
+        assertEquals("family photos", search?.params?.get("query"))
     }
 
     @Test
