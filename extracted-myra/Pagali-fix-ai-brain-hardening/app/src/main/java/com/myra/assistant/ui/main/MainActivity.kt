@@ -395,6 +395,14 @@ class MainActivity : ComponentActivity() {
                             isEncryptedStorage = viewModel.isSecureStorageAvailable,
                             onBack = { navController.popBackStack() },
                             onRequestRuntimePermissions = { requestAllRuntimePermissions() },
+                            onRequestMissedCallPermission = {
+                                if (hasPerm(Manifest.permission.READ_CALL_LOG)) {
+                                    Toast.makeText(this@MainActivity, "Missed call history permission is already granted.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    markPermissionsRequested(listOf(Manifest.permission.READ_CALL_LOG))
+                                    permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
+                                }
+                            },
                             onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                             onOpenOverlaySettings = { viewModel.openOverlaySettings() },
                             onOpenNotificationListenerSettings = { viewModel.openNotificationListenerSettings() },
@@ -511,7 +519,6 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.READ_CALL_LOG,
             Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.CAMERA,
             Manifest.permission.ACCESS_FINE_LOCATION,
