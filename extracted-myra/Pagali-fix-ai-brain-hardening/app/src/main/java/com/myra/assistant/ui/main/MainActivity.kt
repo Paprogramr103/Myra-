@@ -248,6 +248,7 @@ class MainActivity : ComponentActivity() {
                                     navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
                                 } else when (target) {
                                     "productivity" -> navController.navigate(RouteProductivityTools())
+                                    "macros" -> navController.navigate(RouteMacros)
                                     "gps" -> navController.navigate(RouteGpsMonitoring)
                                     "settings" -> navController.navigate(RouteSettings)
                                     "diagnostics" -> navController.navigate(RouteDiagnostics)
