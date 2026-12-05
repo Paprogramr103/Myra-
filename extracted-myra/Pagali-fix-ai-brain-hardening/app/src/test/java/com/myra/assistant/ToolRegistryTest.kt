@@ -457,4 +457,15 @@ class ToolRegistryTest {
         assertEquals("I will call you back", command?.params?.get("message"))
     }
 
+
+    @Test
+    fun mapsBrowserControlActionsWithoutExpandingPermissions() {
+        val args = JSONObject().put("action", "open_url").put("url", "https://example.com")
+        assertNull(ToolRegistry.validationError("browser_control", args))
+        val command = ToolRegistry.toAppCommand("browser_control", args)
+        assertEquals(AppCommand.BROWSER_CONTROL, command?.type)
+        assertEquals("open_url", command?.params?.get("action"))
+        assertEquals("https://example.com", command?.params?.get("url"))
+    }
+
 }
