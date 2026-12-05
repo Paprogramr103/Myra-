@@ -446,4 +446,15 @@ class ToolRegistryTest {
         assertEquals("Clinic", command?.params?.get("location"))
     }
 
+
+    @Test
+    fun mapsNotificationReplyToConfirmationGatedCommand() {
+        val args = JSONObject().put("target", "Amit").put("message", "I will call you back")
+        assertNull(ToolRegistry.validationError("reply_to_notification", args))
+        val command = ToolRegistry.toAppCommand("reply_to_notification", args)
+        assertEquals(AppCommand.NOTIFICATION_REPLY, command?.type)
+        assertEquals("Amit", command?.params?.get("target"))
+        assertEquals("I will call you back", command?.params?.get("message"))
+    }
+
 }
