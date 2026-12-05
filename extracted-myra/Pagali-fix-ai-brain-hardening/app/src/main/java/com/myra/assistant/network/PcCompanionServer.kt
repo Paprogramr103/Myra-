@@ -23,6 +23,7 @@ import javax.net.ssl.KeyManagerFactory
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.net.Socket
+import java.net.ServerSocket
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
@@ -50,13 +51,15 @@ class PcCompanionServer(
     private val onCommandFromPc: (clientName: String, commandText: String) -> Unit,
     private val onClientAuthenticated: (clientName: String, remoteHost: String) -> Unit,
     private val onStatusLog: (String, String) -> Unit,
+    /** Test-only transport injection; production always uses the TLS server socket. */
+    private val testServerSocketFactory: ((Int, InetAddress) -> ServerSocket)? = null,
 ) {
     private val running = AtomicBoolean(false)
     private val serverGeneration = AtomicLong(0L)
     private val serverLifecycleLock = Any()
 
     @Volatile
-    private var serverSocket: SSLServerSocket? = null
+    private var serverSocket: ServerSocket? = null
     private val executor = Executors.newCachedThreadPool()
     private val clients = CopyOnWriteArrayList<ClientSession>()
     private val activeConnections = AtomicInteger(0)
@@ -89,11 +92,11 @@ class PcCompanionServer(
         failedAttempts.clear()
 
         executor.execute {
-            var localServer: SSLServerSocket? = null
+            var localServer: ServerSocket? = null
             try {
                 val ip = PairingCrypto.getLocalWifiIpAddress()
                 val bindAddress = runCatching { InetAddress.getByName(ip) }.getOrElse { InetAddress.getLoopbackAddress() }
-                localServer = createTlsServerSocket(port, bindAddress)
+                localServer = testServerSocketFactory?.invoke(port, bindAddress) ?: createTlsServerSocket(port, bindAddress)
                 synchronized(serverLifecycleLock) {
                     // stop() may run while the socket is being created. Never publish a
                     // listener for a generation that has already been cancelled.
