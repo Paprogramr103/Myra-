@@ -67,6 +67,7 @@ data class AppCommand(
         const val SET_TIMER = "SET_TIMER"
         const val COPY_TO_CLIPBOARD = "COPY_TO_CLIPBOARD"
         const val OPEN_PRODUCTIVITY_TOOLS = "OPEN_PRODUCTIVITY_TOOLS"
+        const val OPEN_MACRO_AUTOMATION = "OPEN_MACRO_AUTOMATION"
         const val OPEN_GPS_MONITOR = "OPEN_GPS_MONITOR"
         const val CREATE_MISSION = "CREATE_MISSION"
         const val LIST_MISSIONS = "LIST_MISSIONS"
