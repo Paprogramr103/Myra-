@@ -58,9 +58,16 @@ object ReminderScheduler {
         return true
     }
 
-    internal fun nextOccurrenceAt(nowMillis: Long, repeatDays: Int): Long? {
-        if (repeatDays !in setOf(1, 7)) return null
-        return nowMillis + repeatDays * 24L * 60L * 60L * 1000L
+    /**
+     * Advances from the previously scheduled time, not from delivery time.
+     * This prevents drift and catches up missed daily/weekly alarms after reboot.
+     */
+    internal fun nextOccurrenceAt(nowMillis: Long, scheduledAtMillis: Long, repeatDays: Int): Long? {
+        if (repeatDays !in setOf(1, 7) || scheduledAtMillis <= 0L) return null
+        val interval = repeatDays * 24L * 60L * 60L * 1000L
+        if (scheduledAtMillis > nowMillis) return scheduledAtMillis
+        val missedIntervals = (nowMillis - scheduledAtMillis) / interval + 1L
+        return scheduledAtMillis + missedIntervals * interval
     }
 
     @Synchronized
@@ -73,9 +80,16 @@ object ReminderScheduler {
             val item = oldItems.optJSONObject(i) ?: continue
             val id = item.optInt("id", 0)
             val at = item.optLong("at", 0L)
-            if (id > 0 && at > now && item.optString("title").isNotBlank()) {
+            val repeatDays = item.optInt("repeat_days", 0)
+            val nextAt = if (repeatDays in setOf(1, 7)) {
+                nextOccurrenceAt(now, at, repeatDays)
+            } else {
+                at.takeIf { it > now }
+            }
+            if (id > 0 && nextAt != null && item.optString("title").isNotBlank()) {
+                item.put("at", nextAt)
                 validItems.put(item)
-                scheduleAlarm(context, id, at)
+                scheduleAlarm(context, id, nextAt)
             }
         }
         prefs.edit().putString(ITEMS, validItems.toString()).apply()
@@ -91,7 +105,7 @@ object ReminderScheduler {
             val item = oldItems.optJSONObject(i) ?: continue
             if (item.optInt("id") == id) {
                 val repeatDays = item.optInt("repeat_days", 0)
-                val nextAt = nextOccurrenceAt(System.currentTimeMillis(), repeatDays)
+                val nextAt = nextOccurrenceAt(System.currentTimeMillis(), item.optLong("at", 0L), repeatDays)
                 if (nextAt != null) {
                     item.put("at", nextAt)
                     remaining.put(item)
