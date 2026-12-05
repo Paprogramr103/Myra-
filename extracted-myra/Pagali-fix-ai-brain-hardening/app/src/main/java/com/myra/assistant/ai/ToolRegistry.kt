@@ -390,7 +390,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_productivity_tools",
-            description = "Open MYRA's local productivity workspace for private notes, PDF reading and creation, PowerPoint creation, user-selected file access, safe screen reading, and explicit private screen capture.",
+            description = "When the user asks by voice to open File Manager, manage phone files, inspect storage, or use productivity tools, open MYRA Productivity workspace. From there the user must choose an accessible folder/file in Android system picker; file scan, create folder, rename, move and delete remain user-selected UI actions with Android provider permissions and explicit delete confirmation. This tool only opens the workspace; it does not silently scan or modify storage.",
             commandType = AppCommand.OPEN_PRODUCTIVITY_TOOLS,
             parameters = emptyMap(),
             requiredParams = emptyList(),
