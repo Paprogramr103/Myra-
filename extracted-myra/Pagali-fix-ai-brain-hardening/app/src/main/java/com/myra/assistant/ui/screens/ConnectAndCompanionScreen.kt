@@ -125,7 +125,7 @@ fun ConnectAndCompanionScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Column {
                                     Text("PC COMPANION SERVER", style = MaterialTheme.typography.titleMedium, color = MyraTextPrimary)
-                                    Text("LAN HTTP + WebSocket • PIN Auth • No TLS", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+                                    Text("LAN HTTPS + WSS • TLS 1.2/1.3 • PIN Auth", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
                                 }
                             }
                             Switch(
@@ -139,17 +139,17 @@ fun ConnectAndCompanionScreen(
                         if (pcState.isRunning) {
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Open in PC browser: http://${pcState.hostIp}:${pcState.port}",
+                                "Open in PC browser: https://${pcState.hostIp}:${pcState.port}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MyraCyan,
                             )
                             Text(
-                                "WebSocket: ws://${pcState.hostIp}:${pcState.port}/ws",
+                                "WebSocket: wss://${pcState.hostIp}:${pcState.port}/ws",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MyraTextSecondary,
                             )
                             Text(
-                                "Security warning: this connection is not encrypted (HTTP/WS). Use only on a trusted private Wi-Fi network. Anyone able to monitor that network may read traffic. Do not use public Wi-Fi or send sensitive commands.",
+                                "TLS encrypts the connection. On first PC visit, open the HTTPS address, review the browser certificate warning for this self-signed device certificate, accept it only on your own trusted PC, then refresh and pair with the PIN. Use a trusted private Wi-Fi network.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MyraRed,
                             )
