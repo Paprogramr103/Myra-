@@ -76,6 +76,7 @@ class AndroidToolsExecutor(
             AppCommand.TYPE_TEXT -> typeText(command.params["text"].orEmpty())
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
+            AppCommand.LOOKUP_CONTACT -> lookupContact(command.params["target"].orEmpty())
             AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
             AppCommand.ANSWER_CALL -> acceptRingingCall()
             AppCommand.REJECT_INCOMING_CALL -> rejectCall()
@@ -770,6 +771,14 @@ class AndroidToolsExecutor(
         val contact = primes.getOrNull(index)
             ?: return ToolExecutionResult(false, "Prime Contact #${index + 1} does not exist.")
         return launchSmsDraft(contact.name, contact.number, message)
+    }
+
+    private fun lookupContact(target: String): ToolExecutionResult {
+        val clean = target.trim()
+        if (clean.isEmpty()) return ToolExecutionResult(false, "किस contact का नंबर देखना है?")
+        val resolved = resolvePhoneNumber(clean)
+            ?: return ToolExecutionResult(false, "Contact '$clean' नहीं मिला, Contacts permission नहीं है, या एक से अधिक match मिले। कोई कॉल या संदेश नहीं किया गया।")
+        return ToolExecutionResult(true, "Contact मिला: \${resolved.first} — \${resolved.second}. कोई कॉल या संदेश नहीं किया गया।")
     }
 
     private suspend fun makeCall(target: String, simSlot: String? = null): ToolExecutionResult {
