@@ -110,6 +110,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val outputTranscriptBuffer = StringBuilder()
     private var hasSentGreetingThisSession = false
     private var callSpeechRecognizer: SpeechRecognizer? = null
+    private data class PendingNotificationReply(val notificationKey: String, val appLabel: String, val title: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
+    private var pendingNotificationReply: PendingNotificationReply? = null
+    private var lastPromptedNotificationReply: PendingNotificationReply? = null
     private data class PendingWhatsAppMessage(val target: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
     private var pendingWhatsAppMessage: PendingWhatsAppMessage? = null
     private data class PendingSocialMessage(val target: String, val message: String, val taskId: String = UUID.randomUUID().toString(), val createdAtMs: Long = System.currentTimeMillis())
@@ -640,6 +643,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             myraRepo.addChatMessage(safeChatHistoryText(text), isUser = true, source = "text")
 
+            if (handlePendingNotificationReplyConfirmation(text)) return@launch
             if (handlePendingSocialConfirmation(text)) return@launch
             if (handlePendingWhatsAppConfirmation(text)) return@launch
 
@@ -759,7 +763,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 latestUserUtterance = userText
                 myraRepo.addChatMessage(safeChatHistoryText(userText), isUser = true, source = "voice")
                 val parsed = CommandParser.parse(userText)
-                val isPendingConfirmation = pendingSocialMessage != null || pendingWhatsAppMessage != null
+                val isPendingConfirmation = pendingNotificationReply != null || pendingSocialMessage != null || pendingWhatsAppMessage != null
                 val needsSpeakerCheck = parsed != null || isPendingConfirmation
                 if (needsSpeakerCheck && !authorizeVoiceAction(voiceAudio)) {
                     myraRepo.addChatMessage(
@@ -767,7 +771,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         isUser = false,
                         source = "security",
                     )
-                } else if (!handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
+                } else if (!handlePendingNotificationReplyConfirmation(userText) && !handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
                     if (parsed != null) {
                         val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
                         myraRepo.addChatMessage(safeChatHistoryText(result.message), isUser = false, source = "local_tool")
@@ -775,10 +779,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (myraText.isNotEmpty()) {
+                val isNotificationReplyReadback = pendingNotificationReply != null && lastPromptedNotificationReply == pendingNotificationReply && Regex("""(?i)(notification|reply|जवाब|रिप्लाई)""").containsMatchIn(myraText)
                 val isWhatsAppReadback = pendingWhatsAppMessage != null &&
                     lastPromptedWhatsAppMessage == pendingWhatsAppMessage &&
                     Regex("""(?i)(whats\s*app|व्हाट्स.?एप|व्हाट्सऐप|व्हाट्सएप)""").containsMatchIn(myraText)
-                val historyText = if (isWhatsAppReadback) {
+                val historyText = if (isNotificationReplyReadback) {
+                    "Notification reply read back for confirmation (message body not stored)."
+                } else if (isWhatsAppReadback) {
                     "WhatsApp message read back for confirmation (message body not stored)."
                 } else {
                     safeChatHistoryText(myraText)
@@ -902,7 +909,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         put("message", result.message)
                     },
                 )
-                if (cmd.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
+                if (cmd.type == AppCommand.NOTIFICATION_REPLY && result.success) {
+                    sendNotificationReplyReadbackPrompt()
+                } else if (cmd.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
                     sendSocialReadbackPrompt(cmd)
                 } else if (cmd.type == AppCommand.WHATSAPP_MSG && result.success) {
                     // Send the readback only after the tool response clears Gemini's pending call.
@@ -942,7 +951,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (duplicate) return ToolExecutionResult(true, "This command was already processed. I did not run it a second time.")
 
-        var result = if (command.type == AppCommand.WHATSAPP_MSG) {
+        var result = if (command.type == AppCommand.NOTIFICATION_REPLY) {
+            stageNotificationReply(command)
+        } else if (command.type == AppCommand.WHATSAPP_MSG) {
             stageWhatsAppMessage(command)
         } else if (command.type == AppCommand.SOCIAL_SEND_MESSAGE) {
             stageSocialMessage(command)
@@ -1000,7 +1011,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         result.navigateRoute?.let { route ->
             _navigationRequests.tryEmit(route)
         }
-        if (command.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
+        if (command.type == AppCommand.NOTIFICATION_REPLY && result.success) {
+            if (promptWhatsApp) sendNotificationReplyReadbackPrompt()
+        } else if (command.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
             if (promptWhatsApp) sendSocialReadbackPrompt(command)
         } else if (command.type == AppCommand.WHATSAPP_MSG && result.success) {
             if (promptWhatsApp) sendWhatsAppReadbackPrompt(command)
@@ -1008,6 +1021,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             geminiLive?.sendText("Tool '${command.type}' result: ${result.message}. Acknowledge briefly to the user.")
         }
         return result
+    }
+
+    private fun stageNotificationReply(command: AppCommand): ToolExecutionResult {
+        val target = command.params["target"].orEmpty().trim()
+        val message = command.params["message"].orEmpty().trim()
+        if (target.isBlank() || message.isBlank() || target.length > 100 || message.length > 1000) {
+            return ToolExecutionResult(false, "कृपया notification भेजने वाले का सही नाम और 1000 अक्षरों तक का जवाब बताइए।")
+        }
+        if (!MyraNotificationListenerService.isConnected.value) {
+            return ToolExecutionResult(false, "MYRA Notification Access चालू नहीं है। कोई जवाब नहीं भेजा गया।")
+        }
+        val targetNotification = MyraNotificationListenerService.findReplyTarget(target)
+            ?: return ToolExecutionResult(false, "इस नाम से एक सुरक्षित, सक्रिय notification और एक ही Android Reply action नहीं मिला। कोई जवाब नहीं भेजा गया।")
+        val old = pendingNotificationReply
+        val candidate = if (old != null && old.notificationKey == targetNotification.key && old.message == message &&
+            System.currentTimeMillis() - old.createdAtMs <= 90_000L
+        ) old else PendingNotificationReply(targetNotification.key, targetNotification.appLabel, targetNotification.title, message)
+        if (pendingNotificationReply?.taskId != candidate.taskId) {
+            pendingNotificationReply = candidate
+            lastPromptedNotificationReply = null
+        }
+        return ToolExecutionResult(true, "Reply prepared for ${candidate.appLabel} / ${candidate.title}. Nothing has been sent; waiting for explicit confirmation.")
+    }
+
+    private fun sendNotificationReplyReadbackPrompt() {
+        val pending = pendingNotificationReply ?: return
+        if (lastPromptedNotificationReply == pending || geminiLive?.isConnected() != true) return
+        val prompt = "Read this exact notification reply aloud in Hindi: ${pending.appLabel} में ${pending.title} के notification का जवाब यह भेजना है: ${pending.message}। क्या भेज दूँ? केवल स्पष्ट हाँ या नहीं की प्रतीक्षा करें। Do not call any tool or send anything before confirmation."
+        if (geminiLive?.sendText(prompt) == true) lastPromptedNotificationReply = pending
+    }
+
+    private suspend fun handlePendingNotificationReplyConfirmation(spokenText: String): Boolean {
+        val pending = pendingNotificationReply ?: return false
+        if (lastPromptedNotificationReply != pending) return false
+        if (System.currentTimeMillis() - pending.createdAtMs > 90_000L) {
+            pendingNotificationReply = null
+            lastPromptedNotificationReply = null
+            val reply = "Notification reply की पुष्टि का समय समाप्त हो गया। कोई जवाब नहीं भेजा गया।"
+            myraRepo.addChatMessage(reply, isUser = false, source = "local_tool")
+            return true
+        }
+        if (WhatsAppConfirmationPolicy.isNegative(spokenText)) {
+            pendingNotificationReply = null
+            lastPromptedNotificationReply = null
+            val reply = "ठीक है, notification reply रद्द कर दिया। कुछ भी नहीं भेजा गया।"
+            myraRepo.addChatMessage(reply, isUser = false, source = "local_tool")
+            geminiLive?.sendText("Tell the user in Hindi: $reply")
+            return true
+        }
+        if (!WhatsAppConfirmationPolicy.isAffirmative(spokenText)) {
+            myraRepo.addChatMessage("अभी स्पष्ट पुष्टि नहीं मिली। Notification का जवाब नहीं भेजा गया है; हाँ भेज दो या नहीं कहें।", isUser = false, source = "local_tool")
+            return true
+        }
+        pendingNotificationReply = null
+        lastPromptedNotificationReply = null
+        val result = runCatching {
+            toolsExecutor.execute(AppCommand(AppCommand.NOTIFICATION_REPLY, mapOf(
+                "notificationKey" to pending.notificationKey,
+                "message" to pending.message,
+                "taskId" to pending.taskId,
+                "confirmedTaskId" to pending.taskId,
+            )))
+        }.getOrElse { ToolExecutionResult(false, it.message?.take(240) ?: "Notification reply failed.") }
+        val reply = if (result.success) result.message else "जवाब भेजने की पुष्टि नहीं हो सकी: ${result.message}"
+        myraRepo.log(if (result.success) "INFO" else "WARN", "Tool:NOTIFICATION_REPLY", reply)
+        myraRepo.recordActionOutcome(commandType = AppCommand.NOTIFICATION_REPLY, parameterNames = "notificationKey,message", success = result.success, resultSummary = reply)
+        myraRepo.addChatMessage(reply, isUser = false, source = "local_tool")
+        geminiLive?.sendText("Say this exact result briefly in Hindi. Do not claim delivery or read receipt: $reply")
+        return true
     }
 
     private suspend fun stageSocialMessage(command: AppCommand): ToolExecutionResult {
