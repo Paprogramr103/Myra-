@@ -173,6 +173,7 @@ class AndroidToolsExecutor(
             AppCommand.WIFI_SETTINGS -> openWifiPanel()
             AppCommand.BLUETOOTH_SETTINGS -> openBluetoothSettings()
             AppCommand.NAVIGATE_MAPS -> navigateMaps(command.params["destination"].orEmpty())
+            AppCommand.SEARCH_NEARBY -> searchNearbyPlaces(command.params["query"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -1423,6 +1424,28 @@ class AndroidToolsExecutor(
                 )
             }.getOrElse {
                 ToolExecutionResult(false, "Could not open Bluetooth settings: ${it.message}")
+            }
+        }
+    }
+
+    private suspend fun searchNearbyPlaces(rawQuery: String): ToolExecutionResult {
+        val query = rawQuery.trim().take(100)
+        if (query.isBlank()) return ToolExecutionResult(false, "किस जगह या सेवा को आसपास खोजना है?")
+        val uri = Uri.parse("geo:0,0?q=${Uri.encode(query)}")
+        return withContext(Dispatchers.Main) {
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(context.packageManager) == null) {
+                ToolExecutionResult(false, "इस फोन में कोई compatible Maps app नहीं मिला। Nearby search नहीं खोली गई।")
+            } else {
+                runCatching {
+                    context.startActivity(intent)
+                    ToolExecutionResult(
+                        true,
+                        "'$query' के लिए Maps search खोली गई है। परिणाम Maps के मौजूदा map area और उसकी Location permission पर निर्भर हैं; MYRA ने किसी दुकान, दूरी या खुले होने की पुष्टि नहीं की है।",
+                    )
+                }.getOrElse {
+                    ToolExecutionResult(false, "Nearby Maps search नहीं खुल सकी: ${it.message}")
+                }
             }
         }
     }
