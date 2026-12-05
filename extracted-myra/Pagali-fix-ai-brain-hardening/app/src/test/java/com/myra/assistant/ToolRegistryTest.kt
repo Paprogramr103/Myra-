@@ -76,6 +76,14 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `validates and maps read-only contact lookup`() {
+        assertNotNull(ToolRegistry.validationError("lookup_contact", JSONObject()))
+        assertNotNull(ToolRegistry.validationError("lookup_contact", JSONObject().put("target", "x".repeat(81))))
+        assertEquals(AppCommand.LOOKUP_CONTACT, ToolRegistry.toAppCommand("lookup_contact", JSONObject().put("target", "Raj"))?.type)
+        assertEquals("Raj", ToolRegistry.toAppCommand("lookup_contact", JSONObject().put("target", "Raj"))?.params?.get("target"))
+    }
+
+    @Test
     fun `maps explicit incoming call answer and reject actions without extra arguments`() {
         assertNull(ToolRegistry.validationError("answer_incoming_call", JSONObject()))
         assertNull(ToolRegistry.validationError("reject_incoming_call", JSONObject()))
