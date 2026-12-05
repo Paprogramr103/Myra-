@@ -52,6 +52,10 @@ class PcCompanionService : Service() {
     }
 
     override fun onDestroy() {
+        // The embedded TLS listener belongs to this foreground service. Always close it
+        // when Android or the user stops the service so the socket cannot outlive its
+        // notification/lifecycle owner.
+        runCatching { (application as MyraApplication).pcCompanionServer.stop() }
         MyraServiceNotifications.markInactive(this, "pc_companion")
         isRunning = false
         super.onDestroy()
