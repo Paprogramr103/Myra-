@@ -76,6 +76,12 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `maps read-only missed call history tool`() {
+        assertNull(ToolRegistry.validationError("read_missed_calls", JSONObject()))
+        assertEquals(AppCommand.READ_MISSED_CALLS, ToolRegistry.toAppCommand("read_missed_calls", JSONObject())?.type)
+    }
+
+    @Test
     fun `maps read-only battery status tool`() {
         assertNull(ToolRegistry.validationError("get_battery", JSONObject()))
         assertEquals(AppCommand.DEVICE_STATUS, ToolRegistry.toAppCommand("get_battery", JSONObject())?.type)
