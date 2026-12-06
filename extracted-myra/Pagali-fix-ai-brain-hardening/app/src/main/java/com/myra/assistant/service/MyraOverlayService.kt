@@ -32,6 +32,7 @@ class MyraOverlayService : Service() {
     private var overlayView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var powerReceiver: PowerButtonReceiver? = null
+    private var currentOrbState: OrbState = OrbState.IDLE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -70,10 +71,16 @@ class MyraOverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        if (intent?.action == ACTION_HIDE_OVERLAY) {
-            removeOverlayView()
-        } else {
-            showOverlayView()
+        when (intent?.action) {
+            ACTION_SET_STATE -> {
+                currentOrbState = intent.getStringExtra(EXTRA_ORB_STATE)
+                    ?.let { runCatching { OrbState.valueOf(it) }.getOrNull() }
+                    ?: currentOrbState
+                overlayView?.findViewById<OrbAnimationView>(R.id.overlayOrbView)
+                    ?.setOrbState(currentOrbState)
+            }
+            ACTION_HIDE_OVERLAY -> removeOverlayView()
+            else -> showOverlayView()
         }
         return START_STICKY
     }
@@ -85,7 +92,7 @@ class MyraOverlayService : Service() {
 
         val view = LayoutInflater.from(this).inflate(R.layout.overlay_orb, null)
         val orb = view.findViewById<OrbAnimationView>(R.id.overlayOrbView)
-        orb.setOrbState(OrbState.IDLE)
+        orb.setOrbState(currentOrbState)
 
         val closeBtn = view.findViewById<ImageButton>(R.id.overlayCloseBtn)
         closeBtn.setOnClickListener {
@@ -204,6 +211,8 @@ class MyraOverlayService : Service() {
         const val NOTIF_ID = 2001
         const val ACTION_SHOW_OVERLAY = "com.myra.SHOW_OVERLAY"
         const val ACTION_HIDE_OVERLAY = "com.myra.HIDE_OVERLAY"
+        const val ACTION_SET_STATE = "com.myra.SET_ORB_STATE"
+        const val EXTRA_ORB_STATE = "orb_state"
         const val EXTRA_FROM_OVERLAY = "FROM_OVERLAY"
 
         @Volatile
