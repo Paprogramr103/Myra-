@@ -205,10 +205,10 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "automate_app_screen",
-            description = "Multi-step foreground-app automation for installed third-party apps. Use inspect first, then perform one exact visible action at a time and inspect again until the user's safe task is complete. Supported actions: inspect, click (exact unique visible safe control), toggle (exact unique switch with enabled), type (user-provided text only into a focused non-password safe field), scroll (up/down), and back. Never stop after merely opening the requested app when the user asked for a task inside it. Never type or inspect banking/payment apps, passwords, OTPs, PINs, CVV, or authentication screens. Refuse ambiguous controls and destructive, financial, calling, sending, posting, purchasing, or sharing actions unless the dedicated safe flow and required explicit confirmation are used. Cannot bypass app permissions, paywalls, captchas, or Android security. Verify every action and report blockers honestly.",
+            description = "Multi-step foreground-app automation for installed third-party apps. Use inspect first, then perform one exact visible action at a time and inspect again until the user's safe task is complete. Supported actions: open_settings (requires target_app), inspect, click (exact unique visible safe control), toggle (exact unique switch with enabled), type (user-provided text only into a focused non-password safe field), scroll (up/down), and back. Never stop after merely opening the requested app when the user asked for a task inside it. Never type or inspect banking/payment apps, passwords, OTPs, PINs, CVV, or authentication screens. Refuse ambiguous controls and destructive, financial, calling, sending, posting, purchasing, or sharing actions unless the dedicated safe flow and required explicit confirmation are used. Cannot bypass app permissions, paywalls, captchas, or Android security. Verify every action and report blockers honestly.",
             commandType = AppCommand.AUTOMATE_APP_SCREEN,
             parameters = mapOf(
-                "action" to ("STRING" to "inspect, click, toggle, type, scroll, or back"),
+                "action" to ("STRING" to "open_settings, inspect, click, toggle, type, scroll, or back"),
                 "target_app" to ("STRING" to "Optional exact installed app name to open and verify before app-specific Settings automation; required for open_settings and app-specific toggle"),
                 "label" to ("STRING" to "Exact visible button or switch label; required for click/toggle"),
                 "enabled" to ("BOOLEAN" to "Required for toggle: true to turn ON, false to turn OFF"),
@@ -556,7 +556,7 @@ object ToolRegistry {
             "automate_app_screen" -> {
                 val action = args.optString("action").lowercase()
                 when (action) {
-                    "inspect", "back" -> Unit
+                    "open_settings", "inspect", "back" -> Unit
                     "click" -> if (args.optString("label").isBlank()) return "click requires the exact visible label."
                     "toggle" -> if (args.optString("label").isBlank() || !args.has("enabled")) return "toggle requires label and enabled."
                     "type" -> if (args.optString("text").isBlank()) return "type requires non-empty user-provided text."
