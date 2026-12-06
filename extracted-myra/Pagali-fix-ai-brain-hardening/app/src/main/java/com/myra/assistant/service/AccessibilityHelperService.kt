@@ -571,6 +571,22 @@ class AccessibilityHelperService : AccessibilityService() {
 
     /** Toggle one uniquely labelled switch and return the observed resulting state. */
     fun setUniqueVisibleAppToggle(label: String, enabled: Boolean): Boolean? {
+        val node = findUniqueVisibleAppToggle(label) ?: return null
+        if (!node.refresh() || !node.isCheckable || !node.isEnabled) return null
+        if (node.isChecked == enabled) return true
+        // true here means only that Android accepted the click. The executor must
+        // wait for the app UI to settle and call readUniqueVisibleAppToggle().
+        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Re-read a uniquely labelled app switch after the UI has had time to update. */
+    fun readUniqueVisibleAppToggle(label: String): Boolean? {
+        val node = findUniqueVisibleAppToggle(label) ?: return null
+        if (!node.refresh() || !node.isCheckable || !node.isVisibleToUser) return null
+        return node.isChecked
+    }
+
+    private fun findUniqueVisibleAppToggle(label: String): AccessibilityNodeInfo? {
         val query = label.trim()
         if (query.isBlank() || query.length > 100) return null
         val root = rootInActiveWindow ?: return null
@@ -591,10 +607,7 @@ class AccessibilityHelperService : AccessibilityService() {
         }
         visit(root, 0)
         if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return null
-        val node = matches.single()
-        if (!node.refresh() || !node.isCheckable || !node.isEnabled) return null
-        if (node.isChecked != enabled && !node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return null
-        return node.isChecked.takeIf { rootInActiveWindow?.packageName?.toString() == foreground }
+        return matches.single()
     }
 
     fun clickOnText(query: String): Boolean {
