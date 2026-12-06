@@ -201,7 +201,7 @@ fun MainDashboardScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
             TopHudBar(
                 uiState = uiState,
@@ -337,9 +337,13 @@ fun MainDashboardScreen(
                 }
             }
             NavigationBar(
-                containerColor = MyraSurface.copy(alpha = 0.98f),
+                containerColor = MyraSurface.copy(alpha = 0.96f),
                 tonalElevation = 0.dp,
-                modifier = Modifier.testTag("myra_bottom_navigation"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.dp, MyraBorderSubtle.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
+                    .testTag("myra_bottom_navigation"),
             ) {
                 val navColors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MyraCyan, selectedTextColor = MyraCyan,
@@ -431,17 +435,31 @@ private fun TopHudBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        MyraSurface.copy(alpha = 0.94f),
+                        MyraPrimeCard.copy(alpha = 0.72f),
+                        MyraSurface.copy(alpha = 0.88f),
+                    ),
+                ),
+            )
+            .border(1.dp, MyraBorderSubtle.copy(alpha = 0.72f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         // Battery and RAM details remain available in Diagnostics.
-        // Center: MYRA + Connection Pill
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Brand and connection status stay together; actions remain on the right.
+        Column(horizontalAlignment = Alignment.Start) {
             Text(
                 text = "MYRA",
-                style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 4.sp),
-                color = MyraCyan,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    letterSpacing = 4.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = MyraTextPrimary,
             )
             Text(
                 text = "YOUR PERSONAL AI COMPANION",
@@ -499,7 +517,7 @@ private fun TopHudBar(
                     color = if (!credentialReady || !isSecureStorageAvailable) MyraAmber else MyraTextHint,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
-                    modifier = Modifier.widthIn(max = 230.dp).padding(top = 3.dp).testTag("setup_status_detail"),
+                    modifier = Modifier.widthIn(max = 210.dp).padding(top = 3.dp).testTag("setup_status_detail"),
                 )
             }
         }
@@ -614,10 +632,17 @@ private fun ChatHistoryList(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MyraSurface.copy(alpha = 0.5f))
-                .border(1.dp, MyraBorderSubtle, RoundedCornerShape(16.dp))
-                .padding(16.dp),
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MyraSurface.copy(alpha = 0.92f),
+                            MyraPrimeCard.copy(alpha = 0.72f),
+                        ),
+                    ),
+                )
+                .border(1.dp, MyraBorderSubtle.copy(alpha = 0.9f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -750,9 +775,10 @@ private fun TextCommandInputBar(
                 focusedTextColor = MyraTextPrimary,
                 unfocusedTextColor = MyraTextPrimary,
             ),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .weight(1f)
+                .heightIn(min = 56.dp)
                 .testTag("text_command_input"),
         )
         IconButton(
