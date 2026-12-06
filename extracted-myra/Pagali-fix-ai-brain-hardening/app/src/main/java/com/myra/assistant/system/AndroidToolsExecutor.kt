@@ -468,7 +468,7 @@ class AndroidToolsExecutor(
         }
         val accessibility = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) {
-            return ToolExecutionResult(false, "WhatsApp chat control के लिए MYRA Accessibility अनुमति चालू करनी होगी।")
+            return ToolExecutionResult(false, "WhatsApp chat control के लिए Android Settings → Accessibility → MYRA → Use service ON करें। यह WhatsApp की अलग permission नहीं है।")
         }
         val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
             context.packageManager.getLaunchIntentForPackage(it) != null
