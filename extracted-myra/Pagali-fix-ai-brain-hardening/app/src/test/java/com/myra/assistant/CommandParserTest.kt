@@ -226,4 +226,20 @@ class CommandParserTest {
         assertNull(CommandParser.parse("Aaj mausam kaisa hai MYRA?"))
         assertNull(CommandParser.parse("Tell me a motivational quote"))
     }
+
+    @Test
+    fun `parses app settings and app switch commands in Hindi and Hinglish`() {
+        val open = CommandParser.parse("Instagram ki settings kholo")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, open?.type)
+        assertEquals("open_settings", open?.params?.get("action"))
+        assertEquals("Instagram", open?.params?.get("target_app"))
+
+        val toggle = CommandParser.parse("Instagram ki settings mein Notifications band karo")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, toggle?.type)
+        assertEquals("toggle", toggle?.params?.get("action"))
+        assertEquals("Instagram", toggle?.params?.get("target_app"))
+        assertEquals("Notifications", toggle?.params?.get("label"))
+        assertEquals("false", toggle?.params?.get("enabled"))
+    }
+
 }
