@@ -101,9 +101,9 @@ object CommandParser {
 
         // 4b. Open an app's own settings page (not Android's app-info page).
         val appSettingsOpen = listOf(
-            Regex("""^(?:open|launch|start)\\s+(.+?)\\s+(?:app\\s+)?settings$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+(?:ki|ke|ka)\\s+(?:app\\s+)?settings?\\s+(?:kholo|open\\s+karo|dikhao)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+(?:की|के|का)\\s+(?:ऐप\\s+)?सेटिंग्स?\\s+(?:खोलो|खोल\\s+दो|दिखाओ)$"""),
+            Regex("""^(?:open|launch|start)\s+(.+?)\s+(?:app\s+)?settings$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+(?:ki|ke|ka)\s+(?:app\s+)?settings?\s+(?:kholo|open\s+karo|dikhao)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+(?:की|के|का)\s+(?:ऐप\s+)?सेटिंग्स?\s+(?:खोलो|खोल\s+दो|दिखाओ)$"""),
         ).firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
         if (!appSettingsOpen.isNullOrBlank() && appSettingsOpen.length <= 80) {
             return AppCommand(AppCommand.AUTOMATE_APP_SCREEN, mapOf(
@@ -115,13 +115,13 @@ object CommandParser {
         // 4c. App-specific settings: launch the named app, open its visible
         // in-app Settings entry, then toggle only one exact visible switch.
         val appTogglePatterns = listOf(
-            Regex("""^(?:open|launch|start)\\s+(.+?)\\s+(?:and|aur)\\s+(?:turn|switch)?\\s*(.+?)\\s+(on|off|chalu|band|चालू|बंद)\\s*(?:karo|kar\\s+do)?$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+(?:ki|ke|ka)\\s+(?:settings?|setting)\\s+(?:mein|me)\\s+(.+?)\\s+(on|off|chalu|band|चालू|बंद)\\s*(?:karo|kar\\s+do)?$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+(?:की|के|का)\\s+सेटिंग्स?\\s+में\\s+(.+?)\\s+(चालू|बंद|ऑन|ऑफ)\\s*(?:करो|कर\\s+दो)?$"""),
-            Regex("""^turn\\s+(.+?)\\s+(on|off)\\s+in\\s+(.+?)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:open|launch|start)\s+(.+?)\s+(?:and|aur)\s+(?:turn|switch)?\s*(.+?)\s+(on|off|chalu|band|चालू|बंद)\s*(?:karo|kar\s+do)?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+(?:ki|ke|ka)\s+(?:settings?|setting)\s+(?:mein|me)\s+(.+?)\s+(on|off|chalu|band|चालू|बंद)\s*(?:karo|kar\s+do)?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+(?:की|के|का)\s+सेटिंग्स?\s+में\s+(.+?)\s+(चालू|बंद|ऑन|ऑफ)\s*(?:करो|कर\s+दो)?$"""),
+            Regex("""^turn\s+(.+?)\s+(on|off)\s+in\s+(.+?)$""", RegexOption.IGNORE_CASE),
         )
         appTogglePatterns.firstNotNullOfOrNull { it.find(text) }?.let { match ->
-            val reverseOrder = match.groupValues.size > 3 && match.groupValues[1].equals("turn", true)
+            val reverseOrder = text.startsWith("turn ", ignoreCase = true)
             val targetApp = if (reverseOrder) match.groupValues[3].trim() else match.groupValues[1].trim()
             val label = if (reverseOrder) match.groupValues[1].removePrefix("turn").trim() else match.groupValues[2].trim()
             val state = (if (reverseOrder) match.groupValues[2] else match.groupValues[3]).lowercase()
