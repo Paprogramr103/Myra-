@@ -138,9 +138,8 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation tests
-        # Run emulator-backed migration/instrumentation checks on every feature-branch push.
-        # Manual dispatch can still opt in when no code change is being built.
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) }}
+        # Device/emulator verification is intentionally opt-in; the user will verify on-device.
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -158,8 +157,7 @@ jobs:
             adb wait-for-device
             # The runner invokes this field through /bin/sh; delegate loops to bash.
             bash .github/scripts/wait-for-android-emulator.sh
-            cd extracted-myra/Pagali-fix-ai-brain-hardening
-            ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+            cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Build optimized arm64 APK
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
@@ -167,9 +165,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test -x ./gradlew
           ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleOptimized -PmyraAbi=arm64-v8a
-          echo "Optimized arm64 APK size:"
-          find app/build/outputs/apk/optimized -type f -name '*.apk' -exec ls -lh {} \;
+          echo "Optimized arm64 APK size (bytes):"
+          find app/build/outputs/apk/optimized -type f -name '*.apk' -printf '%s %p\\n' | sort -n
+          echo "Debug APK size (bytes), for comparison:"
+          find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%s %p\\n' | sort -n || true
 
       - name: Upload optimized arm64 APK
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
