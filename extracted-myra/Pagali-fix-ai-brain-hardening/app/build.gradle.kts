@@ -124,6 +124,8 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   // implementation(libs.logging.interceptor)
   implementation(libs.mlkit.barcode.scanning)
+  // QR image generation is still used by MYRA Connect pairing.
+  implementation(libs.zxing.core)
   // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
