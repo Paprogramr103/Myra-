@@ -46,6 +46,22 @@ class YouTubeResultMatcherTest {
     }
 
     @Test
+    fun moodOnlyRomanticRequestUsesFirstRelevantYouTubeRankedResult() {
+        val labels = listOf(
+            "Trending news today",
+            "Best Hindi Love Songs Collection",
+            "Sad songs playlist",
+        )
+        assertEquals(1, YouTubeResultMatcher.bestMatchIndex("romantic song chalao", labels))
+    }
+
+    @Test
+    fun moodOnlyRequestDoesNotChooseAnUnrelatedResult() {
+        val labels = listOf("Trending news today", "Top workout motivation songs")
+        assertNull(YouTubeResultMatcher.bestMatchIndex("romantic songs", labels))
+    }
+
+    @Test
     fun rejectsBlankOrCommandOnlyQueries() {
         assertNull(YouTubeResultMatcher.bestMatchIndex("YouTube par gaana chalao", listOf("Trending songs")))
         assertNull(YouTubeResultMatcher.bestMatchIndex(" ", listOf("Some song")))

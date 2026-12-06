@@ -76,6 +76,12 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `maps read-only missed call history tool`() {
+        assertNull(ToolRegistry.validationError("read_missed_calls", JSONObject()))
+        assertEquals(AppCommand.READ_MISSED_CALLS, ToolRegistry.toAppCommand("read_missed_calls", JSONObject())?.type)
+    }
+
+    @Test
     fun `maps read-only battery status tool`() {
         assertNull(ToolRegistry.validationError("get_battery", JSONObject()))
         assertEquals(AppCommand.DEVICE_STATUS, ToolRegistry.toAppCommand("get_battery", JSONObject())?.type)
@@ -166,10 +172,22 @@ class ToolRegistryTest {
     }
 
     @Test
-    fun `opens productivity workspace without arguments`() {
+    fun `opens productivity workspace and carries optional spoken file search query`() {
         assertNull(ToolRegistry.validationError("open_productivity_tools", JSONObject()))
-        val command = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject())
-        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, command?.type)
+        val plain = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject())
+        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, plain?.type)
+        assertEquals("", plain?.params?.get("query"))
+
+        val search = ToolRegistry.toAppCommand("open_productivity_tools", JSONObject().put("query", "family photos"))
+        assertEquals(AppCommand.OPEN_PRODUCTIVITY_TOOLS, search?.type)
+        assertEquals("family photos", search?.params?.get("query"))
+    }
+
+    @Test
+    fun `opens Macro Automation without starting or replaying a macro`() {
+        assertNull(ToolRegistry.validationError("open_macro_automation", JSONObject()))
+        val command = ToolRegistry.toAppCommand("open_macro_automation", JSONObject())
+        assertEquals(AppCommand.OPEN_MACRO_AUTOMATION, command?.type)
         assertTrue(command?.params?.isEmpty() == true)
     }
 
@@ -438,6 +456,45 @@ class ToolRegistryTest {
         assertEquals(AppCommand.CREATE_CALENDAR_EVENT, command?.type)
         assertEquals("Doctor appointment", command?.params?.get("title"))
         assertEquals("Clinic", command?.params?.get("location"))
+    }
+
+
+    @Test
+    fun mapsNotificationReplyToConfirmationGatedCommand() {
+        val args = JSONObject().put("target", "Amit").put("message", "I will call you back")
+        assertNull(ToolRegistry.validationError("reply_to_notification", args))
+        val command = ToolRegistry.toAppCommand("reply_to_notification", args)
+        assertEquals(AppCommand.NOTIFICATION_REPLY, command?.type)
+        assertEquals("Amit", command?.params?.get("target"))
+        assertEquals("I will call you back", command?.params?.get("message"))
+    }
+
+
+    @Test
+    fun mapsBrowserControlActionsWithoutExpandingPermissions() {
+        val args = JSONObject().put("action", "open_url").put("url", "https://example.com")
+        assertNull(ToolRegistry.validationError("browser_control", args))
+        val command = ToolRegistry.toAppCommand("browser_control", args)
+        assertEquals(AppCommand.BROWSER_CONTROL, command?.type)
+        assertEquals("open_url", command?.params?.get("action"))
+        assertEquals("https://example.com", command?.params?.get("url"))
+    }
+
+
+    @Test
+    fun `routes app settings target through tool schema validation and command mapping`() {
+        val args = JSONObject().put("action", "open_settings").put("target_app", "Instagram")
+        assertNull(ToolRegistry.validationError("automate_app_screen", args))
+        val command = ToolRegistry.toAppCommand("automate_app_screen", args)
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, command?.type)
+        assertEquals("open_settings", command?.params?.get("action"))
+        assertEquals("Instagram", command?.params?.get("target_app"))
+    }
+
+    @Test
+    fun `requires target app for open settings and bounds app name`() {
+        assertNotNull(ToolRegistry.validationError("automate_app_screen", JSONObject().put("action", "open_settings")))
+        assertNotNull(ToolRegistry.validationError("automate_app_screen", JSONObject().put("action", "open_settings").put("target_app", "x".repeat(81))))
     }
 
 }

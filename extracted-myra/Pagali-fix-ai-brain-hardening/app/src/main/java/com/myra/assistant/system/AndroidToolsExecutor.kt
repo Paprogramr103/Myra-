@@ -26,6 +26,7 @@ import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.CalendarContract
+import android.provider.CallLog
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -77,6 +78,7 @@ class AndroidToolsExecutor(
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
             AppCommand.LOOKUP_CONTACT -> lookupContact(command.params["target"].orEmpty())
+            AppCommand.READ_MISSED_CALLS -> readMissedCalls()
             AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
             AppCommand.ANSWER_CALL -> acceptRingingCall()
             AppCommand.REJECT_INCOMING_CALL -> rejectCall()
@@ -161,6 +163,24 @@ class AndroidToolsExecutor(
             }
             AppCommand.WHATSAPP_UNREAD -> readWhatsAppUnreadNotifications()
             AppCommand.READ_RECENT_NOTIFICATIONS -> readRecentSafeNotifications(command.params["limit"]?.toIntOrNull() ?: 5)
+            AppCommand.NOTIFICATION_REPLY -> {
+                val taskId = command.params["taskId"].orEmpty()
+                val confirmedTaskId = command.params["confirmedTaskId"].orEmpty()
+                val key = command.params["notificationKey"].orEmpty()
+                val expectedPackage = command.params["expectedPackage"].orEmpty()
+                val expectedTitle = command.params["expectedTitle"].orEmpty()
+                val expectedTimestamp = command.params["expectedTimestamp"]?.toLongOrNull() ?: -1L
+                val message = command.params["message"].orEmpty()
+                if (taskId.isBlank() || taskId != confirmedTaskId) {
+                    ToolExecutionResult(false, "Notification reply blocked: confirmation is not bound to this exact reply.")
+                } else if (expectedPackage.isNotBlank() && expectedTitle.isNotBlank() && expectedTimestamp > 0L &&
+                    MyraNotificationListenerService.sendConfirmedReply(key, expectedPackage, expectedTitle, expectedTimestamp, message)
+                ) {
+                    ToolExecutionResult(true, "Android accepted the reply action for the selected notification. Delivery and read receipt are not verified.")
+                } else {
+                    ToolExecutionResult(false, "The notification is no longer active, its reply action changed, or Android rejected the reply. Nothing was retried.")
+                }
+            }
             AppCommand.WHATSAPP_CHAT_ACTION -> manageWhatsAppChat(command.params["target"].orEmpty(), command.params["action"].orEmpty(), command.params["limit"]?.toIntOrNull() ?: 3)
             AppCommand.WHATSAPP_CALL -> openWhatsApp(
                 target = command.params["target"].orEmpty(),
@@ -186,8 +206,10 @@ class AndroidToolsExecutor(
                 command.params["enabled"],
                 command.params["text"].orEmpty(),
                 command.params["direction"].orEmpty(),
+                command.params["target_app"].orEmpty(),
             )
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
+            AppCommand.BROWSER_CONTROL -> browserControl(command.params["action"].orEmpty(), command.params["url"].orEmpty())
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
             AppCommand.GET_LATEST_NEWS -> webResearch.news(command.params["topic"].orEmpty()).toToolExecutionResult()
@@ -223,7 +245,11 @@ class AndroidToolsExecutor(
             AppCommand.SET_ALARM -> setAlarm(command.params["hour"]?.toIntOrNull() ?: -1, command.params["minute"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.SET_TIMER -> setTimer(command.params["duration_seconds"]?.toIntOrNull() ?: -1, command.params["label"].orEmpty())
             AppCommand.COPY_TO_CLIPBOARD -> copyToClipboard(command.params["text"].orEmpty())
-            AppCommand.OPEN_PRODUCTIVITY_TOOLS -> ToolExecutionResult(true, "MYRA Productivity workspace खोल रहा हूँ।", navigateRoute = "productivity")
+            AppCommand.OPEN_MACRO_AUTOMATION -> ToolExecutionResult(true, "MYRA Macro Automation स्क्रीन खोल रही हूँ। कोई macro अपने-आप शुरू नहीं होगा।", navigateRoute = "macros")
+            AppCommand.OPEN_PRODUCTIVITY_TOOLS -> {
+                val query = command.params["query"].orEmpty().trim().take(120)
+                ToolExecutionResult(true, if (query.isBlank()) "MYRA Productivity workspace खोल रहा हूँ।" else "MYRA Productivity में '$query' नाम की फ़ाइल खोजने के लिए चुना हुआ storage scan दिखा रही हूँ।", navigateRoute = if (query.isBlank()) "productivity" else "productivity|${Uri.encode(query)}")
+            }
             AppCommand.OPEN_GPS_MONITOR -> ToolExecutionResult(true, "MYRA GPS Monitoring स्क्रीन खोल रही हूँ। ट्रैकिंग आपकी अनुमति और Start बटन के बाद ही शुरू होगी।", navigateRoute = "gps")
             AppCommand.CREATE_MISSION -> {
                 val title = command.params["title"].orEmpty().trim()
@@ -443,7 +469,7 @@ class AndroidToolsExecutor(
         }
         val accessibility = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) {
-            return ToolExecutionResult(false, "WhatsApp chat control के लिए MYRA Accessibility अनुमति चालू करनी होगी।")
+            return ToolExecutionResult(false, "WhatsApp chat control के लिए Android Settings → Accessibility → MYRA → Use service ON करें। यह WhatsApp की अलग permission नहीं है।")
         }
         val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
             context.packageManager.getLaunchIntentForPackage(it) != null
@@ -771,6 +797,40 @@ class AndroidToolsExecutor(
         val contact = primes.getOrNull(index)
             ?: return ToolExecutionResult(false, "Prime Contact #${index + 1} does not exist.")
         return launchSmsDraft(contact.name, contact.number, message)
+    }
+
+    private fun readMissedCalls(): ToolExecutionResult {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(false, "Missed-call history permission is not granted. Open MYRA → Settings → Permissions and grant ‘Missed call history’ only if you want MYRA to read it. No call history was accessed.")
+        }
+        val projection = arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE)
+        val rows = runCatching {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                projection,
+                "${CallLog.Calls.TYPE} = ?",
+                arrayOf(CallLog.Calls.MISSED_TYPE.toString()),
+                "${CallLog.Calls.DATE} DESC",
+            )?.use { cursor ->
+                buildList {
+                    val nameIndex = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                    val numberIndex = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                    val dateIndex = cursor.getColumnIndex(CallLog.Calls.DATE)
+                    while (cursor.moveToNext() && size < 5) {
+                        val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty().trim() else ""
+                        val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty().filter { it.isDigit() } else ""
+                        val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                        val masked = if (number.length >= 4) "•••• ${number.takeLast(4)}" else "number hidden"
+                        val time = if (date > 0L) java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(date)) else "time unavailable"
+                        add("${name.ifBlank { "Unknown caller" }} ($masked), $time")
+                    }
+                }
+            }.orEmpty()
+        }.getOrElse {
+            return ToolExecutionResult(false, "Android could not provide missed-call history. Check the Call Log permission in MYRA settings. No call or message was made.")
+        }
+        if (rows.isEmpty()) return ToolExecutionResult(true, "No missed incoming cellular calls were found in the available call history.")
+        return ToolExecutionResult(true, "Latest missed calls (up to 5; phone numbers masked):\n" + rows.joinToString("\n"))
     }
 
     private fun lookupContact(target: String): ToolExecutionResult {
@@ -1178,19 +1238,215 @@ class AndroidToolsExecutor(
      * Generic foreground-app automation. Only inspect, uniquely-labelled safe clicks,
      * and uniquely-labelled switch toggles are supported. No coordinate guessing.
      */
+    private suspend fun browserControl(action: String, rawUrl: String): ToolExecutionResult {
+        val normalized = action.trim().lowercase(Locale.ROOT)
+        if (normalized == "open_url") {
+            val uri = runCatching { android.net.Uri.parse(rawUrl.trim()) }.getOrNull()
+                ?: return ToolExecutionResult(false, "सही HTTPS URL दीजिए।")
+            if (!uri.scheme.equals("https", true) || uri.host.isNullOrBlank() || uri.userInfo != null) {
+                return ToolExecutionResult(false, "सुरक्षा के लिए केवल पूरा HTTPS URL खोला जाएगा; HTTP, credentials और invalid URLs ब्लॉक हैं।")
+            }
+            val opened = runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+            return if (opened) ToolExecutionResult(true, "HTTPS URL Android के चुने हुए browser में खोला गया। Page content या login state नहीं पढ़ी गई।")
+            else ToolExecutionResult(false, "इस HTTPS URL को browser में नहीं खोला जा सका।")
+        }
+        val service = AccessibilityHelperService.instance
+            ?: return ToolExecutionResult(false, "Browser controls के लिए MYRA Accessibility Service सक्रिय होनी चाहिए।")
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा चालू करें।")
+        }
+        val browserPackages = setOf(
+            "com.android.chrome", "org.mozilla.firefox", "com.microsoft.emmx",
+            "com.brave.browser", "com.sec.android.app.sbrowser", "com.opera.browser",
+            "com.opera.mini.native", "com.duckduckgo.mobile.android", "com.vivaldi.browser",
+        )
+        val foreground = withContext(Dispatchers.Main) { service.currentForegroundPackage() }
+        if (foreground == null || foreground !in browserPackages) {
+            return ToolExecutionResult(false, "किसी supported browser को पहले foreground में खोलें। MYRA ने दूसरी app पर control नहीं किया।")
+        }
+        return when (normalized) {
+            "inspect" -> {
+                val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                if (snapshot.isNullOrBlank()) ToolExecutionResult(false, "Browser की visible screen पढ़ी नहीं जा सकी।")
+                else ToolExecutionResult(true, snapshot)
+            }
+            "back" -> {
+                val moved = withContext(Dispatchers.Main) { service.goBack() }
+                if (moved) ToolExecutionResult(true, "Browser में एक कदम Back हुआ।")
+                else ToolExecutionResult(false, "Browser Back action उपलब्ध नहीं हुआ।")
+            }
+            "scroll_up", "scroll_down" -> {
+                val moved = withContext(Dispatchers.Main) {
+                    if (normalized == "scroll_up") service.scrollUp() else service.scrollDown()
+                }
+                if (moved) ToolExecutionResult(true, "Browser page scroll हुआ।")
+                else ToolExecutionResult(false, "Browser page में scrollable क्षेत्र नहीं मिला।")
+            }
+            "refresh" -> {
+                val labels = listOf("Reload", "Refresh", "Reload page", "पुनः लोड करें", "रीफ़्रेश")
+                var tapped = false
+                for (label in labels) {
+                    if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(label) }) {
+                        tapped = true
+                        break
+                    }
+                }
+                if (tapped) ToolExecutionResult(true, "Browser का visible Reload/Refresh control सक्रिय किया गया। Page load पूरा हुआ या नहीं, यह अलग से verify नहीं हुआ।")
+                else ToolExecutionResult(false, "एक unique visible Reload/Refresh control नहीं मिला; कोई अनुमानित tap नहीं किया गया।")
+            }
+            else -> ToolExecutionResult(false, "Supported browser actions: open_url, inspect, back, scroll_up, scroll_down, refresh.")
+        }
+    }
+
+    private fun resolveAppPackageForAutomation(rawName: String): String? {
+        val query = rawName.trim().lowercase(Locale.ROOT)
+        if (query.isBlank()) return null
+        val pm = context.packageManager
+        val known = KNOWN_APP_PACKAGES.entries.firstOrNull { (name, _) ->
+            query == name || query == "$name app"
+        }?.value
+        if (known != null && pm.getLaunchIntentForPackage(known) != null) return known
+
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(launcherIntent, 0)
+        }
+        val matches = activities.filter { info ->
+            val label = info.loadLabel(pm).toString().trim().lowercase(Locale.ROOT)
+            label == query || label == "$query app"
+        }.distinctBy { it.activityInfo.packageName }
+        return matches.singleOrNull()?.activityInfo?.packageName
+    }
+
     private suspend fun automateAppScreen(
         action: String,
         label: String,
         enabledRaw: String?,
         text: String,
         direction: String,
+        targetApp: String = "",
     ): ToolExecutionResult {
         if (!AccessibilityHelperService.isEnabled(context)) {
             return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
         }
         val service = AccessibilityHelperService.instance
             ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
-        return when (action.trim().lowercase(Locale.ROOT)) {
+
+        val normalizedAction = action.trim().lowercase(Locale.ROOT)
+        if (targetApp.isBlank()) {
+            val currentPackage = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
+            if (service.isFinancialOrPaymentAppForAutomation(currentPackage)) {
+                return ToolExecutionResult(false, "बैंकिंग/पेमेंट ऐप की स्क्रीन और सेटिंग्स पर MYRA automation सुरक्षा के लिए बंद है। कोई कार्रवाई नहीं की गई।")
+            }
+        }
+        if (targetApp.isNotBlank()) {
+            val expectedPackage = resolveAppPackageForAutomation(targetApp)
+                ?: return ToolExecutionResult(false, "'$targetApp' का एक स्पष्ट installed app match नहीं मिला। कोई ऐप नहीं खोला गया।")
+            if (service.isFinancialOrPaymentAppForAutomation(expectedPackage)) {
+                return ToolExecutionResult(false, "बैंकिंग/पेमेंट ऐप की स्क्रीन और सेटिंग्स पर MYRA automation सुरक्षा के लिए बंद है। कोई कार्रवाई नहीं की गई।")
+            }
+            val launchResult = openApp(targetApp)
+            if (!launchResult.success) return launchResult
+            var foreground = ""
+            for (attempt in 0 until 12) {
+                delay(200L)
+                foreground = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
+                if (foreground == expectedPackage) break
+            }
+            if (foreground != expectedPackage) {
+                return ToolExecutionResult(false, "'$targetApp' को foreground में verify नहीं किया जा सका। किसी दूसरे ऐप की setting नहीं बदली गई।")
+            }
+        }
+
+        // A screen changing is not proof that Settings opened. Require both the
+        // same target app to remain foreground and a settings-specific heading/label.
+        fun isVerifiedAppSettingsScreen(snapshot: String?): Boolean {
+            val visible = snapshot.orEmpty().lowercase(Locale.ROOT)
+            if (visible.isBlank()) return false
+            return listOf(
+                "settings", "settings & privacy", "settings and privacy",
+                "privacy", "preferences", "app settings",
+                "सेटिंग", "गोपनीयता", "प्राइवेसी",
+            ).any { visible.contains(it) }
+        }
+
+        if (normalizedAction == "open_settings" || (normalizedAction == "toggle" && targetApp.isNotBlank())) {
+            val beforeSettings = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+            val settingsLabels = listOf(
+                "Settings and privacy", "Settings & privacy", "Settings", "App settings",
+                "Account settings", "Preferences", "Privacy and security",
+                "सेटिंग्स और प्राइवेसी", "सेटिंग और गोपनीयता", "सेटिंग्स और गोपनीयता",
+                "गोपनीयता और सुरक्षा", "सेटिंग्स", "सेटिंग",
+            )
+            var settingsOpened = false
+            for (candidate in settingsLabels) {
+                if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(candidate) }) {
+                    delay(700L)
+                    val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                    val stillInTargetApp = withContext(Dispatchers.Main) {
+                        service.currentForegroundPackage().orEmpty()
+                    }
+                    if (stillInTargetApp.isNotBlank() &&
+                        stillInTargetApp != "com.android.settings" &&
+                        isVerifiedAppSettingsScreen(after) && after != beforeSettings
+                    ) {
+                        settingsOpened = true
+                        break
+                    }
+                }
+            }
+            if (!settingsOpened) {
+                val menuLabels = listOf(
+                    "More", "More options", "Menu", "Options", "Profile", "Your profile", "You",
+                    "अधिक", "मेन्यू", "प्रोफ़ाइल",
+                )
+                for (menu in menuLabels) {
+                    if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(menu) }) {
+                        delay(450L)
+                        for (candidate in settingsLabels) {
+                            val before = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                            if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(candidate) }) {
+                                delay(700L)
+                                val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                                val stillInTargetApp = withContext(Dispatchers.Main) {
+                                    service.currentForegroundPackage().orEmpty()
+                                }
+                                if (stillInTargetApp.isNotBlank() &&
+                                    stillInTargetApp != "com.android.settings" &&
+                                    isVerifiedAppSettingsScreen(after) && after != before
+                                ) {
+                                    settingsOpened = true
+                                    break
+                                }
+                            }
+                        }
+                        if (settingsOpened) break
+                    }
+                }
+            }
+            if (!settingsOpened) {
+                val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
+                return ToolExecutionResult(
+                    false,
+                    "ऐप खुल गया, लेकिन उसकी स्क्रीन पर कोई स्पष्ट Settings/Menu नियंत्रण नहीं मिला। कोई अनुमानित बटन नहीं दबाया गया। स्क्रीन पर दिख रहे विकल्प:\n$current",
+                )
+            }
+            if (normalizedAction == "open_settings") {
+                val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
+                if (!isVerifiedAppSettingsScreen(current)) {
+                    return ToolExecutionResult(false, "ऐप में कोई स्क्रीन खुली, लेकिन Settings की पहचान स्पष्ट नहीं हुई। इसे सफल नहीं मान रहा हूँ; कोई switch नहीं बदला गया।\n$current")
+                }
+                return ToolExecutionResult(true, "ऐप की Settings स्क्रीन के संकेत पढ़कर verify किए गए:\n$current")
+            }
+        }
+
+        return when (normalizedAction) {
             "inspect" -> {
                 val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
                 if (snapshot.isNullOrBlank()) ToolExecutionResult(false, "कोई समर्थित foreground ऐप स्क्रीन नहीं मिली।")
@@ -1204,7 +1460,7 @@ class AndroidToolsExecutor(
                 if (!tapped) return ToolExecutionResult(false, "इस label का एक unique और सुरक्षित clickable control नहीं मिला; कोई अनुमानित क्लिक नहीं किया गया।")
                 delay(650L)
                 val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
-                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\\n" + after)
+                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\n" + after)
                 else ToolExecutionResult(false, "क्लिक स्वीकार हुआ, लेकिन स्क्रीन में सत्यापित बदलाव नहीं दिखा। इसे पूरा हुआ नहीं मान रहा हूँ और दोबारा क्लिक नहीं करूँगा।")
             }
             "toggle" -> {
@@ -1212,9 +1468,15 @@ class AndroidToolsExecutor(
                     return ToolExecutionResult(false, "toggle के लिए exact switch label और enabled=true/false दोनों जरूरी हैं।")
                 }
                 val desired = enabledRaw == "true"
-                val actual = withContext(Dispatchers.Main) { service.setUniqueVisibleAppToggle(label, desired) }
-                if (actual == desired) ToolExecutionResult(true, "ऐप का '$label' switch " + if (desired) "ON" else "OFF" + " verify हो गया।")
-                else ToolExecutionResult(false, "इस ऐप में '$label' नाम का एक unique switch नहीं मिला या उसकी नई स्थिति verify नहीं हुई। कोई अनुमानित क्लिक नहीं किया गया।")
+                val clickAccepted = withContext(Dispatchers.Main) { service.setUniqueVisibleAppToggle(label, desired) }
+                if (clickAccepted != true) {
+                    ToolExecutionResult(false, "इस ऐप में '$label' का एक unique, readable switch नहीं मिला या Android ने क्लिक स्वीकार नहीं किया। कोई अनुमानित क्लिक नहीं किया गया।")
+                } else {
+                    delay(500L)
+                    val actual = withContext(Dispatchers.Main) { service.readUniqueVisibleAppToggle(label) }
+                    if (actual == desired) ToolExecutionResult(true, "ऐप का '$label' switch " + if (desired) "ON" else "OFF" + " हो गया है; नई स्थिति दोबारा पढ़कर verify की गई।")
+                    else ToolExecutionResult(false, "Switch पर क्लिक स्वीकार हुआ, लेकिन नई स्थिति verify नहीं हुई। MYRA इसे सफल नहीं बताएगी और दोबारा क्लिक नहीं करेगी।")
+                }
             }
             "type" -> {
                 if (text.isBlank()) return ToolExecutionResult(false, "सर्च या फ़ील्ड में डालने के लिए टेक्स्ट नहीं मिला।")

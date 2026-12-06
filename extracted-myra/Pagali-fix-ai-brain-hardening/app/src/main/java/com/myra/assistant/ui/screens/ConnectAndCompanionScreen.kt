@@ -125,7 +125,7 @@ fun ConnectAndCompanionScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Column {
                                     Text("PC COMPANION SERVER", style = MaterialTheme.typography.titleMedium, color = MyraTextPrimary)
-                                    Text("LAN HTTP + WebSocket • PIN Auth • No TLS", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+                                    Text("LAN HTTPS + WSS • TLS 1.2/1.3 • PIN Auth", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
                                 }
                             }
                             Switch(
@@ -139,17 +139,27 @@ fun ConnectAndCompanionScreen(
                         if (pcState.isRunning) {
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Open in PC browser: http://${pcState.hostIp}:${pcState.port}",
+                                "Open in PC browser: https://${pcState.hostIp}:${pcState.port}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MyraCyan,
                             )
                             Text(
-                                "WebSocket: ws://${pcState.hostIp}:${pcState.port}/ws",
+                                "WebSocket: wss://${pcState.hostIp}:${pcState.port}/ws",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MyraTextSecondary,
                             )
                             Text(
-                                "Security warning: this connection is not encrypted (HTTP/WS). Use only on a trusted private Wi-Fi network. Anyone able to monitor that network may read traffic. Do not use public Wi-Fi or send sensitive commands.",
+                                "TLS certificate SHA-256: ${pcState.certificateFingerprint.ifBlank { "not available" }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MyraCyan,
+                            )
+                            Text(
+                                "PC browser certificate details में SHA-256 fingerprint को इस फोन के fingerprint से मिलाएँ। Match न हो तो connection स्वीकार न करें।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MyraRed,
+                            )
+                            Text(
+                                "TLS encrypts the connection, but this is a self-signed certificate. Do NOT bypass the browser warning merely because the PIN is correct. Before accepting any certificate exception, inspect the certificate on the PC and compare its SHA-256 fingerprint character-for-character with the fingerprint shown in MYRA on this phone. If the PC browser/OS does not let you verify that fingerprint, cancel and do not connect. Only after an exact match, accept the certificate on your own trusted PC, reload this page, then pair with the one-time PIN over a private Wi-Fi network.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MyraRed,
                             )
@@ -170,7 +180,7 @@ fun ConnectAndCompanionScreen(
 
                             val qrBitmap = remember(pcState.hostIp, pcState.port, pcState.pairingPin) {
                                 PairingCrypto.generateQrBitmap(
-                                    "http://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
+                                    "https://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
                                     280,
                                 )
                             }

@@ -42,6 +42,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
     var recording by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroRecording() == true) }
     var playbackActive by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroPlaybackActive() == true) }
     var pendingReplay by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Macros are saved privately on this device and restored when MYRA Accessibility reconnects.") }
     val accessibilityEnabled = AccessibilityHelperService.isEnabled(context)
 
@@ -60,18 +61,39 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
         }
     }
 
+    if (pendingDelete != null) {
+        val deleteName = pendingDelete.orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete saved macro?") },
+            text = { Text("“$deleteName” will be permanently removed from this device. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val removed = AccessibilityHelperService.instance?.removeMacro(deleteName) == true
+                    pendingDelete = null
+                    status = if (removed) "Deleted $deleteName" else "Could not delete $deleteName. Reconnect MYRA Accessibility and try again."
+                    refresh()
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+
     if (pendingReplay != null) {
+        val replayName = pendingReplay.orEmpty()
+        val previewSteps = AccessibilityHelperService.instance?.previewMacroSteps(replayName).orEmpty()
         AlertDialog(
             onDismissRequest = { pendingReplay = null },
             title = { Text("Run this macro?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("MYRA will open the recorded app and replay up to 30 recorded steps. Review this exact list before continuing.")
-                    val steps = AccessibilityHelperService.instance?.previewMacroSteps(pendingReplay.orEmpty()).orEmpty()
-                    if (steps.isEmpty()) {
-                        Text("No preview is available. Playback is not started.")
+                    if (previewSteps.isEmpty()) {
+                        Text("No preview is available. Playback is disabled.")
                     } else {
-                        steps.forEachIndexed { index, step ->
+                        previewSteps.forEachIndexed { index, step ->
                             Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -79,13 +101,27 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val name = pendingReplay
-                    pendingReplay = null
-                    val started = name?.let { AccessibilityHelperService.instance?.launchAndReplayMacro(it) } == true
-                    status = if (started) "Opening the target app. Playback starts only after MYRA verifies the foreground app." else "Could not start playback. Check Accessibility permission and the target app."
-                    refresh()
-                }) { Text("Confirm and run") }
+                TextButton(
+                    enabled = previewSteps.isNotEmpty(),
+                    onClick = {
+                        // Re-fetch the preview immediately before playback: the macro or
+                        // Accessibility service may have changed while the dialog was open.
+                        val currentService = AccessibilityHelperService.instance
+                        val currentSteps = currentService?.previewMacroSteps(replayName).orEmpty()
+                        val started = if (currentSteps.isNotEmpty()) {
+                            currentService?.launchAndReplayMacro(replayName) == true
+                        } else {
+                            false
+                        }
+                        pendingReplay = null
+                        status = when {
+                            currentSteps.isEmpty() -> "Macro preview is no longer available. Playback was blocked."
+                            started -> "Opening the target app. Playback starts only after MYRA verifies the foreground app."
+                            else -> "Could not start playback. Check Accessibility permission and the target app."
+                        }
+                        refresh()
+                    },
+                ) { Text("Confirm and run") }
             },
             dismissButton = { TextButton(onClick = { pendingReplay = null }) { Text("Cancel") } },
         )
@@ -166,11 +202,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                         ) {
                             Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             TextButton(onClick = { pendingReplay = name }) { Text("Run") }
-                            TextButton(onClick = {
-                                AccessibilityHelperService.instance?.removeMacro(name)
-                                status = "Deleted $name"
-                                refresh()
-                            }) { Text("Delete") }
+                            TextButton(onClick = { pendingDelete = name }) { Text("Delete") }
                         }
                     }
                 }

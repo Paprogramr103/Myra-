@@ -11,8 +11,19 @@ import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.net.InetAddress
 import java.net.URI
-import java.net.ServerSocket
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.math.BigInteger
+import javax.security.auth.x500.X500Principal
+import javax.net.ssl.KeyManagerFactory
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import java.net.Socket
+import java.net.ServerSocket
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
@@ -29,6 +40,7 @@ data class PcCompanionState(
     val pairingPin: String = "",
     val authenticatedClients: List<String> = emptyList(),
     val lastMessage: String = "",
+    val certificateFingerprint: String = "",
 )
 
 /**
@@ -40,6 +52,8 @@ class PcCompanionServer(
     private val onCommandFromPc: (clientName: String, commandText: String) -> Unit,
     private val onClientAuthenticated: (clientName: String, remoteHost: String) -> Unit,
     private val onStatusLog: (String, String) -> Unit,
+    /** Test-only transport injection; production always uses the TLS server socket. */
+    private val testServerSocketFactory: ((Int, InetAddress) -> ServerSocket)? = null,
 ) {
     private val running = AtomicBoolean(false)
     private val serverGeneration = AtomicLong(0L)
@@ -83,7 +97,7 @@ class PcCompanionServer(
             try {
                 val ip = PairingCrypto.getLocalWifiIpAddress()
                 val bindAddress = runCatching { InetAddress.getByName(ip) }.getOrElse { InetAddress.getLoopbackAddress() }
-                localServer = ServerSocket(port, 50, bindAddress)
+                localServer = testServerSocketFactory?.invoke(port, bindAddress) ?: createTlsServerSocket(port, bindAddress)
                 synchronized(serverLifecycleLock) {
                     // stop() may run while the socket is being created. Never publish a
                     // listener for a generation that has already been cancelled.
@@ -97,9 +111,10 @@ class PcCompanionServer(
                         hostIp = ip,
                         port = localServer!!.localPort,
                         pairingPin = currentPin,
+                        certificateFingerprint = if (localServer is SSLServerSocket) readTlsCertificateFingerprint() else "",
                     )
                 }
-                onStatusLog("INFO", "PC Companion listening at http://$ip:${localServer!!.localPort} (ws://$ip:${localServer!!.localPort}/ws)")
+                onStatusLog("INFO", "PC Companion TLS server listening at https://$ip:${localServer!!.localPort} (wss://$ip:${localServer!!.localPort}/ws)")
 
                 while (running.get() && serverGeneration.get() == generation && !localServer!!.isClosed) {
                     val socket = localServer!!.accept()
@@ -172,6 +187,7 @@ class PcCompanionServer(
     private fun handleSocket(socket: Socket) {
         val remoteIp = socket.inetAddress.hostAddress.orEmpty()
         try {
+            if (socket is SSLSocket) socket.startHandshake()
             socket.soTimeout = CLIENT_READ_TIMEOUT_MS
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())
@@ -487,6 +503,37 @@ class PcCompanionServer(
         }
     }
 
+    private fun readTlsCertificateFingerprint(): String = runCatching {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val certificate = keyStore.getCertificate(TLS_KEY_ALIAS) ?: return@runCatching "Unavailable"
+        MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+            .joinToString(":") { byte -> "%02X".format(byte) }
+    }.getOrDefault("Unavailable")
+
+    private fun createTlsServerSocket(port: Int, bindAddress: InetAddress): SSLServerSocket {
+        val alias = TLS_KEY_ALIAS
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (!keyStore.containsAlias(alias)) {
+            val now = System.currentTimeMillis()
+            val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore")
+            generator.initialize(
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                    .setCertificateSubject(X500Principal("CN=MYRA PC Companion"))
+                    .setCertificateSerialNumber(BigInteger.ONE)
+                    .setCertificateNotBefore(java.util.Date(now - 60_000L))
+                    .setCertificateNotAfter(java.util.Date(now + 10L * 365L * 24L * 60L * 60L * 1000L))
+                    .setDigests(KeyProperties.DIGEST_SHA256)
+                    .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                    .build(),
+            )
+            generator.generateKeyPair()
+        }
+        val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, null) }
+        val context = SSLContext.getInstance("TLS").apply { init(keyManagers.keyManagers, null, SecureRandom()) }
+        return (context.serverSocketFactory.createServerSocket(port, 50, bindAddress) as SSLServerSocket).apply {
+            enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+        }
+    }
     private fun buildDashboardHtml(host: String, port: Int): String = """
         <!DOCTYPE html>
         <html>
@@ -505,7 +552,7 @@ class PcCompanionServer(
         <body>
           <div class="card">
             <h1>MYRA PC COMPANION</h1>
-            <div style="color:#999">Connected endpoint: ws://$host:$port/ws (local network only; use trusted Wi-Fi; OTP forwarding blocked)</div>
+            <div style="color:#999">Connected endpoint: wss://$host:$port/ws (TLS encrypted; use trusted Wi-Fi; OTP forwarding blocked)</div>
           </div>
           <div class="card">
             <input id="name" placeholder="PC Name" value="My PC"/>
@@ -528,7 +575,7 @@ class PcCompanionServer(
               d.scrollTop=d.scrollHeight;
             }
             function pair(){
-              ws=new WebSocket('ws://'+location.host+'/ws');
+              ws=new WebSocket('wss://'+location.host+'/ws');
               ws.onopen=()=>{ws.send(JSON.stringify({type:'auth',pin:document.getElementById('pin').value,clientName:document.getElementById('name').value}));};
               ws.onmessage=(e)=>{const j=JSON.parse(e.data);log('['+j.type+'] '+JSON.stringify(j));if(j.type==='auth_ok')document.getElementById('status').textContent='Authenticated';};
               ws.onclose=()=>{document.getElementById('status').textContent='Disconnected';};
@@ -543,6 +590,7 @@ class PcCompanionServer(
     """.trimIndent()
 
     companion object {
+        private const val TLS_KEY_ALIAS = "myra_pc_companion_tls"
         private const val MAX_PIN_ATTEMPTS = 5
         private const val LOCKOUT_MS = 60_000L
         private const val CLIENT_READ_TIMEOUT_MS = 10_000

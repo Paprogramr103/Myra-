@@ -22,7 +22,7 @@ object ToolRegistry {
     val definitions: List<ToolDefinition> = listOf(
         ToolDefinition(
             name = "search_play_youtube",
-            description = "Play the exact song or video requested. Pass the song title and artist as the search query, excluding voice-command filler such as 'play', 'gana chalao', or 'bajao'. Open YouTube search, use MYRA Accessibility Service to select only a sufficiently matching visible result, then verify the watch page/player and start playback only through an explicit Play control if paused. Never tap an unrelated result or claim playback started without observing a Play/Pause player state.",
+            description = "Play a requested song/video OR recommend one for a mood/genre request such as romantic, sad, devotional, party or relaxing. For an exact title, pass title and artist. For a mood-only request, pass the mood plus optional language (for example 'Hindi romantic songs'); YouTube's relevance-ranked matching result may be selected automatically. Use MYRA Accessibility Service to select a relevant visible result, then verify the watch page/player and start playback only through an explicit Play control if paused. Never tap an unrelated result or claim playback started without observing a Play/Pause player state.",
             commandType = AppCommand.YOUTUBE_SEARCH_PLAY,
             parameters = mapOf("query" to ("STRING" to "Exact song, artist, or video search query")),
             requiredParams = listOf("query"),
@@ -128,6 +128,16 @@ object ToolRegistry {
             parameters = mapOf("limit" to ("STRING" to "Optional maximum number of safe recent notifications, 1 to 10; default 5")),
         ),
         ToolDefinition(
+            name = "reply_to_notification",
+            description = "Prepare a reply to one exact currently active safe notification that exposes exactly one Android RemoteInput reply action. Match target exactly to the notification sender/title or app label. Read the exact app, sender and reply text aloud and wait for one explicit yes/no confirmation. On yes, recheck that the same notification is still active and submit only through its RemoteInput action. Never reply to OTP, password, PIN, CVV, account/card or financial/payment notifications; never invent a reply action or claim delivery/read receipt.",
+            commandType = AppCommand.NOTIFICATION_REPLY,
+            parameters = mapOf(
+                "target" to ("STRING" to "Exact visible notification sender/title or app label"),
+                "message" to ("STRING" to "Exact reply text, maximum 1000 characters"),
+            ),
+            requiredParams = listOf("target", "message"),
+        ),
+        ToolDefinition(
             name = "manage_whatsapp_chat",
             description = "Open or search a WhatsApp chat for one named contact, read only the currently visible messages in that opened chat on explicit request, or request mute/unmute/mark-as-read on the exact visible chat. Use one contact and one action per call. Never send, reply, forward, delete, or change privacy settings. Report when WhatsApp does not expose a verifiable matching control.",
             commandType = AppCommand.WHATSAPP_CHAT_ACTION,
@@ -195,10 +205,11 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "automate_app_screen",
-            description = "Multi-step foreground-app automation for installed third-party apps. Use inspect first, then perform one exact visible action at a time and inspect again until the user's safe task is complete. Supported actions: inspect, click (exact unique visible safe control), toggle (exact unique switch with enabled), type (user-provided text only into a focused non-password safe field), scroll (up/down), and back. Never stop after merely opening the requested app when the user asked for a task inside it. Never type or inspect banking/payment apps, passwords, OTPs, PINs, CVV, or authentication screens. Refuse ambiguous controls and destructive, financial, calling, sending, posting, purchasing, or sharing actions unless the dedicated safe flow and required explicit confirmation are used. Cannot bypass app permissions, paywalls, captchas, or Android security. Verify every action and report blockers honestly.",
+            description = "Multi-step foreground-app automation for installed third-party apps. Use inspect first, then perform one exact visible action at a time and inspect again until the user's safe task is complete. Supported actions: open_settings (requires target_app), inspect, click (exact unique visible safe control), toggle (exact unique switch with enabled), type (user-provided text only into a focused non-password safe field), scroll (up/down), and back. Never stop after merely opening the requested app when the user asked for a task inside it. Never type or inspect banking/payment apps, passwords, OTPs, PINs, CVV, or authentication screens. Refuse ambiguous controls and destructive, financial, calling, sending, posting, purchasing, or sharing actions unless the dedicated safe flow and required explicit confirmation are used. Cannot bypass app permissions, paywalls, captchas, or Android security. Verify every action and report blockers honestly.",
             commandType = AppCommand.AUTOMATE_APP_SCREEN,
             parameters = mapOf(
-                "action" to ("STRING" to "inspect, click, toggle, type, scroll, or back"),
+                "action" to ("STRING" to "open_settings, inspect, click, toggle, type, scroll, or back"),
+                "target_app" to ("STRING" to "Optional exact installed app name to open and verify before app-specific Settings automation; required for open_settings and app-specific toggle"),
                 "label" to ("STRING" to "Exact visible button or switch label; required for click/toggle"),
                 "enabled" to ("BOOLEAN" to "Required for toggle: true to turn ON, false to turn OFF"),
                 "text" to ("STRING" to "Exact user-provided text to enter in a focused safe field; required for type"),
@@ -234,6 +245,16 @@ object ToolRegistry {
             commandType = AppCommand.WEB_SEARCH,
             parameters = mapOf("query" to ("STRING" to "The complete topic or question to search on the internet")),
             requiredParams = listOf("query"),
+        ),
+        ToolDefinition(
+            name = "browser_control",
+            description = "Provide safe controls for a supported foreground Android browser (Chrome, Firefox, Edge, Brave, Samsung Internet, Opera, DuckDuckGo or Vivaldi): inspect visible page labels, go back, scroll up/down, or activate one unique visible Reload/Refresh control. Also open only a user-supplied HTTPS URL. For back/scroll/refresh, require MYRA Accessibility Service and verify the foreground package is an approved browser. Never read hidden page data, passwords, autofill, OTPs or payment details; never clear history/cookies, download files, submit forms, purchase, or change account settings. Report only actions actually accepted by Android/UI.",
+            commandType = AppCommand.BROWSER_CONTROL,
+            parameters = mapOf(
+                "action" to ("STRING" to "One of: open_url, inspect, back, scroll_up, scroll_down, refresh"),
+                "url" to ("STRING" to "Required only for open_url: full HTTPS URL supplied by the user"),
+            ),
+            requiredParams = listOf("action"),
         ),
         ToolDefinition(
             name = "analyze_business_numbers",
@@ -370,10 +391,15 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_productivity_tools",
-            description = "Open MYRA's local productivity workspace for private notes, PDF reading and creation, PowerPoint creation, user-selected file access, safe screen reading, and explicit private screen capture.",
+            description = "Open MYRA Productivity workspace. If the user names a file, pass its exact or distinctive name as query; the user must first select an accessible storage root in Android Picker and run the scan. MYRA then shows matching file names for the user to select. Rename, move and delete still require the user to select the exact file; delete always requires on-screen confirmation. Never claim a file operation happened merely because the workspace opened.",
             commandType = AppCommand.OPEN_PRODUCTIVITY_TOOLS,
-            parameters = emptyMap(),
+            parameters = mapOf("query" to ("STRING" to "Optional file name or distinctive search text requested by the user")),
             requiredParams = emptyList(),
+        ),
+        ToolDefinition(
+            name = "open_macro_automation",
+            description = "Open MYRA Macro Automation to record, review, or manage safe visible UI macros. This only opens the screen; it never starts recording or replays a macro automatically. Every replay remains subject to the on-screen step preview and explicit confirmation.",
+            commandType = AppCommand.OPEN_MACRO_AUTOMATION,
         ),
         ToolDefinition(
             name = "open_email_inbox",
@@ -411,6 +437,11 @@ object ToolRegistry {
                 "delay_minutes" to ("STRING" to "Number of minutes from now, between 1 and 10080"),
             ),
             requiredParams = listOf("title", "delay_minutes"),
+        ),
+        ToolDefinition(
+            name = "read_missed_calls",
+            description = "Read up to the five most recent missed incoming cellular calls from Android call history. This is read-only, requires the user to grant Call Log permission in MYRA Diagnostics, masks phone numbers to the last four digits, and never calls or messages anyone.",
+            commandType = AppCommand.READ_MISSED_CALLS,
         ),
         ToolDefinition(
             name = "get_battery",
@@ -523,14 +554,17 @@ object ToolRegistry {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
             "automate_app_screen" -> {
-                when (args.optString("action").lowercase()) {
-                    "inspect", "back" -> Unit
+                val action = args.optString("action").lowercase()
+                when (action) {
+                    "open_settings", "inspect", "back" -> Unit
                     "click" -> if (args.optString("label").isBlank()) return "click requires the exact visible label."
                     "toggle" -> if (args.optString("label").isBlank() || !args.has("enabled")) return "toggle requires label and enabled."
                     "type" -> if (args.optString("text").isBlank()) return "type requires non-empty user-provided text."
                     "scroll" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) return "scroll direction must be up or down."
                     else -> return "action must be inspect, click, toggle, type, scroll, or back."
                 }
+                if (args.optString("target_app").length > 80) return "target_app is too long."
+                if (action == "open_settings" && args.optString("target_app").isBlank()) return "open_settings requires the exact target_app name."
                 if (args.optString("text").length > 1000) return "type text is too long."
             }
             "set_device_setting" -> if (args.optString("setting").lowercase() !in setOf("location", "wifi", "bluetooth")) {
@@ -642,6 +676,7 @@ object ToolRegistry {
             "send_whatsapp_message" -> AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_whatsapp_unread" -> AppCommand(AppCommand.WHATSAPP_UNREAD)
             "read_recent_notifications" -> AppCommand(AppCommand.READ_RECENT_NOTIFICATIONS, mapOf("limit" to args.optString("limit", "5")))
+            "reply_to_notification" -> AppCommand(AppCommand.NOTIFICATION_REPLY, mapOf("target" to args.getString("target").trim(), "message" to args.getString("message").trim()))
             "manage_whatsapp_chat" -> AppCommand(AppCommand.WHATSAPP_CHAT_ACTION, mapOf("target" to args.getString("target"), "action" to args.getString("action").lowercase(), "limit" to args.optString("limit", "3")))
             "set_flashlight" -> AppCommand(if (args.getBoolean("enabled")) AppCommand.FLASHLIGHT_ON else AppCommand.FLASHLIGHT_OFF)
             "adjust_volume" -> AppCommand(if (args.getString("direction").lowercase() == "down") AppCommand.VOLUME_DOWN else AppCommand.VOLUME_UP)
@@ -650,12 +685,14 @@ object ToolRegistry {
             "search_nearby" -> AppCommand(AppCommand.SEARCH_NEARBY, mapOf("query" to args.getString("query").trim()))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
-            "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS)
+            "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS, mapOf("query" to args.optString("query").take(120)))
+            "open_macro_automation" -> AppCommand(AppCommand.OPEN_MACRO_AUTOMATION)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "automate_app_screen" -> AppCommand(
                 AppCommand.AUTOMATE_APP_SCREEN,
                 buildMap {
                     put("action", args.getString("action").lowercase())
+                    if (args.has("target_app")) put("target_app", args.optString("target_app").trim())
                     if (args.has("label")) put("label", args.optString("label"))
                     if (args.has("enabled")) put("enabled", args.getBoolean("enabled").toString())
                     if (args.has("text")) put("text", args.optString("text"))
@@ -666,6 +703,10 @@ object ToolRegistry {
             "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
             "check_myra_permissions" -> AppCommand(AppCommand.CHECK_MYRA_PERMISSIONS)
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
+            "browser_control" -> AppCommand(AppCommand.BROWSER_CONTROL, buildMap {
+                put("action", args.getString("action").trim().lowercase())
+                if (args.has("url")) put("url", args.optString("url").trim())
+            })
             "analyze_business_numbers" -> AppCommand(
                 AppCommand.BUSINESS_PLAN_ANALYSIS,
                 mapOf(
@@ -706,6 +747,7 @@ object ToolRegistry {
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes"), "repeat" to args.getString("repeat").lowercase()))
+            "read_missed_calls" -> AppCommand(AppCommand.READ_MISSED_CALLS)
             "get_battery" -> AppCommand(AppCommand.DEVICE_STATUS)
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))

@@ -35,7 +35,10 @@ object ReminderScheduler {
         val items = readItems(prefs.getString(ITEMS, "[]"))
         items.put(item)
         if (!prefs.edit().putString(ITEMS, items.toString()).commit()) return false
-        scheduleAlarm(context, id, triggerAt)
+        if (!scheduleAlarm(context, id, triggerAt)) {
+            removeReminder(context, id)
+            return false
+        }
         return true
     }
 
@@ -54,13 +57,23 @@ object ReminderScheduler {
         val items = readItems(prefs.getString(ITEMS, "[]"))
         items.put(item)
         if (!prefs.edit().putString(ITEMS, items.toString()).commit()) return false
-        scheduleAlarm(context, id, triggerAt)
+        if (!scheduleAlarm(context, id, triggerAt)) {
+            removeReminder(context, id)
+            return false
+        }
         return true
     }
 
-    internal fun nextOccurrenceAt(nowMillis: Long, repeatDays: Int): Long? {
-        if (repeatDays !in setOf(1, 7)) return null
-        return nowMillis + repeatDays * 24L * 60L * 60L * 1000L
+    /**
+     * Advances from the previously scheduled time, not from delivery time.
+     * This prevents drift and catches up missed daily/weekly alarms after reboot.
+     */
+    internal fun nextOccurrenceAt(nowMillis: Long, scheduledAtMillis: Long, repeatDays: Int): Long? {
+        if (repeatDays !in setOf(1, 7) || scheduledAtMillis <= 0L) return null
+        val interval = repeatDays * 24L * 60L * 60L * 1000L
+        if (scheduledAtMillis > nowMillis) return scheduledAtMillis
+        val missedIntervals = (nowMillis - scheduledAtMillis) / interval + 1L
+        return scheduledAtMillis + missedIntervals * interval
     }
 
     @Synchronized
@@ -73,9 +86,16 @@ object ReminderScheduler {
             val item = oldItems.optJSONObject(i) ?: continue
             val id = item.optInt("id", 0)
             val at = item.optLong("at", 0L)
-            if (id > 0 && at > now && item.optString("title").isNotBlank()) {
+            val repeatDays = item.optInt("repeat_days", 0)
+            val nextAt = if (repeatDays in setOf(1, 7)) {
+                nextOccurrenceAt(now, at, repeatDays)
+            } else {
+                at.takeIf { it > now }
+            }
+            if (id > 0 && nextAt != null && item.optString("title").isNotBlank()) {
+                item.put("at", nextAt)
                 validItems.put(item)
-                scheduleAlarm(context, id, at)
+                scheduleAlarm(context, id, nextAt)
             }
         }
         prefs.edit().putString(ITEMS, validItems.toString()).apply()
@@ -91,7 +111,7 @@ object ReminderScheduler {
             val item = oldItems.optJSONObject(i) ?: continue
             if (item.optInt("id") == id) {
                 val repeatDays = item.optInt("repeat_days", 0)
-                val nextAt = nextOccurrenceAt(System.currentTimeMillis(), repeatDays)
+                val nextAt = nextOccurrenceAt(System.currentTimeMillis(), item.optLong("at", 0L), repeatDays)
                 if (nextAt != null) {
                     item.put("at", nextAt)
                     remaining.put(item)
@@ -139,7 +159,7 @@ object ReminderScheduler {
         }
     }
 
-    private fun scheduleAlarm(context: Context, id: Int, at: Long) {
+    private fun scheduleAlarm(context: Context, id: Int, at: Long): Boolean = runCatching {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, ReminderAlarmReceiver::class.java)
             .setAction("com.myra.assistant.REMINDER_$id")
@@ -149,6 +169,19 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        true
+    }.getOrDefault(false)
+
+    @Synchronized
+    private fun removeReminder(context: Context, id: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldItems = readItems(prefs.getString(ITEMS, "[]"))
+        val remaining = JSONArray()
+        for (i in 0 until oldItems.length()) {
+            val item = oldItems.optJSONObject(i) ?: continue
+            if (item.optInt("id") != id) remaining.put(item)
+        }
+        prefs.edit().putString(ITEMS, remaining.toString()).apply()
     }
 
     private fun readItems(raw: String?): JSONArray =

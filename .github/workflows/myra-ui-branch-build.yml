@@ -6,14 +6,20 @@ name: MYRA UI branch build
 on:
   # Build and publish the debug APK whenever the completed feature branch changes.
   push:
-    branches: [feature/voice-guardian]
+    branches: [feature/voice-guardian, feature/advanced-safe-tools]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
+      - 'pc-companion/**'
       - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
     inputs:
       run_final_device_verification:
         description: 'Also run the slower Android emulator instrumentation tests'
+        required: false
+        default: false
+        type: boolean
+      build_final_apk:
+        description: 'Build and upload the final APK only after all agreed features are complete and approved'
         required: false
         default: false
         type: boolean
@@ -26,6 +32,22 @@ permissions:
   contents: read
 
 jobs:
+  pc-companion-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install PC client dependency
+        run: python -m pip install -r pc-companion/requirements.txt
+      - name: Check Python syntax and CLI arguments
+        run: |
+          python -m py_compile pc-companion/myra_pc_companion.py
+          python pc-companion/myra_pc_companion.py --help
+
   android-debug:
     runs-on: ubuntu-latest
     steps:
@@ -98,6 +120,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -115,7 +138,7 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation tests
-        # Run only during the explicitly requested final verification.
+        # Device/emulator verification is intentionally opt-in; the user will verify on-device.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
@@ -130,13 +153,31 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 4096 -cores 2 -partition-size 2048
-          script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+          script: |
+            adb wait-for-device
+            # The runner invokes this field through /bin/sh; delegate loops to bash.
+            bash .github/scripts/wait-for-android-emulator.sh
+            cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
-      - name: Upload debug APK
+      - name: Build optimized arm64 APK
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x ./gradlew
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleOptimized -PmyraAbi=arm64-v8a
+          echo "Optimized arm64 APK size (bytes):"
+          find app/build/outputs/apk/optimized -type f -name '*.apk' -printf '%s %p\\n' | sort -n
+          echo "Debug APK size (bytes), for comparison:"
+          find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%s %p\\n' | sort -n || true
+
+      - name: Upload optimized arm64 APK
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         uses: actions/upload-artifact@v7
         with:
-          name: MYRA-ui-preview-debug-apk
-          path: extracted-myra/**/build/outputs/apk/debug/*.apk
+          name: MYRA-size-optimized-arm64-preview
+          path: extracted-myra/**/build/outputs/apk/optimized/**/*.apk
           if-no-files-found: error
           retention-days: 14
 

@@ -59,6 +59,7 @@ fun DiagnosticsAndPermissionsScreen(
     isEncryptedStorage: Boolean,
     onBack: () -> Unit,
     onRequestRuntimePermissions: () -> Unit,
+    onRequestMissedCallPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenNotificationListenerSettings: () -> Unit,
@@ -109,16 +110,21 @@ fun DiagnosticsAndPermissionsScreen(
                         PermissionRow("Contacts · caller lookup", p.contacts)
                         PermissionRow("Phone call", p.phoneCall)
                         PermissionRow("Phone state · incoming calls", p.phoneState)
+                        PermissionRow("Missed call history · read-only", p.callLog)
+                        OutlinedButton(
+                            onClick = onRequestMissedCallPermission,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("request_missed_call_permission_button"),
+                        ) { Text(if (p.callLog) "Missed call history permission granted" else "Allow missed-call history only") }
                         PermissionRow("Answer / reject calls", p.answerCalls)
                         PermissionRow("Camera · torch and barcode", p.camera)
                         PermissionRow("Location · parking", p.location)
                         PermissionRow("Notifications · foreground service", p.notifications)
                         PermissionRow("Floating orb · overlay", p.overlay)
-                        PermissionRow("Accessibility service", p.accessibility)
+                        PermissionRow("Accessibility · WhatsApp call/message control", p.accessibility)
                         PermissionRow("Notification listener · OTP guard", p.notificationListener)
 
                         Text(
-                            "Android 13+ पर बाहर से install किए APK में Restricted Settings लग सकती हैं। App Settings → ⋮ → Allow restricted settings चुनें, फिर Accessibility या Notification Access चालू करें। MYRA इन्हें खुद ON नहीं कर सकती।",
+                            "WhatsApp पर voice call या message चलाने के लिए ऊपर की Accessibility अनुमति ON करें: Android Settings → Accessibility → Installed/Downloaded apps → MYRA → Use service. यह WhatsApp की अलग permission नहीं है। सामान्य SIM call के लिए Phone call permission अलग है। Android 13+ पर बाहर से install किए APK में Restricted Settings लग सकती हैं: App Settings → ⋮ → Allow restricted settings चुनें। MYRA सुरक्षा के कारण यह अनुमति खुद ON नहीं कर सकती।",
                             style = MaterialTheme.typography.bodySmall,
                             color = MyraAmber,
                             modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),

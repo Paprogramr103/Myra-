@@ -75,6 +75,7 @@ class CompanionNetworkAndSecurityTest {
             onCommandFromPc = { name, cmd -> receivedCommands.add(name to cmd) },
             onClientAuthenticated = { name, _ -> authedClients.add(name) },
             onStatusLog = { _, _ -> },
+            testServerSocketFactory = { port, address -> ServerSocket(port, 50, address) },
         )
 
         val okClient = OkHttpClient.Builder()
@@ -179,6 +180,7 @@ class CompanionNetworkAndSecurityTest {
             onCommandFromPc = { _, _ -> },
             onClientAuthenticated = { _, _ -> },
             onStatusLog = { _, _ -> },
+            testServerSocketFactory = { port, address -> ServerSocket(port, 50, address) },
         )
         val okClient = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
         var ws: WebSocket? = null
@@ -453,19 +455,32 @@ class CompanionNetworkAndSecurityTest {
                     val b1 = rawStream.read()
                     val b2 = rawStream.read()
                     if (b1 != -1 && b2 != -1) {
-                        var len = (b2 and 0x7F)
-                        if (len == 126) {
-                            len = ((rawStream.read() shl 8) or rawStream.read())
+                        val payloadMarker = b2 and 0x7F
+                        val payloadLength = when (payloadMarker) {
+                            in 0..125 -> payloadMarker.toLong()
+                            126 -> ((rawStream.read().toLong() shl 8) or rawStream.read().toLong())
+                            127 -> {
+                                var extendedLength = 0L
+                                repeat(8) {
+                                    val next = rawStream.read()
+                                    check(next >= 0) { "Incomplete WebSocket 64-bit payload length" }
+                                    extendedLength = (extendedLength shl 8) or next.toLong()
+                                }
+                                extendedLength
+                            }
+                            else -> error("Invalid WebSocket payload length")
                         }
+                        require(payloadLength <= Int.MAX_VALUE) { "WebSocket test payload is too large" }
                         val mask = ByteArray(4)
-                        rawStream.readNBytes(mask, 0, 4)
-                        val data = ByteArray(len)
+                        require(rawStream.readNBytes(mask, 0, 4) == 4) { "Incomplete WebSocket mask" }
+                        val data = ByteArray(payloadLength.toInt())
                         var off = 0
-                        while (off < len) {
-                            val r = rawStream.read(data, off, len - off)
-                            if (r <= 0) break
-                            off += r
+                        while (off < data.size) {
+                            val count = rawStream.read(data, off, data.size - off)
+                            if (count <= 0) break
+                            off += count
                         }
+                        require(off == data.size) { "Incomplete WebSocket setup frame" }
                         for (i in data.indices) {
                             data[i] = (data[i].toInt() xor mask[i % 4].toInt()).toByte()
                         }
@@ -549,6 +564,7 @@ class CompanionNetworkAndSecurityTest {
             onCommandFromPc = { _, _ -> },
             onClientAuthenticated = { _, _ -> },
             onStatusLog = { _, _ -> },
+            testServerSocketFactory = { port, address -> ServerSocket(port, 50, address) },
         )
         try {
             // Exercise the startup/stop race: stop may happen before the

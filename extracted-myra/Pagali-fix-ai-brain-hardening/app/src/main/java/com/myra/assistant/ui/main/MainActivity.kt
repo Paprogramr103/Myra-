@@ -73,7 +73,7 @@ object RouteConnect
 object RouteGpsMonitoring
 
 @Serializable
-object RouteProductivityTools
+data class RouteProductivityTools(val initialFileQuery: String = "")
 
 @Serializable
 object RouteScanner
@@ -238,13 +238,17 @@ class MainActivity : ComponentActivity() {
                             "camera" -> navController.navigate(RouteCameraVision)
                             "creative" -> navController.navigate(RouteCreativeStudio())
                             else -> {
-                                if (target.startsWith("creative|")) {
+                                if (target.startsWith("productivity|")) {
+                                    val query = android.net.Uri.decode(target.substringAfter("productivity|")).take(120)
+                                    navController.navigate(RouteProductivityTools(initialFileQuery = query))
+                                } else if (target.startsWith("creative|")) {
                                     val parts = target.split("|", limit = 3)
                                     val mode = parts.getOrNull(1)?.takeIf { it in setOf("GREETING", "CREATE", "ENHANCE", "SKETCH") } ?: "SKETCH"
                                     val prompt = android.net.Uri.decode(parts.getOrNull(2).orEmpty())
                                     navController.navigate(RouteCreativeStudio(initialPrompt = prompt, initialMode = mode))
                                 } else when (target) {
-                                    "productivity" -> navController.navigate(RouteProductivityTools)
+                                    "productivity" -> navController.navigate(RouteProductivityTools())
+                                    "macros" -> navController.navigate(RouteMacros)
                                     "gps" -> navController.navigate(RouteGpsMonitoring)
                                     "settings" -> navController.navigate(RouteSettings)
                                     "diagnostics" -> navController.navigate(RouteDiagnostics)
@@ -288,12 +292,13 @@ class MainActivity : ComponentActivity() {
                     composable<RouteGpsMonitoring> {
                         GpsMonitoringScreen(
                             onBack = { navController.popBackStack() },
-                            onOpenProductivity = { navController.navigate(RouteProductivityTools) },
+                            onOpenProductivity = { navController.navigate(RouteProductivityTools()) },
                         )
                     }
 
-                    composable<RouteProductivityTools> {
-                        ProductivityToolsScreen(onBack = { navController.popBackStack() })
+                    composable<RouteProductivityTools> { entry ->
+                        val route = entry.toRoute<RouteProductivityTools>()
+                        ProductivityToolsScreen(onBack = { navController.popBackStack() }, initialFileQuery = route.initialFileQuery)
                     }
 
                     composable<RouteMissions> {
@@ -395,6 +400,14 @@ class MainActivity : ComponentActivity() {
                             isEncryptedStorage = viewModel.isSecureStorageAvailable,
                             onBack = { navController.popBackStack() },
                             onRequestRuntimePermissions = { requestAllRuntimePermissions() },
+                            onRequestMissedCallPermission = {
+                                if (hasPerm(Manifest.permission.READ_CALL_LOG)) {
+                                    Toast.makeText(this@MainActivity, "Missed call history permission is already granted.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    markPermissionsRequested(listOf(Manifest.permission.READ_CALL_LOG))
+                                    permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
+                                }
+                            },
                             onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                             onOpenOverlaySettings = { viewModel.openOverlaySettings() },
                             onOpenNotificationListenerSettings = { viewModel.openNotificationListenerSettings() },

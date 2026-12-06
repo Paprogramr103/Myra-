@@ -210,12 +210,16 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     fun removeMacro(name: String): Boolean {
-        val removed = savedMacros.remove(name) != null
-        if (removed) {
-            persistSavedMacros()
+        val removed = savedMacros.remove(name) ?: return false
+        if (persistSavedMacros()) {
             _macroStatus.value = "Deleted macro: $name"
+            return true
         }
-        return removed
+
+        // Keep memory and disk consistent if the private preferences write fails.
+        savedMacros[name] = removed
+        _macroStatus.value = "Could not delete macro: device storage write failed."
+        return false
     }
 
     fun launchAndReplayMacro(name: String): Boolean {
@@ -331,6 +335,8 @@ class AccessibilityHelperService : AccessibilityService() {
     fun closeCurrentApp(): Boolean {
         return performGlobalAction(GLOBAL_ACTION_HOME)
     }
+
+    fun currentForegroundPackage(): String? = rootInActiveWindow?.packageName?.toString()?.takeIf { it.isNotBlank() }
 
     fun goBack(): Boolean {
         val success = performGlobalAction(GLOBAL_ACTION_BACK)
@@ -519,6 +525,10 @@ class AccessibilityHelperService : AccessibilityService() {
         }
     }
 
+    /** Public guard used by the executor before any third-party app automation. */
+    fun isFinancialOrPaymentAppForAutomation(packageName: String): Boolean =
+        isFinancialOrPaymentPackage(packageName)
+
     /** Deny screen inspection and UI automation for known banking/payment apps. */
     private fun isFinancialOrPaymentPackage(packageName: String): Boolean {
         val p = packageName.lowercase(java.util.Locale.ROOT)
@@ -565,6 +575,22 @@ class AccessibilityHelperService : AccessibilityService() {
 
     /** Toggle one uniquely labelled switch and return the observed resulting state. */
     fun setUniqueVisibleAppToggle(label: String, enabled: Boolean): Boolean? {
+        val node = findUniqueVisibleAppToggle(label) ?: return null
+        if (!node.refresh() || !node.isCheckable || !node.isEnabled) return null
+        if (node.isChecked == enabled) return true
+        // true here means only that Android accepted the click. The executor must
+        // wait for the app UI to settle and call readUniqueVisibleAppToggle().
+        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Re-read a uniquely labelled app switch after the UI has had time to update. */
+    fun readUniqueVisibleAppToggle(label: String): Boolean? {
+        val node = findUniqueVisibleAppToggle(label) ?: return null
+        if (!node.refresh() || !node.isCheckable || !node.isVisibleToUser) return null
+        return node.isChecked
+    }
+
+    private fun findUniqueVisibleAppToggle(label: String): AccessibilityNodeInfo? {
         val query = label.trim()
         if (query.isBlank() || query.length > 100) return null
         val root = rootInActiveWindow ?: return null
@@ -585,10 +611,7 @@ class AccessibilityHelperService : AccessibilityService() {
         }
         visit(root, 0)
         if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return null
-        val node = matches.single()
-        if (!node.refresh() || !node.isCheckable || !node.isEnabled) return null
-        if (node.isChecked != enabled && !node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return null
-        return node.isChecked.takeIf { rootInActiveWindow?.packageName?.toString() == foreground }
+        return matches.single()
     }
 
     fun clickOnText(query: String): Boolean {
