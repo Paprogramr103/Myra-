@@ -40,7 +40,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -127,7 +128,6 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
   // implementation(libs.retrofit)
-  implementation(libs.zxing.core)
   // Offline Hindi speech recognition for native wake phrase matching.
   implementation("net.java.dev.jna:jna:5.18.1@aar")
   implementation("com.alphacephei:vosk-android:0.3.75@aar")
