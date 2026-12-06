@@ -201,6 +201,13 @@ class CommandParserTest {
         assertEquals("notifications", toggle?.params?.get("label"))
         assertEquals("false", toggle?.params?.get("enabled"))
 
+        val appLocation = CommandParser.parse("Instagram ki settings mein location off karo")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, appLocation?.type)
+        assertEquals("Instagram", appLocation?.params?.get("target_app"))
+        assertEquals("location", appLocation?.params?.get("label"))
+        assertEquals("false", appLocation?.params?.get("enabled"))
+
+
         val reverseEnglish = CommandParser.parse("turn autoplay off in Spotify")
         assertEquals(AppCommand.AUTOMATE_APP_SCREEN, reverseEnglish?.type)
         assertEquals("Spotify", reverseEnglish?.params?.get("target_app"))
