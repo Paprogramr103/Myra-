@@ -1364,6 +1364,18 @@ class AndroidToolsExecutor(
             }
         }
 
+        // A screen changing is not proof that Settings opened. Require both the
+        // same target app to remain foreground and a settings-specific heading/label.
+        fun isVerifiedAppSettingsScreen(snapshot: String?): Boolean {
+            val visible = snapshot.orEmpty().lowercase(Locale.ROOT)
+            if (visible.isBlank()) return false
+            return listOf(
+                "settings", "settings & privacy", "settings and privacy",
+                "privacy", "preferences", "app settings",
+                "सेटिंग", "गोपनीयता", "प्राइवेसी",
+            ).any { visible.contains(it) }
+        }
+
         if (normalizedAction == "open_settings" || (normalizedAction == "toggle" && targetApp.isNotBlank())) {
             val beforeSettings = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
             val settingsLabels = listOf(
@@ -1377,7 +1389,13 @@ class AndroidToolsExecutor(
                 if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(candidate) }) {
                     delay(700L)
                     val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
-                    if (!after.isNullOrBlank() && after != beforeSettings) {
+                    val stillInTargetApp = withContext(Dispatchers.Main) {
+                        service.currentForegroundPackage().orEmpty()
+                    }
+                    if (stillInTargetApp.isNotBlank() &&
+                        stillInTargetApp != "com.android.settings" &&
+                        isVerifiedAppSettingsScreen(after) && after != beforeSettings
+                    ) {
                         settingsOpened = true
                         break
                     }
@@ -1396,7 +1414,13 @@ class AndroidToolsExecutor(
                             if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(candidate) }) {
                                 delay(700L)
                                 val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
-                                if (!after.isNullOrBlank() && after != before) {
+                                val stillInTargetApp = withContext(Dispatchers.Main) {
+                                    service.currentForegroundPackage().orEmpty()
+                                }
+                                if (stillInTargetApp.isNotBlank() &&
+                                    stillInTargetApp != "com.android.settings" &&
+                                    isVerifiedAppSettingsScreen(after) && after != before
+                                ) {
                                     settingsOpened = true
                                     break
                                 }
@@ -1415,7 +1439,10 @@ class AndroidToolsExecutor(
             }
             if (normalizedAction == "open_settings") {
                 val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
-                return ToolExecutionResult(true, "ऐप की Settings स्क्रीन खुलने के बाद UI बदलाव पढ़ा गया:\n$current")
+                if (!isVerifiedAppSettingsScreen(current)) {
+                    return ToolExecutionResult(false, "ऐप में कोई स्क्रीन खुली, लेकिन Settings की पहचान स्पष्ट नहीं हुई। इसे सफल नहीं मान रहा हूँ; कोई switch नहीं बदला गया।\n$current")
+                }
+                return ToolExecutionResult(true, "ऐप की Settings स्क्रीन के संकेत पढ़कर verify किए गए:\n$current")
             }
         }
 
