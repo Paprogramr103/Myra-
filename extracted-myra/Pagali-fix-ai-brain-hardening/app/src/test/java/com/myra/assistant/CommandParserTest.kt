@@ -186,6 +186,28 @@ class CommandParserTest {
         assertEquals("इंडिया गेट", hindiRoute?.params?.get("destination"))
     }
 
+
+    @Test
+    fun `parses app settings open and verified switch toggle requests`() {
+        val open = CommandParser.parse("Instagram ki settings kholo")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, open?.type)
+        assertEquals("open_settings", open?.params?.get("action"))
+        assertEquals("Instagram", open?.params?.get("target_app"))
+
+        val toggle = CommandParser.parse("Instagram ki settings mein notifications off karo")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, toggle?.type)
+        assertEquals("toggle", toggle?.params?.get("action"))
+        assertEquals("Instagram", toggle?.params?.get("target_app"))
+        assertEquals("notifications", toggle?.params?.get("label"))
+        assertEquals("false", toggle?.params?.get("enabled"))
+
+        val english = CommandParser.parse("open Spotify and turn autoplay off")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, english?.type)
+        assertEquals("Spotify", english?.params?.get("target_app"))
+        assertEquals("autoplay", english?.params?.get("label"))
+        assertEquals("false", english?.params?.get("enabled"))
+    }
+
     @Test
     fun `returns null for normal conversation`() {
         assertNull(CommandParser.parse("Aaj mausam kaisa hai MYRA?"))
