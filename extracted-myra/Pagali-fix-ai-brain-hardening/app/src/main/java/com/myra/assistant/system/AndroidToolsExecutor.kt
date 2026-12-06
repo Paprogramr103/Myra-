@@ -1339,9 +1339,18 @@ class AndroidToolsExecutor(
             ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
 
         val normalizedAction = action.trim().lowercase(Locale.ROOT)
+        if (targetApp.isBlank()) {
+            val currentPackage = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
+            if (service.isFinancialOrPaymentAppForAutomation(currentPackage)) {
+                return ToolExecutionResult(false, "बैंकिंग/पेमेंट ऐप की स्क्रीन और सेटिंग्स पर MYRA automation सुरक्षा के लिए बंद है। कोई कार्रवाई नहीं की गई।")
+            }
+        }
         if (targetApp.isNotBlank()) {
             val expectedPackage = resolveAppPackageForAutomation(targetApp)
                 ?: return ToolExecutionResult(false, "'$targetApp' का एक स्पष्ट installed app match नहीं मिला। कोई ऐप नहीं खोला गया।")
+            if (service.isFinancialOrPaymentAppForAutomation(expectedPackage)) {
+                return ToolExecutionResult(false, "बैंकिंग/पेमेंट ऐप की स्क्रीन और सेटिंग्स पर MYRA automation सुरक्षा के लिए बंद है। कोई कार्रवाई नहीं की गई।")
+            }
             val launchResult = openApp(targetApp)
             if (!launchResult.success) return launchResult
             var foreground = ""
