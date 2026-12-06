@@ -101,121 +101,150 @@ fun MyraOrbCanvas(
     Canvas(modifier = modifier.size(orbSize)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val baseRadius = (minOf(size.width, size.height) * 0.27f) * (pulseScale + smoothAmplitude * 0.30f)
+        val center = Offset(cx, cy)
+        val baseRadius = (minOf(size.width, size.height) * 0.295f) *
+            (pulseScale + smoothAmplitude * 0.16f)
+        val glowRadius = baseRadius * (2.05f + smoothAmplitude * 0.18f)
 
-        // 1. Radial outer glow (1.6x)
-        val glowRadius = baseRadius * (1.65f + smoothAmplitude * 0.35f)
+        // Soft ambient halo: broad and low-contrast, avoiding a neon "sticker" look.
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(primary.copy(alpha = glowAlpha * 0.55f), Color.Transparent),
-                center = Offset(cx, cy),
+                colors = listOf(
+                    primary.copy(alpha = glowAlpha * 0.22f),
+                    secondary.copy(alpha = 0.10f),
+                    Color.Transparent,
+                ),
+                center = center,
                 radius = glowRadius,
             ),
             radius = glowRadius,
-            center = Offset(cx, cy),
+            center = center,
         )
 
-        // 2. Core 3D sphere
+        // Subtle depth shadow beneath the luminous glass sphere.
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(primary, secondary, Color(0xFF160008)),
-                center = Offset(cx - baseRadius * 0.22f, cy - baseRadius * 0.22f),
-                radius = baseRadius * 1.15f,
+                colors = listOf(Color(0xFF020611).copy(alpha = 0.72f), Color.Transparent),
+                center = Offset(cx + baseRadius * 0.12f, cy + baseRadius * 0.52f),
+                radius = baseRadius * 1.35f,
             ),
-            radius = baseRadius,
-            center = Offset(cx, cy),
+            radius = baseRadius * 1.28f,
+            center = Offset(cx + baseRadius * 0.10f, cy + baseRadius * 0.34f),
         )
 
-        // 3. Three rotating dashed rings
-        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), 0f)
-        for (i in 1..3) {
-            val r = baseRadius * (1.12f + i * 0.14f)
-            val dir = if (i % 2 == 0) -1f else 1f
-            val ringColor = if (i % 2 == 0) secondary else primary
-            rotate(degrees = rotationAngle * dir * (0.7f + i * 0.25f), pivot = Offset(cx, cy)) {
-                drawCircle(
-                    color = ringColor.copy(alpha = (0.72f - i * 0.16f).coerceAtLeast(0.2f)),
-                    radius = r,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 2.6f, pathEffect = dashEffect),
-                )
-            }
-        }
+        // Glass-like sphere with a cool, luminous core and deep blue outer edge.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFFF5FCFF).copy(alpha = 0.96f),
+                    0.12f to Color(0xFFBDEEFF).copy(alpha = 0.98f),
+                    0.38f to primary.copy(alpha = 0.98f),
+                    0.72f to secondary.copy(alpha = 0.96f),
+                    1.0f to Color(0xFF07152F),
+                ),
+                center = Offset(cx - baseRadius * 0.30f, cy - baseRadius * 0.34f),
+                radius = baseRadius * 1.28f,
+            ),
+            radius = baseRadius,
+            center = center,
+        )
 
-        // 4. Wave rings (amplitude-reactive sine modulation)
-        val wavePhase = (rotationAngle / 360f) * (2f * Math.PI.toFloat()) *
-            if (orbState == OrbState.SPEAKING) 2f else 1f
-        for (ring in 0..1) {
-            val waveR = baseRadius * (1.06f + ring * 0.15f + smoothAmplitude * 0.2f)
-            val alpha = (0.68f - ring * 0.18f + smoothAmplitude * 0.18f).coerceIn(0.18f, 0.95f)
-            var prev: Offset? = null
-            for (deg in 0..360 step 12) {
-                val rad = Math.toRadians(deg.toDouble()).toFloat()
-                val mod = sin(rad * 6f + wavePhase + ring) * (4f + smoothAmplitude * 24f)
-                val pt = Offset(cx + (waveR + mod) * cos(rad), cy + (waveR + mod) * sin(rad))
-                prev?.let { p ->
-                    drawLine(
-                        color = primary.copy(alpha = alpha),
-                        start = p,
-                        end = pt,
-                        strokeWidth = 2f,
-                    )
-                }
-                prev = pt
-            }
-        }
+        // A restrained inner light bloom gives the sphere volume rather than a flat gradient.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.44f),
+                    Color(0xFFB8F1FF).copy(alpha = 0.18f),
+                    Color.Transparent,
+                ),
+                center = Offset(cx - baseRadius * 0.34f, cy - baseRadius * 0.40f),
+                radius = baseRadius * 0.74f,
+            ),
+            radius = baseRadius * 0.74f,
+            center = Offset(cx - baseRadius * 0.34f, cy - baseRadius * 0.40f),
+        )
 
-        // 5. Thinking arcs
-        if (orbState == OrbState.THINKING) {
-            val tr = baseRadius * 1.28f
-            val topLeft = Offset(cx - tr, cy - tr)
-            val arcSize = Size(tr * 2f, tr * 2f)
+        // Fine glass rim and a quiet lower reflection.
+        drawCircle(
+            color = Color(0xFFDDF8FF).copy(alpha = 0.26f),
+            radius = baseRadius * 0.985f,
+            center = center,
+            style = Stroke(width = 1.1f),
+        )
+        drawArc(
+            color = Color.White.copy(alpha = 0.36f),
+            startAngle = 24f,
+            sweepAngle = 112f,
+            useCenter = false,
+            topLeft = Offset(cx - baseRadius * 0.80f, cy - baseRadius * 0.82f),
+            size = Size(baseRadius * 1.60f, baseRadius * 1.64f),
+            style = Stroke(width = baseRadius * 0.055f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = secondary.copy(alpha = 0.30f),
+            startAngle = 18f,
+            sweepAngle = 144f,
+            useCenter = false,
+            topLeft = Offset(cx - baseRadius * 0.88f, cy - baseRadius * 0.88f),
+            size = Size(baseRadius * 1.76f, baseRadius * 1.76f),
+            style = Stroke(width = 1.4f, cap = StrokeCap.Round),
+        )
+
+        // One delicate orbital trace, animated slowly; no busy dashed-ring cage.
+        val orbitRadius = baseRadius * 1.24f
+        rotate(
+            degrees = rotationAngle * 0.22f,
+            pivot = center,
+        ) {
             drawArc(
-                color = MyraCyan,
-                startAngle = thinkingAngle,
-                sweepAngle = 78f,
+                color = primary.copy(alpha = 0.42f),
+                startAngle = 198f,
+                sweepAngle = 104f,
                 useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = 5f, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = MyraCyan,
-                startAngle = thinkingAngle + 180f,
-                sweepAngle = 78f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = 5f, cap = StrokeCap.Round),
+                topLeft = Offset(cx - orbitRadius, cy - orbitRadius),
+                size = Size(orbitRadius * 2f, orbitRadius * 2f),
+                style = Stroke(width = 1.8f, cap = StrokeCap.Round),
             )
         }
 
-        // 6. Orbiting particles (12 dots when listening or speaking)
+        // Listening and speaking get a few soft particles, not a distracting particle ring.
         if (orbState == OrbState.LISTENING || orbState == OrbState.SPEAKING) {
-            val orbitR = baseRadius * (1.36f + smoothAmplitude * 0.18f)
-            for (p in 0 until 12) {
-                val angle = Math.toRadians((rotationAngle + p * 30f).toDouble())
-                val px = cx + (orbitR * cos(angle)).toFloat()
-                val py = cy + (orbitR * sin(angle)).toFloat()
+            val particleRadius = baseRadius * 1.34f
+            for (p in 0 until 5) {
+                val angle = Math.toRadians((rotationAngle * 0.45f + p * 72f).toDouble())
+                val px = cx + (particleRadius * cos(angle)).toFloat()
+                val py = cy + (particleRadius * sin(angle)).toFloat()
                 drawCircle(
-                    color = (if (p % 2 == 0) primary else secondary).copy(alpha = 0.8f),
-                    radius = 3.2f + smoothAmplitude * 3.2f,
+                    color = (if (p % 2 == 0) Color(0xFFE9FBFF) else secondary)
+                        .copy(alpha = 0.46f + smoothAmplitude * 0.28f),
+                    radius = 1.6f + smoothAmplitude * 1.4f,
                     center = Offset(px, py),
                 )
             }
         }
 
-        // 7. Inner specular highlight
-        val hlCenter = Offset(cx - baseRadius * 0.28f, cy - baseRadius * 0.28f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.42f), Color.Transparent),
-                center = hlCenter,
-                radius = baseRadius * 0.48f,
-            ),
-            radius = baseRadius * 0.48f,
-            center = hlCenter,
-        )
+        // Thinking is indicated by two fine arcs around the glass core.
+        if (orbState == OrbState.THINKING) {
+            val thinkingRadius = baseRadius * 1.18f
+            drawArc(
+                color = MyraCyan.copy(alpha = 0.86f),
+                startAngle = thinkingAngle,
+                sweepAngle = 58f,
+                useCenter = false,
+                topLeft = Offset(cx - thinkingRadius, cy - thinkingRadius),
+                size = Size(thinkingRadius * 2f, thinkingRadius * 2f),
+                style = Stroke(width = 2.4f, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = MyraPurpleSoft.copy(alpha = 0.72f),
+                startAngle = thinkingAngle + 180f,
+                sweepAngle = 42f,
+                useCenter = false,
+                topLeft = Offset(cx - thinkingRadius, cy - thinkingRadius),
+                size = Size(thinkingRadius * 2f, thinkingRadius * 2f),
+                style = Stroke(width = 2.0f, cap = StrokeCap.Round),
+            )
+        }
     }
 }
 
