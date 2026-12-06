@@ -1345,10 +1345,10 @@ class AndroidToolsExecutor(
             val launchResult = openApp(targetApp)
             if (!launchResult.success) return launchResult
             var foreground = ""
-            repeat(12) {
+            for (attempt in 0 until 12) {
                 delay(200L)
                 foreground = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
-                if (foreground == expectedPackage) return@repeat
+                if (foreground == expectedPackage) break
             }
             if (foreground != expectedPackage) {
                 return ToolExecutionResult(false, "'$targetApp' को foreground में verify नहीं किया जा सका। किसी दूसरे ऐप की setting नहीं बदली गई।")
@@ -1358,8 +1358,10 @@ class AndroidToolsExecutor(
         if (normalizedAction == "open_settings" || (normalizedAction == "toggle" && targetApp.isNotBlank())) {
             val beforeSettings = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
             val settingsLabels = listOf(
-                "Settings and privacy", "Settings & privacy", "Settings", "Preferences",
-                "सेटिंग्स और प्राइवेसी", "सेटिंग और गोपनीयता", "सेटिंग्स", "सेटिंग",
+                "Settings and privacy", "Settings & privacy", "Settings", "App settings",
+                "Account settings", "Preferences", "Privacy and security",
+                "सेटिंग्स और प्राइवेसी", "सेटिंग और गोपनीयता", "सेटिंग्स और गोपनीयता",
+                "गोपनीयता और सुरक्षा", "सेटिंग्स", "सेटिंग",
             )
             var settingsOpened = false
             for (candidate in settingsLabels) {
@@ -1373,7 +1375,10 @@ class AndroidToolsExecutor(
                 }
             }
             if (!settingsOpened) {
-                val menuLabels = listOf("More", "More options", "Menu", "Options", "अधिक", "मेन्यू")
+                val menuLabels = listOf(
+                    "More", "More options", "Menu", "Options", "Profile", "Your profile", "You",
+                    "अधिक", "मेन्यू", "प्रोफ़ाइल",
+                )
                 for (menu in menuLabels) {
                     if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(menu) }) {
                         delay(450L)
