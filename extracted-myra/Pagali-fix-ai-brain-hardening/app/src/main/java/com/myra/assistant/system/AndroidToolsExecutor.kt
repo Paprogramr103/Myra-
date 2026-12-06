@@ -206,6 +206,7 @@ class AndroidToolsExecutor(
                 command.params["enabled"],
                 command.params["text"].orEmpty(),
                 command.params["direction"].orEmpty(),
+                command.params["target_app"].orEmpty(),
             )
             AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
             AppCommand.BROWSER_CONTROL -> browserControl(command.params["action"].orEmpty(), command.params["url"].orEmpty())
@@ -1306,13 +1307,80 @@ class AndroidToolsExecutor(
         enabledRaw: String?,
         text: String,
         direction: String,
+        targetApp: String = "",
     ): ToolExecutionResult {
         if (!AccessibilityHelperService.isEnabled(context)) {
             return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
         }
         val service = AccessibilityHelperService.instance
             ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
-        return when (action.trim().lowercase(Locale.ROOT)) {
+
+        val normalizedAction = action.trim().lowercase(Locale.ROOT)
+        if (targetApp.isNotBlank()) {
+            val launchResult = openApp(targetApp)
+            if (!launchResult.success) return launchResult
+            var foreground = ""
+            repeat(12) {
+                delay(200L)
+                foreground = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
+                if (foreground.isNotBlank() && foreground != context.packageName) return@repeat
+            }
+            if (foreground.isBlank() || foreground == context.packageName) {
+                return ToolExecutionResult(false, "'$targetApp' खुलने की पुष्टि नहीं हुई। कोई सेटिंग नहीं बदली गई।")
+            }
+        }
+
+        if (normalizedAction == "open_settings" || (normalizedAction == "toggle" && targetApp.isNotBlank())) {
+            val beforeSettings = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+            val settingsLabels = listOf(
+                "Settings and privacy", "Settings & privacy", "Settings", "Preferences",
+                "सेटिंग्स और प्राइवेसी", "सेटिंग और गोपनीयता", "सेटिंग्स", "सेटिंग",
+            )
+            var settingsOpened = false
+            for (candidate in settingsLabels) {
+                if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(candidate) }) {
+                    delay(700L)
+                    val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                    if (!after.isNullOrBlank() && after != beforeSettings) {
+                        settingsOpened = true
+                        break
+                    }
+                }
+            }
+            if (!settingsOpened) {
+                val menuLabels = listOf("More", "More options", "Menu", "Options", "अधिक", "मेन्यू")
+                for (menu in menuLabels) {
+                    if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(menu) }) {
+                        delay(450L)
+                        for (candidate in settingsLabels) {
+                            val before = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                            if (withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(candidate) }) {
+                                delay(700L)
+                                val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                                if (!after.isNullOrBlank() && after != before) {
+                                    settingsOpened = true
+                                    break
+                                }
+                            }
+                        }
+                        if (settingsOpened) break
+                    }
+                }
+            }
+            if (!settingsOpened) {
+                val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
+                return ToolExecutionResult(
+                    false,
+                    "ऐप खुल गया, लेकिन उसकी स्क्रीन पर कोई स्पष्ट Settings/Menu नियंत्रण नहीं मिला। कोई अनुमानित बटन नहीं दबाया गया। स्क्रीन पर दिख रहे विकल्प:\\n$current",
+                )
+            }
+            if (normalizedAction == "open_settings") {
+                val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
+                return ToolExecutionResult(true, "ऐप की Settings स्क्रीन खुलने के बाद UI बदलाव पढ़ा गया:\\n$current")
+            }
+        }
+
+        return when (normalizedAction) {
             "inspect" -> {
                 val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
                 if (snapshot.isNullOrBlank()) ToolExecutionResult(false, "कोई समर्थित foreground ऐप स्क्रीन नहीं मिली।")
