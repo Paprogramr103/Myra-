@@ -525,6 +525,10 @@ class AccessibilityHelperService : AccessibilityService() {
         }
     }
 
+    /** Public guard used by the executor before any third-party app automation. */
+    fun isFinancialOrPaymentAppForAutomation(packageName: String): Boolean =
+        isFinancialOrPaymentPackage(packageName)
+
     /** Deny screen inspection and UI automation for known banking/payment apps. */
     private fun isFinancialOrPaymentPackage(packageName: String): Boolean {
         val p = packageName.lowercase(java.util.Locale.ROOT)
