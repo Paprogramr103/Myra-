@@ -1371,12 +1371,12 @@ class AndroidToolsExecutor(
                 val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
                 return ToolExecutionResult(
                     false,
-                    "ऐप खुल गया, लेकिन उसकी स्क्रीन पर कोई स्पष्ट Settings/Menu नियंत्रण नहीं मिला। कोई अनुमानित बटन नहीं दबाया गया। स्क्रीन पर दिख रहे विकल्प:\\n$current",
+                    "ऐप खुल गया, लेकिन उसकी स्क्रीन पर कोई स्पष्ट Settings/Menu नियंत्रण नहीं मिला। कोई अनुमानित बटन नहीं दबाया गया। स्क्रीन पर दिख रहे विकल्प:\n$current",
                 )
             }
             if (normalizedAction == "open_settings") {
                 val current = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }.orEmpty()
-                return ToolExecutionResult(true, "ऐप की Settings स्क्रीन खुलने के बाद UI बदलाव पढ़ा गया:\\n$current")
+                return ToolExecutionResult(true, "ऐप की Settings स्क्रीन खुलने के बाद UI बदलाव पढ़ा गया:\n$current")
             }
         }
 
@@ -1394,7 +1394,7 @@ class AndroidToolsExecutor(
                 if (!tapped) return ToolExecutionResult(false, "इस label का एक unique और सुरक्षित clickable control नहीं मिला; कोई अनुमानित क्लिक नहीं किया गया।")
                 delay(650L)
                 val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
-                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\\n" + after)
+                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\n" + after)
                 else ToolExecutionResult(false, "क्लिक स्वीकार हुआ, लेकिन स्क्रीन में सत्यापित बदलाव नहीं दिखा। इसे पूरा हुआ नहीं मान रहा हूँ और दोबारा क्लिक नहीं करूँगा।")
             }
             "toggle" -> {
