@@ -1301,6 +1301,29 @@ class AndroidToolsExecutor(
         }
     }
 
+    private fun resolveAppPackageForAutomation(rawName: String): String? {
+        val query = rawName.trim().lowercase(Locale.ROOT)
+        if (query.isBlank()) return null
+        val pm = context.packageManager
+        val known = KNOWN_APP_PACKAGES.entries.firstOrNull { (name, _) ->
+            query == name || query == "$name app"
+        }?.value
+        if (known != null && pm.getLaunchIntentForPackage(known) != null) return known
+
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(launcherIntent, 0)
+        }
+        val matches = activities.filter { info ->
+            val label = info.loadLabel(pm).toString().trim().lowercase(Locale.ROOT)
+            label == query || label == "$query app"
+        }.distinctBy { it.activityInfo.packageName }
+        return matches.singleOrNull()?.activityInfo?.packageName
+    }
+
     private suspend fun automateAppScreen(
         action: String,
         label: String,
@@ -1317,16 +1340,18 @@ class AndroidToolsExecutor(
 
         val normalizedAction = action.trim().lowercase(Locale.ROOT)
         if (targetApp.isNotBlank()) {
+            val expectedPackage = resolveAppPackageForAutomation(targetApp)
+                ?: return ToolExecutionResult(false, "'$targetApp' का एक स्पष्ट installed app match नहीं मिला। कोई ऐप नहीं खोला गया।")
             val launchResult = openApp(targetApp)
             if (!launchResult.success) return launchResult
             var foreground = ""
             repeat(12) {
                 delay(200L)
                 foreground = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
-                if (foreground.isNotBlank() && foreground != context.packageName) return@repeat
+                if (foreground == expectedPackage) return@repeat
             }
-            if (foreground.isBlank() || foreground == context.packageName) {
-                return ToolExecutionResult(false, "'$targetApp' खुलने की पुष्टि नहीं हुई। कोई सेटिंग नहीं बदली गई।")
+            if (foreground != expectedPackage) {
+                return ToolExecutionResult(false, "'$targetApp' को foreground में verify नहीं किया जा सका। किसी दूसरे ऐप की setting नहीं बदली गई।")
             }
         }
 
