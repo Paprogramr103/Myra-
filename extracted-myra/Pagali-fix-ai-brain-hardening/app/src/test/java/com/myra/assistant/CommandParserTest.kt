@@ -201,6 +201,12 @@ class CommandParserTest {
         assertEquals("notifications", toggle?.params?.get("label"))
         assertEquals("false", toggle?.params?.get("enabled"))
 
+        val reverseEnglish = CommandParser.parse("turn autoplay off in Spotify")
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, reverseEnglish?.type)
+        assertEquals("Spotify", reverseEnglish?.params?.get("target_app"))
+        assertEquals("autoplay", reverseEnglish?.params?.get("label"))
+        assertEquals("false", reverseEnglish?.params?.get("enabled"))
+
         val english = CommandParser.parse("open Spotify and turn autoplay off")
         assertEquals(AppCommand.AUTOMATE_APP_SCREEN, english?.type)
         assertEquals("Spotify", english?.params?.get("target_app"))
