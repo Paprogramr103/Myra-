@@ -155,37 +155,28 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 4096 -cores 2 -partition-size 2048
           script: |
-            set -euo pipefail
             adb wait-for-device
-            echo "Waiting for Android framework and Package Manager to become ready..."
-            ready=false
-            for attempt in $(seq 1 60); do
-              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
-              package_service="$(adb shell service check package 2>/dev/null || true)"
-              if [ "$boot_completed" = "1" ] && echo "$package_service" | grep -q "found"; then
-                if adb shell cmd package list packages >/dev/null 2>&1; then
-                  ready=true
-                  break
-                fi
-              fi
-              echo "Emulator framework not ready yet (attempt $attempt/60)."
-              sleep 5
-            done
-            if [ "$ready" != "true" ]; then
-              echo "::error::Android Emulator Package Manager did not become ready; instrumentation tests were not started."
-              adb shell getprop sys.boot_completed || true
-              adb shell service check package || true
-              exit 1
-            fi
+            # The runner invokes this field through /bin/sh; delegate loops to bash.
+            bash .github/scripts/wait-for-android-emulator.sh
             cd extracted-myra/Pagali-fix-ai-brain-hardening
             ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
-      - name: Upload debug APK
+      - name: Build optimized arm64 APK
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleOptimized -PmyraAbi=arm64-v8a
+          echo "Optimized arm64 APK size:"
+          find app/build/outputs/apk/optimized -type f -name '*.apk' -exec ls -lh {} \;
+
+      - name: Upload optimized arm64 APK
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         uses: actions/upload-artifact@v7
         with:
-          name: MYRA-ui-preview-debug-apk
-          path: extracted-myra/**/build/outputs/apk/debug/*.apk
+          name: MYRA-size-optimized-arm64-preview
+          path: extracted-myra/**/build/outputs/apk/optimized/**/*.apk
           if-no-files-found: error
           retention-days: 14
 
