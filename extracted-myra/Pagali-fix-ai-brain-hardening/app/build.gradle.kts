@@ -17,7 +17,11 @@ android {
     versionName = "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    // Optional per-device APK build; normal builds remain universal for emulator tests.\n    providers.gradleProperty("myraAbi").orNull?.takeIf { it.isNotBlank() }?.let { abi ->\n      ndk { abiFilters.clear(); abiFilters.add(abi) }\n    }\n  }
+    // Optional per-device APK build; normal builds remain universal for emulator tests.
+    providers.gradleProperty("myraAbi").orNull?.takeIf { it.isNotBlank() }?.let { abi ->
+      ndk { abiFilters.clear(); abiFilters.add(abi) }
+    }
+  }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
