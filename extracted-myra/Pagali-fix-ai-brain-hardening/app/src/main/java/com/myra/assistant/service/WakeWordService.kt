@@ -17,10 +17,13 @@ import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.myra.assistant.R
 import com.myra.assistant.ui.main.MainActivity
+import com.myra.assistant.service.MyraOverlayService
+import com.myra.assistant.model.OrbState
 import java.util.concurrent.atomic.AtomicBoolean
 import java.net.HttpURLConnection
 import java.net.URL
@@ -404,6 +407,15 @@ class WakeWordService : Service() {
     }
 
     private fun onWakePhraseDetected() {
+        // Reuse the user's already-enabled floating Orb; never enable overlays or
+        // request new permissions implicitly when a wake phrase is detected.
+        if (MyraOverlayService.isRunning && Settings.canDrawOverlays(this)) {
+            val orbIntent = Intent(this, MyraOverlayService::class.java).apply {
+                action = MyraOverlayService.ACTION_SET_STATE
+                putExtra(MyraOverlayService.EXTRA_ORB_STATE, OrbState.LISTENING.name)
+            }
+            runCatching { startService(orbIntent) }
+        }
         val powerManager = getSystemService(PowerManager::class.java)
         val keyguardManager = getSystemService(android.app.KeyguardManager::class.java)
         val mayBringAssistantToFront = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
