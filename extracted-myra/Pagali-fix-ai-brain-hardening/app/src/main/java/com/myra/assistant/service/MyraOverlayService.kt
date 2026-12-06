@@ -78,6 +78,13 @@ class MyraOverlayService : Service() {
                     ?: currentOrbState
                 overlayView?.findViewById<OrbAnimationView>(R.id.overlayOrbView)
                     ?.setOrbState(currentOrbState)
+                if (overlayView == null) showOverlayView()
+            }
+            ACTION_SHOW_OVERLAY -> {
+                currentOrbState = intent?.getStringExtra(EXTRA_ORB_STATE)
+                    ?.let { runCatching { OrbState.valueOf(it) }.getOrNull() }
+                    ?: OrbState.LISTENING
+                showOverlayView()
             }
             ACTION_HIDE_OVERLAY -> removeOverlayView()
             else -> showOverlayView()
@@ -106,7 +113,8 @@ class MyraOverlayService : Service() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.CENTER
