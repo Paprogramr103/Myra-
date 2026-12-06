@@ -406,16 +406,54 @@ class WakeWordService : Service() {
         }
     }
 
-    private fun onWakePhraseDetected() {
-        // Reuse the user's already-enabled floating Orb; never enable overlays or
-        // request new permissions implicitly when a wake phrase is detected.
-        if (MyraOverlayService.isRunning && Settings.canDrawOverlays(this)) {
-            val orbIntent = Intent(this, MyraOverlayService::class.java).apply {
-                action = MyraOverlayService.ACTION_SET_STATE
-                putExtra(MyraOverlayService.EXTRA_ORB_STATE, OrbState.LISTENING.name)
+    @Suppress("DEPRECATION")
+    private fun wakeDisplayBriefly() {
+        // A short timed screen wake is used only after the locally detected wake phrase.
+        // The timeout guarantees the display wake lock is released even if overlay setup fails.
+        runCatching {
+            val powerManager = getSystemService(PowerManager::class.java)
+            powerManager.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "MYRA:WakePhraseDisplay",
+            ).apply {
+                setReferenceCounted(false)
+                acquire(SCREEN_WAKE_DURATION_MS)
             }
-            runCatching { startService(orbIntent) }
+        }.onFailure {
+            _statusNote.value = "Wake phrase detected; Android did not allow the display to wake."
         }
+    }
+
+    private fun showWakeOrb() {
+        if (!Settings.canDrawOverlays(this)) {
+            _statusNote.value = "Wake phrase detected. Allow MYRA 'Display over other apps' to show the Orb on the lock screen."
+            updateNotification("Wake phrase detected. Enable MYRA overlay permission to show the Orb.")
+            return
+        }
+        val orbIntent = Intent(this, MyraOverlayService::class.java).apply {
+            action = MyraOverlayService.ACTION_SHOW_OVERLAY
+            putExtra(MyraOverlayService.EXTRA_ORB_STATE, OrbState.LISTENING.name)
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(orbIntent)
+            } else {
+                startService(orbIntent)
+            }
+        }.onFailure {
+            _statusNote.value = "Wake phrase detected, but Android blocked the lock-screen Orb: ${it.message ?: it.javaClass.simpleName}"
+            updateNotification("Wake phrase detected. Tap MYRA notification to continue.")
+        }
+    }
+
+    private fun onWakePhraseDetected() {
+        // Wake the display and create/show the Orb even when the overlay service was
+        // not previously running. Android overlay permission remains user-controlled.
+        wakeDisplayBriefly()
+        showWakeOrb()
+
         val powerManager = getSystemService(PowerManager::class.java)
         val keyguardManager = getSystemService(android.app.KeyguardManager::class.java)
         val mayBringAssistantToFront = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
@@ -424,19 +462,14 @@ class WakeWordService : Service() {
             putExtra(EXTRA_WAKE_TRIGGERED, true)
         }
         if (mayBringAssistantToFront) {
-            _statusNote.value = "Wake phrase detected while phone is unlocked; opening MYRA."
+            _statusNote.value = "Wake phrase detected; opening MYRA."
             updateNotification("Wake phrase detected — opening MYRA.")
             runCatching { startActivity(launch) }
                 .onFailure { _statusNote.value = "Wake phrase detected. Tap the MYRA notification to respond." }
         } else {
-            // Never wake the display or launch an Activity over the lock screen.
-            // If MainActivity is still resident (usual screen-off case), deliver an
-            // in-process trigger so its existing Gemini session can answer in place.
-            _statusNote.value = "Wake phrase detected while screen is off/locked. Activating background voice session."
-            updateNotification("Wake phrase detected. MYRA is activating voice response.")
-            sendBroadcast(
-                Intent(ACTION_WAKE_DETECTED).setPackage(packageName),
-            )
+            _statusNote.value = "Wake phrase detected while screen was off/locked. MYRA Orb is being shown."
+            updateNotification("Wake phrase detected. MYRA Orb is appearing on the lock screen.")
+            sendBroadcast(Intent(ACTION_WAKE_DETECTED).setPackage(packageName))
         }
         getSystemService(NotificationManager::class.java).notify(
             WAKE_ALERT_NOTIF_ID,
@@ -540,6 +573,7 @@ class WakeWordService : Service() {
         private const val MAX_ENGLISH_EXPANDED_BYTES = 120L * 1024L * 1024L
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 1_600
+        private const val SCREEN_WAKE_DURATION_MS = 5_000L
         private const val WAKE_TRIGGER_COOLDOWN_MS = 4_000L
         private const val LISTENER_RETRY_DELAY_MS = 15_000L
         private const val MAX_LISTENER_RETRY_DELAY_MS = 5 * 60_000L
