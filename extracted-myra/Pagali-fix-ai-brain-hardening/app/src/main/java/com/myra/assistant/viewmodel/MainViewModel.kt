@@ -194,6 +194,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             myraRepo.log("WARN", "EdgeLighting", "Could not sync Orb state: ${error.message}")
                         }
                 }
+                if (MyraOverlayService.isRunning) {
+                    val overlayIntent = Intent(app, MyraOverlayService::class.java).apply {
+                        action = MyraOverlayService.ACTION_SET_STATE
+                        putExtra(MyraOverlayService.EXTRA_ORB_STATE, state.name)
+                    }
+                    runCatching { app.startService(overlayIntent) }
+                        .onFailure { error ->
+                            myraRepo.log("WARN", "Overlay", "Could not sync floating Orb state: ${error.message}")
+                        }
+                }
             }
         }
     }
