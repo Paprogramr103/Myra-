@@ -209,6 +209,7 @@ object ToolRegistry {
             commandType = AppCommand.AUTOMATE_APP_SCREEN,
             parameters = mapOf(
                 "action" to ("STRING" to "inspect, click, toggle, type, scroll, or back"),
+                "target_app" to ("STRING" to "Optional exact installed app name to open and verify before app-specific Settings automation; required for open_settings and app-specific toggle"),
                 "label" to ("STRING" to "Exact visible button or switch label; required for click/toggle"),
                 "enabled" to ("BOOLEAN" to "Required for toggle: true to turn ON, false to turn OFF"),
                 "text" to ("STRING" to "Exact user-provided text to enter in a focused safe field; required for type"),
@@ -553,7 +554,8 @@ object ToolRegistry {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
             "automate_app_screen" -> {
-                when (args.optString("action").lowercase()) {
+                val action = args.optString("action").lowercase()
+                when (action) {
                     "inspect", "back" -> Unit
                     "click" -> if (args.optString("label").isBlank()) return "click requires the exact visible label."
                     "toggle" -> if (args.optString("label").isBlank() || !args.has("enabled")) return "toggle requires label and enabled."
@@ -561,6 +563,8 @@ object ToolRegistry {
                     "scroll" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) return "scroll direction must be up or down."
                     else -> return "action must be inspect, click, toggle, type, scroll, or back."
                 }
+                if (args.optString("target_app").length > 80) return "target_app is too long."
+                if (action == "open_settings" && args.optString("target_app").isBlank()) return "open_settings requires the exact target_app name."
                 if (args.optString("text").length > 1000) return "type text is too long."
             }
             "set_device_setting" -> if (args.optString("setting").lowercase() !in setOf("location", "wifi", "bluetooth")) {
@@ -688,6 +692,7 @@ object ToolRegistry {
                 AppCommand.AUTOMATE_APP_SCREEN,
                 buildMap {
                     put("action", args.getString("action").lowercase())
+                    if (args.has("target_app")) put("target_app", args.optString("target_app").trim())
                     if (args.has("label")) put("label", args.optString("label"))
                     if (args.has("enabled")) put("enabled", args.getBoolean("enabled").toString())
                     if (args.has("text")) put("text", args.optString("text"))
