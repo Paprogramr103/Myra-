@@ -138,8 +138,9 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation tests
-        # Run only during the explicitly requested final verification.
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
+        # Run emulator-backed migration/instrumentation checks on every feature-branch push.
+        # Manual dispatch can still opt in when no code change is being built.
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) }}
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
