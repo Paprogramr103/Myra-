@@ -480,4 +480,21 @@ class ToolRegistryTest {
         assertEquals("https://example.com", command?.params?.get("url"))
     }
 
+
+    @Test
+    fun `routes app settings target through tool schema validation and command mapping`() {
+        val args = JSONObject().put("action", "open_settings").put("target_app", "Instagram")
+        assertNull(ToolRegistry.validationError("automate_app_screen", args))
+        val command = ToolRegistry.toAppCommand("automate_app_screen", args)
+        assertEquals(AppCommand.AUTOMATE_APP_SCREEN, command?.type)
+        assertEquals("open_settings", command?.params?.get("action"))
+        assertEquals("Instagram", command?.params?.get("target_app"))
+    }
+
+    @Test
+    fun `requires target app for open settings and bounds app name`() {
+        assertNotNull(ToolRegistry.validationError("automate_app_screen", JSONObject().put("action", "open_settings")))
+        assertNotNull(ToolRegistry.validationError("automate_app_screen", JSONObject().put("action", "open_settings").put("target_app", "x".repeat(81))))
+    }
+
 }
