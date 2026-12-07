@@ -52,13 +52,18 @@ object WhatsAppSelectors {
                 listOf(
                     "Devanagari-Latin; Latin-ASCII",
                     "Any-Latin; Latin-ASCII",
-                    "Any-Latin; NFD; [:Nonspacing Mark:] Remove; NFC",
+                    "Any-Latin",
                 ).forEach { rule ->
                     runCatching {
                         android.icu.text.Transliterator.getInstance(rule).transliterate(rawToken)
                     }.getOrNull()?.let { converted ->
-                        val token = normalize(converted).replace(" ", "")
-                            .replace(Regex("""[\\p{M}]"""), "")
+                        // Strip Unicode combining marks after transliteration so Hindi
+                        // vowel marks/Latin macrons compare consistently (Jyoti == ज्योति).
+                        val asciiComparable = java.text.Normalizer.normalize(
+                            converted,
+                            java.text.Normalizer.Form.NFD,
+                        ).replace(Regex("[\\p{Mn}\\p{Mc}\\p{Me}]"), "")
+                        val token = normalize(asciiComparable).replace(" ", "")
                         if (token.isNotBlank()) variants += token
                     }
                 }
