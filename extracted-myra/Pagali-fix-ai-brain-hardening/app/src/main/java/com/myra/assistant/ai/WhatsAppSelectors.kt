@@ -43,11 +43,74 @@ object WhatsAppSelectors {
     /** Per-token script variants let Hindi speech match Latin-script contacts without
      * weakening full-token matching (for example, Raj must not match Rajesh).
      */
+    /** Deterministic Devanagari transliteration fallback; does not depend on device ICU data. */
+    private fun transliterateDevanagari(value: String): String {
+        val consonants = mapOf(
+            'क' to "k", 'ख' to "kh", 'ग' to "g", 'घ' to "gh", 'ङ' to "ng",
+            'च' to "c", 'छ' to "ch", 'ज' to "j", 'झ' to "jh", 'ञ' to "ny",
+            'ट' to "t", 'ठ' to "th", 'ड' to "d", 'ढ' to "dh", 'ण' to "n",
+            'त' to "t", 'थ' to "th", 'द' to "d", 'ध' to "dh", 'न' to "n",
+            'प' to "p", 'फ' to "ph", 'ब' to "b", 'भ' to "bh", 'म' to "m",
+            'य' to "y", 'र' to "r", 'ल' to "l", 'व' to "v",
+            'श' to "sh", 'ष' to "sh", 'स' to "s", 'ह' to "h",
+            'क़' to "q", 'ख़' to "kh", 'ग़' to "gh", 'ज़' to "z",
+            'ड़' to "r", 'ढ़' to "rh", 'फ़' to "f",
+        )
+        val vowels = mapOf(
+            'अ' to "a", 'आ' to "a", 'इ' to "i", 'ई' to "i",
+            'उ' to "u", 'ऊ' to "u", 'ऋ' to "ri", 'ए' to "e",
+            'ऐ' to "ai", 'ओ' to "o", 'औ' to "au",
+        )
+        val matras = mapOf(
+            'ा' to "a", 'ि' to "i", 'ी' to "i", 'ु' to "u",
+            'ू' to "u", 'ृ' to "ri", 'े' to "e", 'ै' to "ai",
+            'ो' to "o", 'ौ' to "au",
+        )
+        val out = StringBuilder()
+        var i = 0
+        while (i < value.length) {
+            val ch = value[i]
+            when {
+                consonants.containsKey(ch) -> {
+                    out.append(consonants.getValue(ch)).append('a')
+                    if (i + 1 < value.length) {
+                        val next = value[i + 1]
+                        when {
+                            next == '्' -> {
+                                out.setLength(out.length - 1)
+                                i++
+                            }
+                            matras.containsKey(next) -> {
+                                out.setLength(out.length - 1)
+                                out.append(matras.getValue(next))
+                                i++
+                            }
+                            next == '़' -> i++
+                        }
+                    }
+                }
+                vowels.containsKey(ch) -> out.append(vowels.getValue(ch))
+                ch == 'ं' || ch == 'ँ' -> out.append('n')
+                ch == 'ः' -> out.append('h')
+                ch == 'ऽ' -> out.append(' ')
+                ch == '़' || ch == '्' || ch in matras -> Unit
+                else -> out.append(ch)
+            }
+            i++
+        }
+        return out.toString()
+    }
+
     private fun contactTokenVariants(value: String): List<Set<String>> {
         val rawTokens = normalize(value).split(" ")
             .filter { it.isNotBlank() && it !in ignoredContactTokens }
         return rawTokens.map { rawToken ->
             val variants = linkedSetOf(rawToken)
+            val deterministicLatin = transliterateDevanagari(rawToken)
+            if (deterministicLatin != rawToken) {
+                val token = normalize(deterministicLatin).replace(" ", "")
+                if (token.isNotBlank()) variants += token
+            }
             if (android.os.Build.VERSION.SDK_INT >= 24) {
                 // Keep successful transliteration stages independently; an unavailable
                 // ICU transliterator must not discard the Hindi-to-Latin fallback.
