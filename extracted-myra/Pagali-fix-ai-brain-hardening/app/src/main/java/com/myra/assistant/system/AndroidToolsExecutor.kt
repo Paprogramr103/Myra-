@@ -927,6 +927,7 @@ class AndroidToolsExecutor(
     private suspend fun draftSms(target: String, message: String): ToolExecutionResult {
         val clean = target.trim()
         if (clean.isEmpty()) return ToolExecutionResult(false, "Please specify SMS recipient.")
+        if (message.isBlank()) return ToolExecutionResult(false, "किस संपर्क को क्या संदेश भेजना है? संदेश के शब्द बताइए।")
         val resolved = resolvePhoneNumber(clean)
             ?: return ToolExecutionResult(false, "Contact '$clean' not found, ambiguous, or Contacts permission missing. If there are duplicate names, specify the exact phone number.")
         return launchSmsDraft(resolved.first, resolved.second, message)
@@ -1110,18 +1111,18 @@ class AndroidToolsExecutor(
                 if (matchesName(name)) matches += name to number
             }
         }
-        // OEM contact providers can omit partial-name filter results; use a bounded fallback.
+        // OEM providers may omit filtered matches or return a different script.
+        // Compare a bounded phone-contact scan using Devanagari/Latin-normalized names.
         if (matches.isEmpty()) {
-            val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
             context.contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 projection,
-                selection,
-                arrayOf("%${wantedTokens.first()}%"),
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
+                null,
+                null,
+                "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
             )?.use { cursor ->
                 var scanned = 0
-                while (cursor.moveToNext() && scanned++ < 2000) {
+                while (cursor.moveToNext() && scanned++ < 5000) {
                     val name = cursor.getString(0) ?: continue
                     val number = cursor.getString(1) ?: continue
                     if (matchesName(name)) matches += name to number
