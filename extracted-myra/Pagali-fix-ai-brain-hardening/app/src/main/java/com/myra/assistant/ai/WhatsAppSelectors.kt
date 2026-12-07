@@ -49,23 +49,24 @@ object WhatsAppSelectors {
         return rawTokens.map { rawToken ->
             val variants = linkedSetOf(rawToken)
             if (android.os.Build.VERSION.SDK_INT >= 24) {
-                // Keep each successful ICU stage independently: some Android/Robolectric
-                // ICU builds lack one transliterator ID even when another is available.
-                val transliterator = android.icu.text.Transliterator::class.java
-                val latinCandidates = buildList {
-                    runCatching {
-                        add(transliterator.getInstance("Any-Latin").transliterate(rawToken))
-                    }
-                    runCatching {
-                        add(transliterator.getInstance("Devanagari-Latin").transliterate(rawToken))
-                    }
-                }
+                // Keep successful transliteration stages independently; an unavailable
+                // ICU transliterator must not discard the Hindi-to-Latin fallback.
+                val latinCandidates = mutableListOf<String>()
+                runCatching {
+                    android.icu.text.Transliterator.getInstance("Any-Latin")
+                        .transliterate(rawToken)
+                }.onSuccess { latinCandidates.add(it) }
+                runCatching {
+                    android.icu.text.Transliterator.getInstance("Devanagari-Latin")
+                        .transliterate(rawToken)
+                }.onSuccess { latinCandidates.add(it) }
+
                 latinCandidates.forEach { latin ->
-                    // Preserve the intermediate transliteration as a fallback, then add
-                    // an accent-free form so Jyoti and ज्योति compare consistently.
-                    listOf(latin, runCatching {
-                        transliterator.getInstance("Latin-ASCII").transliterate(latin)
-                    }.getOrNull().orEmpty()).forEach { candidate ->
+                    val asciiCandidate = runCatching {
+                        android.icu.text.Transliterator.getInstance("Latin-ASCII")
+                            .transliterate(latin)
+                    }.getOrNull()
+                    listOfNotNull(latin, asciiCandidate).forEach { candidate ->
                         val asciiComparable = java.text.Normalizer.normalize(
                             candidate,
                             java.text.Normalizer.Form.NFD,
