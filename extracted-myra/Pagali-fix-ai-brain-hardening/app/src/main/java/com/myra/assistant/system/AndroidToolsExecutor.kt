@@ -1119,7 +1119,7 @@ class AndroidToolsExecutor(
                 projection,
                 null,
                 null,
-                "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
             )?.use { cursor ->
                 var scanned = 0
                 while (cursor.moveToNext() && scanned++ < 5000) {
