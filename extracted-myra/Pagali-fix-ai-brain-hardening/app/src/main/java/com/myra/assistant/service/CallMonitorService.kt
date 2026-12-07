@@ -160,7 +160,10 @@ class CallMonitorService : Service() {
             buildList {
                 contentResolver.query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    projection,
+                    arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ),
                     null,
                     null,
                     null,
