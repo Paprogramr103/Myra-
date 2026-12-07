@@ -17,7 +17,7 @@ internal object CallDecisionParser {
                 phrase in setOf("no", "nahi", "nahin", "नहीं", "ना") ||
                     listOf(
                         "reject", "decline", "cut", "end call", "hang up",
-                        "nahi uthana", "nahin uthana", "call mat uthao", "phone mat uthao",
+                        "nahi uthana", "nahin uthana", "mat uthao", "call mat uthao", "phone mat uthao",
                         "कॉल काटो", "कॉल काट दो", "फोन काटो", "फोन काट दो",
                         "काटो", "काट दो", "मत उठाओ", "नहीं उठाना", "फोन मत उठाओ"
                     ).any { phrase.contains(it) }
