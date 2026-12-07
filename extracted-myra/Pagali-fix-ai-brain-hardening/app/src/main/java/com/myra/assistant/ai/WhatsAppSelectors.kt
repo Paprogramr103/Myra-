@@ -49,20 +49,30 @@ object WhatsAppSelectors {
         return rawTokens.map { rawToken ->
             val variants = linkedSetOf(rawToken)
             if (android.os.Build.VERSION.SDK_INT >= 24) {
-                // Run the two ICU transliterators separately. Some Android ICU builds
-                // do not reliably resolve compound IDs, while the individual IDs exist.
-                runCatching {
-                    val latin = android.icu.text.Transliterator.getInstance("Any-Latin")
-                        .transliterate(rawToken)
-                    android.icu.text.Transliterator.getInstance("Latin-ASCII")
-                        .transliterate(latin)
-                }.getOrNull()?.let { converted ->
-                    val asciiComparable = java.text.Normalizer.normalize(
-                        converted,
-                        java.text.Normalizer.Form.NFD,
-                    ).replace(Regex("[\\p{Mn}\\p{Mc}\\p{Me}]"), "")
-                    val token = normalize(asciiComparable).replace(" ", "")
-                    if (token.isNotBlank()) variants += token
+                // Keep each successful ICU stage independently: some Android/Robolectric
+                // ICU builds lack one transliterator ID even when another is available.
+                val transliterator = android.icu.text.Transliterator::class.java
+                val latinCandidates = buildList {
+                    runCatching {
+                        add(transliterator.getInstance("Any-Latin").transliterate(rawToken))
+                    }
+                    runCatching {
+                        add(transliterator.getInstance("Devanagari-Latin").transliterate(rawToken))
+                    }
+                }
+                latinCandidates.forEach { latin ->
+                    // Preserve the intermediate transliteration as a fallback, then add
+                    // an accent-free form so Jyoti and ज्योति compare consistently.
+                    listOf(latin, runCatching {
+                        transliterator.getInstance("Latin-ASCII").transliterate(latin)
+                    }.getOrNull().orEmpty()).forEach { candidate ->
+                        val asciiComparable = java.text.Normalizer.normalize(
+                            candidate,
+                            java.text.Normalizer.Form.NFD,
+                        ).replace(Regex("[\\p{Mn}\\p{Mc}\\p{Me}]"), "")
+                        val token = normalize(asciiComparable).replace(" ", "")
+                        if (token.isNotBlank()) variants += token
+                    }
                 }
             }
             variants
