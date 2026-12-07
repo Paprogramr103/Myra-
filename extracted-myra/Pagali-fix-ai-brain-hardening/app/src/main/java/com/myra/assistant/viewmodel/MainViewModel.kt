@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.myra.assistant.MyraApplication
 import com.myra.assistant.ai.AudioEngine
 import com.myra.assistant.ai.CommandParser
+import com.myra.assistant.ai.CallDecisionParser
 import com.myra.assistant.ai.ChatHistoryToolRegistry
 import com.myra.assistant.ai.GeminiLiveClient
 import com.myra.assistant.ai.ToolRegistry
@@ -1277,11 +1278,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun startCallDecisionSpeechRecognizer() {
         if (!_uiState.value.isInCallMode) return
         if (!telemetry.readPermissionSnapshot().microphone) {
-            _toastMessages.tryEmit("Microphone permission is required to answer by voice.")
+            _toastMessages.tryEmit("कॉल पर आवाज़ से जवाब देने के लिए Microphone permission चाहिए।")
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(app)) {
-            _toastMessages.tryEmit("Speech recognition is unavailable; use the on-screen call buttons.")
+            _toastMessages.tryEmit("Voice recognition is unavailable; use the on-screen call buttons.")
             return
         }
 
@@ -1292,24 +1293,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
-                _uiState.value = _uiState.value.copy(statusText = "Bolo: Uthau ya Reject?")
+                _uiState.value = _uiState.value.copy(statusText = "बोलिए: कॉल उठाओ या काट दो")
             }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onError(error: Int) {}
+            override fun onError(error: Int) {
+                if (callSpeechRecognizer === recognizer) {
+                    callSpeechRecognizer = null
+                    runCatching { recognizer.destroy() }
+                    if (_uiState.value.isInCallMode) {
+                        _toastMessages.tryEmit("आवाज़ साफ़ नहीं सुनाई दी। कॉल स्क्रीन के बटन इस्तेमाल करें।")
+                    }
+                }
+            }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onResults(results: Bundle?) {
-                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase().orEmpty()
-                when {
-                    spoken.contains("uthao") || spoken.contains("haan") || spoken.contains("accept") || spoken.contains("pick") -> {
-                        acceptIncomingCall(fromVoiceRecognition = true)
-                    }
-                    spoken.contains("reject") || spoken.contains("nahi") || spoken.contains("mat") || spoken.contains("cut") -> {
-                        rejectIncomingCall(fromVoiceRecognition = true)
+                val candidates = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.toList()
+                    .orEmpty()
+                if (callSpeechRecognizer === recognizer) {
+                    callSpeechRecognizer = null
+                    runCatching { recognizer.destroy() }
+                }
+                when (CallDecisionParser.parse(candidates)) {
+                    CallDecisionParser.Decision.ACCEPT -> acceptIncomingCall(fromVoiceRecognition = true)
+                    CallDecisionParser.Decision.REJECT -> rejectIncomingCall(fromVoiceRecognition = true)
+                    null -> if (_uiState.value.isInCallMode) {
+                        _toastMessages.tryEmit("कृपया साफ़ बोलें: 'उठाओ' या 'काट दो'।")
                     }
                 }
             }
@@ -1317,9 +1331,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            // Hindi is the primary call-control language. Newer recognizers may switch
+            // between Hindi and Indian English while preserving both candidate forms.
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            if (Build.VERSION.SDK_INT >= 34) {
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+                putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", arrayOf("hi-IN", "en-IN"))
+            }
         }
         runCatching { recognizer.startListening(intent) }
+            .onFailure {
+                if (callSpeechRecognizer === recognizer) callSpeechRecognizer = null
+                runCatching { recognizer.destroy() }
+                _toastMessages.tryEmit("Voice recognition start नहीं हो सका। कॉल स्क्रीन के बटन इस्तेमाल करें।")
+            }
     }
 
     fun acceptIncomingCall(fromVoiceRecognition: Boolean = false) {
