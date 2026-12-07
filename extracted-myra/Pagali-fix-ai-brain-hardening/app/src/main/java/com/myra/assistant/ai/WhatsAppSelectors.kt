@@ -39,7 +39,7 @@ object WhatsAppSelectors {
     // Keep actual name tokens strict so a short name never accidentally selects a similar contact.
     private val ignoredContactTokens = setOf(
         "ji", "jee", "mr", "mrs", "ms", "shri", "smt",
-        "bhai", "bhaiya", "bhैया", "brother", "bro", "sir",
+        "bhai", "bhaiya", "bhaiyya", "brother", "bro", "sir",
         "didi", "behen", "sister", "uncle", "aunty", "auntie", "madam",
         "ko", "ka", "ki", "ke", "please",
         "जी", "श्री", "श्रीमती", "भाई", "भैया", "दादा", "दीदी", "बहन",
