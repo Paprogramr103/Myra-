@@ -49,23 +49,20 @@ object WhatsAppSelectors {
         return rawTokens.map { rawToken ->
             val variants = linkedSetOf(rawToken)
             if (android.os.Build.VERSION.SDK_INT >= 24) {
-                listOf(
-                    "Devanagari-Latin; Latin-ASCII",
-                    "Any-Latin; Latin-ASCII",
-                    "Any-Latin",
-                ).forEach { rule ->
-                    runCatching {
-                        android.icu.text.Transliterator.getInstance(rule).transliterate(rawToken)
-                    }.getOrNull()?.let { converted ->
-                        // Strip Unicode combining marks after transliteration so Hindi
-                        // vowel marks/Latin macrons compare consistently (Jyoti == ज्योति).
-                        val asciiComparable = java.text.Normalizer.normalize(
-                            converted,
-                            java.text.Normalizer.Form.NFD,
-                        ).replace(Regex("[\\p{Mn}\\p{Mc}\\p{Me}]"), "")
-                        val token = normalize(asciiComparable).replace(" ", "")
-                        if (token.isNotBlank()) variants += token
-                    }
+                // Run the two ICU transliterators separately. Some Android ICU builds
+                // do not reliably resolve compound IDs, while the individual IDs exist.
+                runCatching {
+                    val latin = android.icu.text.Transliterator.getInstance("Any-Latin")
+                        .transliterate(rawToken)
+                    android.icu.text.Transliterator.getInstance("Latin-ASCII")
+                        .transliterate(latin)
+                }.getOrNull()?.let { converted ->
+                    val asciiComparable = java.text.Normalizer.normalize(
+                        converted,
+                        java.text.Normalizer.Form.NFD,
+                    ).replace(Regex("[\\p{Mn}\\p{Mc}\\p{Me}]"), "")
+                    val token = normalize(asciiComparable).replace(" ", "")
+                    if (token.isNotBlank()) variants += token
                 }
             }
             variants
