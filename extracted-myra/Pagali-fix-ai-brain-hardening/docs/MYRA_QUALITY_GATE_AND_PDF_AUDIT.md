@@ -64,3 +64,24 @@ For every row, record: PDF page/section; implementation file(s); command/intent;
 4. Add/update tests with each change; run regression suite before the next group.
 5. Build once after a stable batch; inspect artifact contents and record checksums.
 6. Perform device tests and update statuses honestly before calling the release ready.
+
+## Initial source audit — 2026-12-07 (evidence-based, not device validation)
+
+The following is a focused first pass over the critical voice/action path. It is intentionally conservative.
+
+| Feature | Initial status | Source evidence / reason | Next verification |
+|---|---|---|---|
+| Outgoing SIM call parsing | PARTIAL | Parser tests cover English, Hindi, Roman Hindi, "Myra call home", and honorific examples. Executor resolves a single contact and launches ACTION_CALL only with CALL_PHONE; otherwise it opens ACTION_DIAL. The current success message after startActivity confirms launch, not that the cellular call connected. | Test real contact provider variations, dual-SIM selection, permission-denied path, ambiguous contacts and call-state result on the target phone. |
+| Incoming call detection | PARTIAL | CallMonitorService registers TelephonyCallback on Android 12+ and passes null caller number in that callback, so caller-name resolution cannot generally work there for a normal app. It can announce an incoming-call event/unknown caller. | Verify caller alert, voice decision, screen controls and guard on target Android. Do not promise caller identity without the required platform role/API. |
+| WhatsApp message flow | PARTIAL | Source includes task-ID confirmation, exact composer verification, single Send tap, and visible bubble check; tests cover selector safety/state transitions. Bubble verification does not prove delivery/read. | Test real WhatsApp and Business UI versions, duplicate-name contacts, accessibility revocation and delivery failure. |
+| YouTube play flow | PARTIAL | Executor searches, requires Accessibility, attempts strict result selection and checks for Pause control before reporting playback. | Real-device tests across app versions, ads, search result layouts, Premium/non-Premium and screen lock. |
+| Wake word / screen-off | NOT VERIFIED | Foreground microphone service and Hindi Vosk assets are present. README itself says English phrases are best-effort and Android 14/15/OEM battery restrictions require phone validation. | Measure detection/false activation, lock-screen behavior, battery restrictions, reboot and microphone contention on Moto G34 Android 15. |
+| Gemini Live / audio | NOT VERIFIED | Source contains WebSocket session resumption, PCM AudioRecord/AudioTrack and interruption paths. Static source presence is not proof of stable live conversations or unchanged voice quality. | Verify Aoede selection, 16 kHz input/24 kHz output, interruptions, AEC, reconnect/session renewal and long-session stability on target phone. |
+| CI / APK packaging | PASS (CI only) | Run #642 on commit `33fd43413103c99f46f5df114ab7ffb231311635`: unit tests, lint, debug APK, optimized arm64 APK and artifact upload succeeded. Instrumentation tests were skipped. | Download and inspect the exact artifact; then install and run physical-device tests. |
+
+### Important audit guardrails
+- A successful `startActivity(ACTION_CALL)` is not evidence that the call connected; user-facing wording must distinguish call launch from call state.
+- Android 12+ `TelephonyCallback.CallStateListener` does not provide the incoming number in its callback. Caller-name announcements must remain capability-limited unless a supported role/API supplies the number.
+- WhatsApp visible message bubble is not delivery confirmation.
+- YouTube search/result selection and playback must each be verified independently.
+- No physical Moto G34 5G test has been performed in this audit.
