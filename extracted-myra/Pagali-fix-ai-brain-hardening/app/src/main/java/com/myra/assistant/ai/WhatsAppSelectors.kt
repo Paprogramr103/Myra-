@@ -40,13 +40,27 @@ object WhatsAppSelectors {
     fun contactSearchTokens(value: String): List<String> =
         normalize(value).split(" ").filter { it.isNotBlank() && it !in ignoredContactTokens }
 
+    /** Compare Hindi speech text with contacts saved in Latin script (ज्योति / Jyoti). */
+    fun contactComparableTokens(value: String): List<String> {
+        val normalized = normalize(value)
+        val transliterated = if (android.os.Build.VERSION.SDK_INT >= 29) {
+            runCatching {
+                android.icu.text.Transliterator.getInstance("Devanagari-Latin; Latin-ASCII")
+                    .transliterate(normalized).lowercase()
+            }.getOrDefault(normalized)
+        } else normalized
+        return transliterated.split(" ")
+            .map { it.replace(Regex("""[^\p{L}\p{N}]"""), "") }
+            .filter { it.isNotBlank() && it !in ignoredContactTokens }
+    }
+
     /**
      * Match complete normalized name tokens only. Prefix matches such as Raj -> Rajesh
      * are rejected; every spoken token must be present exactly in the contact name.
      */
     fun matchesContactName(contactName: String, requestedName: String): Boolean {
-        val requested = contactSearchTokens(requestedName)
-        val actual = contactSearchTokens(contactName)
+        val requested = contactComparableTokens(requestedName)
+        val actual = contactComparableTokens(contactName)
         return requested.isNotEmpty() && actual.isNotEmpty() && requested.all { it in actual }
     }
 
