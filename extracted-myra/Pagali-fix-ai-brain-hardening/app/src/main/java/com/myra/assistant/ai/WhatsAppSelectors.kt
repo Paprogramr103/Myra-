@@ -35,7 +35,16 @@ object WhatsAppSelectors {
         return normalize(firstLabel) == expected
     }
 
-    private val ignoredContactTokens = setOf("ji", "jee", "mr", "mrs", "ms", "shri", "smt", "ko", "ka", "ki", "ke", "please", "जी", "श्री", "श्रीमती", "को", "का", "की", "के")
+    // Spoken relationship words/honorifics are not part of the saved contact name.
+    // Keep actual name tokens strict so a short name never accidentally selects a similar contact.
+    private val ignoredContactTokens = setOf(
+        "ji", "jee", "mr", "mrs", "ms", "shri", "smt",
+        "bhai", "bhaiya", "bhैया", "brother", "bro", "sir",
+        "didi", "behen", "sister", "uncle", "aunty", "auntie", "madam",
+        "ko", "ka", "ki", "ke", "please",
+        "जी", "श्री", "श्रीमती", "भाई", "भैया", "दादा", "दीदी", "बहन",
+        "अंकल", "आंटी", "मैडम", "सर", "को", "का", "की", "के",
+    )
 
     fun contactSearchTokens(value: String): List<String> =
         normalize(value).split(" ").filter { it.isNotBlank() && it !in ignoredContactTokens }
