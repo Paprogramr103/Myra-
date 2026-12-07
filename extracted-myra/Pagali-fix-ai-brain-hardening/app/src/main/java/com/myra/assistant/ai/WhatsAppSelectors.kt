@@ -111,7 +111,7 @@ object WhatsAppSelectors {
                 val token = normalize(deterministicLatin).replace(" ", "")
                 if (token.isNotBlank()) variants += token
             }
-            if (android.os.Build.VERSION.SDK_INT >= 24) {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
                 // Keep successful transliteration stages independently; an unavailable
                 // ICU transliterator must not discard the Hindi-to-Latin fallback.
                 val latinCandidates = mutableListOf<String>()
