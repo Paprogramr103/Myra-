@@ -308,7 +308,15 @@ object CommandParser {
             }
         }
 
-        // 11. SMS Draft
+        // 11. SMS Draft. Accept natural Hindi/Hinglish word orders.
+        val hindiSmsTarget = listOf(
+            Regex("""^(.+?)\s+को\s+(?:sms|मैसेज|संदेश)\s+(?:करो|कर\s+दो|भेजो|भेज\s+दो)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:sms|मैसेज|संदेश)\s+(?:करो|भेजो|भेज\s+दो)\s+(.+?)\s+को$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:मैसेज|संदेश)\s+करो\s+(.+?)\s+को$""", RegexOption.IGNORE_CASE),
+        ).firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
+        if (!hindiSmsTarget.isNullOrBlank()) {
+            return AppCommand(AppCommand.SMS, mapOf("target" to hindiSmsTarget, "message" to ""))
+        }
         Regex("""(?:sms|message|msg)\s+(?:bhejo|send(?:\s+to)?)\s+(.+?)\s+ko(?:\s+(.+))?$""", RegexOption.IGNORE_CASE)
             .find(text)?.let {
                 val target = it.groupValues[1].trim()
