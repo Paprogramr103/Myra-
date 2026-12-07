@@ -49,11 +49,16 @@ object WhatsAppSelectors {
         return rawTokens.map { rawToken ->
             val variants = linkedSetOf(rawToken)
             if (android.os.Build.VERSION.SDK_INT >= 24) {
-                listOf("Devanagari-Latin; Latin-ASCII", "Any-Latin; Latin-ASCII").forEach { rule ->
+                listOf(
+                    "Devanagari-Latin; Latin-ASCII",
+                    "Any-Latin; Latin-ASCII",
+                    "Any-Latin; NFD; [:Nonspacing Mark:] Remove; NFC",
+                ).forEach { rule ->
                     runCatching {
                         android.icu.text.Transliterator.getInstance(rule).transliterate(rawToken)
                     }.getOrNull()?.let { converted ->
                         val token = normalize(converted).replace(" ", "")
+                            .replace(Regex("""[\\p{M}]"""), "")
                         if (token.isNotBlank()) variants += token
                     }
                 }
