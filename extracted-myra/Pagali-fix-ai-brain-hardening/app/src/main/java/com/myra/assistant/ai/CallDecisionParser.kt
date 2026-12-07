@@ -9,7 +9,7 @@ internal object CallDecisionParser {
 
     fun parse(candidates: Iterable<String>): Decision? {
         val normalized = candidates
-            .map { it.lowercase().replace(Regex("""[^\\p{L}\\p{M}\\p{N}]+"""), " ").replace(Regex("""\\s+"""), " ").trim() }
+            .map { it.lowercase().replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), " ").replace(Regex("""\s+"""), " ").trim() }
             .filter { it.isNotBlank() }
 
         // Reject/negative phrases are checked first so "mat uthao" is never treated as accept.
