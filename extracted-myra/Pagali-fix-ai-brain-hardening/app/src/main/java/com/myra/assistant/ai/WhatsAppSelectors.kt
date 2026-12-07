@@ -40,34 +40,37 @@ object WhatsAppSelectors {
     fun contactSearchTokens(value: String): List<String> =
         normalize(value).split(" ").filter { it.isNotBlank() && it !in ignoredContactTokens }
 
-    /** Compare Hindi speech text with contacts saved in Latin script (ज्योति / Jyoti). */
-    private fun transliteratedTokenVariants(value: String): Set<String> {
-        val raw = normalize(value)
-        if (raw.isBlank()) return emptySet()
-        val variants = linkedSetOf(raw)
-        if (android.os.Build.VERSION.SDK_INT >= 24) {
-            listOf("Devanagari-Latin; Latin-ASCII", "Any-Latin; Latin-ASCII").forEach { rule ->
-                runCatching {
-                    android.icu.text.Transliterator.getInstance(rule).transliterate(raw)
-                }.getOrNull()?.let { variants += normalize(it) }
+    /** Per-token script variants let Hindi speech match Latin-script contacts without
+     * weakening full-token matching (for example, Raj must not match Rajesh).
+     */
+    private fun contactTokenVariants(value: String): List<Set<String>> {
+        val rawTokens = normalize(value).split(" ")
+            .filter { it.isNotBlank() && it !in ignoredContactTokens }
+        return rawTokens.map { rawToken ->
+            val variants = linkedSetOf(rawToken)
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                listOf("Devanagari-Latin; Latin-ASCII", "Any-Latin; Latin-ASCII").forEach { rule ->
+                    runCatching {
+                        android.icu.text.Transliterator.getInstance(rule).transliterate(rawToken)
+                    }.getOrNull()?.let { converted ->
+                        val token = normalize(converted).replace(" ", "")
+                        if (token.isNotBlank()) variants += token
+                    }
+                }
             }
+            variants
         }
-        return variants.flatMap { candidate ->
-            candidate.split(" ").map { token ->
-                token.replace(Regex("""[^\\p{L}\\p{N}]"""), "")
-            }
-        }.filter { it.isNotBlank() && it !in ignoredContactTokens }.toSet()
     }
 
     fun contactComparableTokens(value: String): List<String> =
-        transliteratedTokenVariants(value).toList()
+        contactTokenVariants(value).map { it.last() }
 
-    /** Match complete tokens only; a short prefix such as Raj must never match Rajesh. */
+    /** Every requested name token must match a complete contact-name token. */
     fun matchesContactName(contactName: String, requestedName: String): Boolean {
-        val requested = transliteratedTokenVariants(requestedName)
-        val actual = transliteratedTokenVariants(contactName)
-        if (requested.isEmpty() || actual.isEmpty()) return false
-        return requested.any { it in actual }
+        val requested = contactTokenVariants(requestedName)
+        val actual = contactTokenVariants(contactName)
+        return requested.isNotEmpty() && actual.isNotEmpty() &&
+            requested.all { wanted -> actual.any { contactToken -> wanted.intersect(contactToken).isNotEmpty() } }
     }
 
     fun resolve(
