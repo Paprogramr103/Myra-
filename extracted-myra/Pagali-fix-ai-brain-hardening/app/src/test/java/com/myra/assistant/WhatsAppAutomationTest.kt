@@ -75,6 +75,8 @@ class WhatsAppAutomationTest {
         assertFalse(WhatsAppSelectors.matchesContactName("Rajesh Kumar", "Raj Kumar"))
         assertTrue(WhatsAppSelectors.matchesContactName("Papa Sharma", "Papa ji"))
         assertFalse(WhatsAppSelectors.matchesContactName("Rahul Sharma", "Rahul Verma"))
+        assertTrue(WhatsAppSelectors.matchesContactName("Jyoti Sharma", "ज्योति"))
+        assertTrue(WhatsAppSelectors.matchesContactName("ज्योति शर्मा", "Jyoti"))
     }
 
 }
