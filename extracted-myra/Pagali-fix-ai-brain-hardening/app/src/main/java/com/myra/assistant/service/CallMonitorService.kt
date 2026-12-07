@@ -156,31 +156,24 @@ class CallMonitorService : Service() {
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasContacts) return incomingNumber ?: "Unknown caller"
 
-        val tail = clean.takeLast(7)
-        val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER,
-        )
-        val matchedName = runCatching {
-            var found: String? = null
-            contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection,
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(0).orEmpty()
-                    val number = cursor.getString(1).orEmpty().filter { it.isDigit() }
-                    if (number.endsWith(tail) && name.isNotBlank()) {
-                        found = name
-                        break
+        val candidates = runCatching {
+            buildList {
+                contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(0).orEmpty()
+                        val number = cursor.getString(1).orEmpty()
+                        if (name.isNotBlank() && number.isNotBlank()) add(name to number)
                     }
                 }
             }
-            found
-        }.getOrNull()
+        }.getOrDefault(emptyList())
+        val matchedName = PhoneNumberMatcher.matchUniqueContactName(incomingNumber, candidates)
         return matchedName ?: incomingNumber ?: "Unknown caller"
     }
 
