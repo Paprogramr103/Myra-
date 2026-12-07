@@ -20,7 +20,7 @@ data class WhatsAppUiElement(
 object WhatsAppSelectors {
     private val allowedPackages = setOf("com.whatsapp", "com.whatsapp.w4b")
     fun normalize(value: String): String = value.lowercase()
-        .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+        .replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), " ")
         .replace(Regex("""\s+"""), " ").trim()
 
     /** WhatsApp rows often expose contact name plus preview on separate lines.
