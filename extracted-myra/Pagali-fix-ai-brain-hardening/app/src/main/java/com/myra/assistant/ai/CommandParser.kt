@@ -337,7 +337,7 @@ object CommandParser {
             Regex("""^(.+?)\s+(?:ko\s+)?call\s+karo$""", RegexOption.IGNORE_CASE),
             Regex("""^(.+?)\s+को\s+(?:कॉल|फोन)\s+(?:करो|लगाओ|मिला\s+दो)$"""),
             Regex("""^(?:कॉल|फोन)\s+(.+?)\s+को\s+(?:करो|लगाओ)$"""),
-            Regex("""^(?:call|dial)\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:call|dial|कॉल|फोन)\s+(.+)$""", RegexOption.IGNORE_CASE),
         )
         simCallPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
             ?.takeIf { it.isNotBlank() }
