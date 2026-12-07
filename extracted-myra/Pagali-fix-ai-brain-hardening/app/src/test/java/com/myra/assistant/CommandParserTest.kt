@@ -78,6 +78,18 @@ class CommandParserTest {
         assertEquals(AppCommand.CALL, myraRomanPrefixCall?.type)
         assertEquals("Jyoti", myraRomanPrefixCall?.params?.get("target"))
 
+        val homeContactCall = CommandParser.parse("Myra call home")
+        assertEquals(AppCommand.CALL, homeContactCall?.type)
+        assertEquals("home", homeContactCall?.params?.get("target"))
+
+        val nitishContactCall = CommandParser.parse("मायरा कॉल नितिश")
+        assertEquals(AppCommand.CALL, nitishContactCall?.type)
+        assertEquals("नितिश", nitishContactCall?.params?.get("target"))
+
+        val honorificCall = CommandParser.parse("Shambhu bhaiya ko call karo")
+        assertEquals(AppCommand.CALL, honorificCall?.type)
+        assertEquals("Shambhu bhaiya", honorificCall?.params?.get("target"))
+
         val hindiSms = CommandParser.parse("ज्योति को मैसेज करो")
         assertEquals(AppCommand.SMS, hindiSms?.type)
         assertEquals("ज्योति", hindiSms?.params?.get("target"))
