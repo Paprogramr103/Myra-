@@ -43,7 +43,7 @@ object WhatsAppSelectors {
     /** Compare Hindi speech text with contacts saved in Latin script (ज्योति / Jyoti). */
     fun contactComparableTokens(value: String): List<String> {
         val normalized = normalize(value)
-        val transliterated = if (android.os.Build.VERSION.SDK_INT >= 29) {
+        val transliterated = if (android.os.Build.VERSION.SDK_INT >= 24) {
             runCatching {
                 android.icu.text.Transliterator.getInstance("Devanagari-Latin; Latin-ASCII")
                     .transliterate(normalized).lowercase()
