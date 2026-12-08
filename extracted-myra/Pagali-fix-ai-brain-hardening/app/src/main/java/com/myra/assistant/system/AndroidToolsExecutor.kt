@@ -469,7 +469,10 @@ class AndroidToolsExecutor(
         }
         val accessibility = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) {
-            return ToolExecutionResult(false, "WhatsApp chat control के लिए Android Settings → Accessibility → MYRA → Use service ON करें। यह WhatsApp की अलग permission नहीं है।")
+            if (action == "open" || action == "search") {
+                return openWhatsAppWithoutAccessibility(cleanTarget, resolvePhoneNumber(cleanTarget), "", false)
+            }
+            return ToolExecutionResult(false, "Accessibility के बिना MYRA WhatsApp chat खोलने का direct handoff दे सकती है, लेकिन read/mute/unmute/mark-read जैसी in-app कार्रवाई नहीं कर सकती। कोई बदलाव नहीं किया गया।")
         }
         val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
             context.packageManager.getLaunchIntentForPackage(it) != null
@@ -612,8 +615,8 @@ class AndroidToolsExecutor(
 
                 if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
                     return@runCatching ToolExecutionResult(
-                        false,
-                        "YouTube search खुल गया, लेकिन MYRA Accessibility सेवा सक्रिय नहीं है। गाना अपने-आप चुनकर चलाया नहीं गया। पहले Accessibility चालू करें, फिर दोबारा बोलें।",
+                        true,
+                        "YouTube में '$query' की search खोल दी गई है। Accessibility के बिना MYRA किसी result को चुन या playback verify नहीं कर सकती; गाना चलने का दावा नहीं है।",
                     )
                 }
 
@@ -1370,13 +1373,20 @@ class AndroidToolsExecutor(
         direction: String,
         targetApp: String = "",
     ): ToolExecutionResult {
-        if (!AccessibilityHelperService.isEnabled(context)) {
-            return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
+        val normalizedAction = action.trim().lowercase(Locale.ROOT)
+        if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
+            if (targetApp.isNotBlank()) {
+                val opened = openApp(targetApp)
+                if (!opened.success) return opened
+                return ToolExecutionResult(
+                    false,
+                    "'$targetApp' खुल गया है, लेकिन '$normalizedAction' के लिए Android की Accessibility सेवा या उस ऐप का समर्थित आधिकारिक API जरूरी है। कोई Like/DM/tap/scroll नहीं किया गया।",
+                )
+            }
+            return ToolExecutionResult(false, "इस screen पर '$normalizedAction' करने के लिए Accessibility सेवा सक्रिय नहीं है। कोई tap, type या scroll नहीं किया गया।")
         }
         val service = AccessibilityHelperService.instance
             ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
-
-        val normalizedAction = action.trim().lowercase(Locale.ROOT)
         if (targetApp.isBlank()) {
             val currentPackage = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
             if (service.isFinancialOrPaymentAppForAutomation(currentPackage)) {
