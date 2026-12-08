@@ -1153,13 +1153,14 @@ class AccessibilityHelperService : AccessibilityService() {
                     if (ancestor.isVisibleToUser && ancestor.isEnabled) {
                         val bounds = Rect()
                         ancestor.getBoundsInScreen(bounds)
-                        if (!bounds.isEmpty && bounds.width() >= 24 && bounds.height() >= 24) {
-                            if (tapBounds.isEmpty || bounds.width() * bounds.height() > tapBounds.width() * tapBounds.height()) {
-                                tapBounds = bounds
-                            }
+                        if (!bounds.isEmpty && bounds.width() >= 100 && bounds.height() >= 40 && tapBounds.isEmpty) {
+                            // Keep the nearest row-sized bounds; never fall back to
+                            // the full-screen/root bounds while walking ancestors.
+                            tapBounds = Rect(bounds)
                         }
                         if (ancestor.isClickable) {
                             clickable = ancestor
+                            if (!bounds.isEmpty) tapBounds = Rect(bounds)
                             break
                         }
                     }
