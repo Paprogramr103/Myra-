@@ -1401,17 +1401,25 @@ class AccessibilityHelperService : AccessibilityService() {
     fun verifyVisibleSocialMessage(target: String, message: String): Boolean {
         if (!isExactSocialRecipientVisible(target)) return false
         val root = rootInActiveWindow ?: return false
-        var matches = 0
+        val editableTexts = mutableListOf<String>()
+        val visibleNonEditableTexts = mutableListOf<String>()
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 24 || !node.isVisibleToUser || matches > 1) return
-            if (node.text?.toString()?.trim() == message || node.contentDescription?.toString()?.trim() == message) matches++
+            if (depth > 24 || !node.isVisibleToUser) return
+            val text = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().replace(Regex("""\\s+"""), " ").trim() }
+                .firstOrNull { it.isNotBlank() }
+            if (text != null) {
+                if (node.isEditable) editableTexts += text
+                else visibleNonEditableTexts += text
+            }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 visit(child, depth + 1)
             }
         }
         visit(root, 0)
-        return matches == 1 && rootInActiveWindow?.packageName?.toString() == root.packageName?.toString()
+        if (rootInActiveWindow?.packageName?.toString() != root.packageName?.toString()) return false
+        return SocialMessageVerificationPolicy.isSentMessageVisible(message, editableTexts, visibleNonEditableTexts)
     }
 
     /**
