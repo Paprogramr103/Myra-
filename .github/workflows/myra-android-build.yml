@@ -2,7 +2,7 @@ name: MYRA Android build (canonical source)
 
 on:
   pull_request:
-    branches: [feature/premium-home-orb]
+    branches: [feature/premium-home-orb, feature/native-app-handoff]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
@@ -102,6 +102,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 2048 -cores 2
           script: |
             cd extracted-myra/Pagali-fix-ai-brain-hardening
