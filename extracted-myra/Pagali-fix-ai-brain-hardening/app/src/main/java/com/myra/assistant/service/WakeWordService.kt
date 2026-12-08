@@ -587,6 +587,7 @@ class WakeWordService : Service() {
         const val ACTION_RESUME = "com.myra.RESUME_WAKE_WORD"
         const val ACTION_WAKE_DETECTED = "com.myra.WAKE_DETECTED"
         const val EXTRA_WAKE_TRIGGERED = "WAKE_TRIGGERED"
+        const val EXTRA_RESUME_AFTER_BOOT = "RESUME_WAKE_WORD_AFTER_BOOT"
 
         @Volatile
         var isRunning: Boolean = false
