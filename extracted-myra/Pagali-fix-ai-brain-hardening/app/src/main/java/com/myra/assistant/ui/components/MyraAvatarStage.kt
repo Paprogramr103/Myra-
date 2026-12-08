@@ -1,11 +1,9 @@
 package com.myra.assistant.ui.components
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.myra.assistant.model.OrbState
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
@@ -18,7 +16,6 @@ import io.github.sceneview.rememberModelInstance
  */
 @Composable
 fun MyraAvatarStage(
-    uiState: com.myra.assistant.viewmodel.MainUiState,
     modifier: Modifier = Modifier,
     fallback: @Composable () -> Unit,
 ) {
