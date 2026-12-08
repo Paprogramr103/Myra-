@@ -127,6 +127,7 @@ import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.model.OrbState
 import com.myra.assistant.model.OtpAlert
 import com.myra.assistant.ui.components.MyraOrbCanvas
+import com.myra.assistant.ui.components.MyraAvatarStage
 import com.myra.assistant.ui.components.WaveformVisualizer
 import com.myra.assistant.ui.theme.MyraAmber
 import com.myra.assistant.ui.theme.MyraBorderSubtle
@@ -266,7 +267,7 @@ fun MainDashboardScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            OrbCenterpiece(uiState = uiState, orbSize = if (availableHeight < 480.dp) 160.dp else 230.dp)
+                            MyraAvatarStage(uiState = uiState, modifier = Modifier.size(if (availableHeight < 480.dp) 160.dp else 230.dp)) { OrbCenterpiece(uiState = uiState, orbSize = if (availableHeight < 480.dp) 160.dp else 230.dp) }
                             Spacer(modifier = Modifier.height(14.dp))
                             MicActionControl(
                                 uiState = uiState,
@@ -306,7 +307,7 @@ fun MainDashboardScreen(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize)
+                        MyraAvatarStage(uiState = uiState, modifier = Modifier.size(compactOrbSize)) { OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize) }
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         Spacer(modifier = Modifier.height(8.dp))
