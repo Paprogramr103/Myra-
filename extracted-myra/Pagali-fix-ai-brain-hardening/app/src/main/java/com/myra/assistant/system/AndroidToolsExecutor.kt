@@ -930,15 +930,18 @@ class AndroidToolsExecutor(
                 }
                 context.startActivity(intent)
                 if (hasCallPerm) {
-                    ToolExecutionResult(true, "Calling $displayName ($number) using SIM ${simSlot ?: "default"}.")
+                    ToolExecutionResult(
+                        true,
+                        "Android को $displayName ($number) के लिए कॉल शुरू करने का अनुरोध दिया गया है (SIM ${simSlot ?: "default"})। कॉल कनेक्ट हुई या सामने वाले ने उठाई—इसकी पुष्टि MYRA नहीं कर सकती।",
+                    )
                 } else {
                     ToolExecutionResult(
                         true,
-                        "Opened phone dialer for $displayName using SIM ${simSlot ?: "default"} (grant Phone Call permission for direct calling).",
+                        "$displayName के लिए फोन डायलर खोला गया है (SIM ${simSlot ?: "default"})। कॉल करने के लिए फोन में Call बटन स्वयं दबाएँ; MYRA ने कॉल नहीं की है।",
                     )
                 }
             }.getOrElse {
-                ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
+                ToolExecutionResult(false, "फोन कॉल शुरू नहीं हो सकी। नंबर, SIM और फोन की कॉलिंग सुविधा जाँचें; कोई सफल कॉल होने का दावा नहीं किया गया है।")
             }
         }
     }
