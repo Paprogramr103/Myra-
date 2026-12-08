@@ -677,12 +677,34 @@ class AndroidToolsExecutor(
                             }
                         }
                     }
+
+                    // Some YouTube versions expose no accessible Play/Pause node even
+                    // when the watch page is open. In that case, use Android's active
+                    // media session as a second, package/session-verified route. This
+                    // succeeds only if exactly one suitable session accepts Play and
+                    // reports STATE_PLAYING; it never reports success on a tap alone.
+                    var mediaSessionFallbackUsed = false
+                    if (!playbackVerified) {
+                        mediaSessionFallbackUsed = true
+                        val mediaResult = controlMedia("play")
+                        if (mediaResult.success) {
+                            playbackVerified = true
+                        }
+                    }
+
                     if (playbackVerified) {
-                        ToolExecutionResult(true, "YouTube player में Pause control दिखाई दिया; playback की पुष्टि हुई।")
+                        ToolExecutionResult(
+                            true,
+                            if (mediaSessionFallbackUsed) {
+                                "YouTube का Android media session STATE_PLAYING दिखा रहा है; playback की पुष्टि हुई।"
+                            } else {
+                                "YouTube player में Pause control दिखाई दिया; playback की पुष्टि हुई।"
+                            },
+                        )
                     } else {
                         ToolExecutionResult(
                             false,
-                            "सही YouTube result खुला, लेकिन player में चलने की स्थिति verify नहीं हुई। गाना चलने की पुष्टि नहीं है; YouTube में Play दबाएँ और player controls जाँचें।",
+                            "सही YouTube result खुला, लेकिन Accessibility और Android media session—दोनों में playback की पुष्टि नहीं मिली। गाना चलने का दावा नहीं है; YouTube में Play दबाकर फिर कोशिश करें।",
                         )
                     }
                 }
