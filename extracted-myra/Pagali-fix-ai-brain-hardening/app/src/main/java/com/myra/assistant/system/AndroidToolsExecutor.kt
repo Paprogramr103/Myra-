@@ -1094,8 +1094,7 @@ class AndroidToolsExecutor(
             context.packageManager.getLaunchIntentForPackage(it) != null
         } ?: return@withContext ToolExecutionResult(false, "इस फोन में WhatsApp या WhatsApp Business इंस्टॉल नहीं मिला।")
         runCatching {
-            val uri = if (message.isBlank()) Uri.parse("https://wa.me/" + internationalDigits)
-                else Uri.parse("https://wa.me/" + internationalDigits + "?text=" + Uri.encode(message))
+            val uri = Uri.parse(buildWhatsAppDirectUrl(internationalDigits, message))
             val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(whatsappPackage)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
@@ -2019,4 +2018,15 @@ class AndroidToolsExecutor(
             "linkedin" to "com.linkedin.android",
         )
     }
+}
+
+/** Builds a WhatsApp click-to-chat URL using an already-normalized international number. */
+internal fun buildWhatsAppDirectUrl(internationalDigits: String, message: String): String {
+    require(internationalDigits.matches(Regex("[0-9]{11,15}"))) {
+        "WhatsApp direct chat requires an international phone number."
+    }
+    val base = "https://wa.me/$internationalDigits"
+    if (message.isBlank()) return base
+    val encodedMessage = URLEncoder.encode(message, Charsets.UTF_8.name()).replace("+", "%20")
+    return "$base?text=$encodedMessage"
 }
