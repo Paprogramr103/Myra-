@@ -953,10 +953,11 @@ class AndroidToolsExecutor(
         if (clean.isEmpty()) return ToolExecutionResult(false, "कृपया WhatsApp संपर्क का नाम बताइए।")
         // WhatsApp can search its own exact chat list; READ_CONTACTS is not
         // a hard dependency for WhatsApp messaging or chat opening.
-        val resolvedName = resolvePhoneNumber(clean)?.first ?: clean
+        val resolvedContact = resolvePhoneNumber(clean)
+        val resolvedName = resolvedContact?.first ?: clean
         val service = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || service == null) {
-            return ToolExecutionResult(false, "WhatsApp के अंदर संपर्क खोजने और संदेश लिखने के लिए MYRA Accessibility अनुमति चालू करें।")
+            return openWhatsAppWithoutAccessibility(clean, resolvedContact, message, voiceCallHandoff)
         }
         val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
             context.packageManager.getLaunchIntentForPackage(it) != null
@@ -1066,6 +1067,42 @@ class AndroidToolsExecutor(
         }
     }
 
+    /**
+     * Native Android handoff when Accessibility is unavailable.
+     * Opens a verified WhatsApp phone-number chat and may prefill text; never sends it.
+     */
+    private suspend fun openWhatsAppWithoutAccessibility(
+        target: String,
+        resolvedContact: Pair<String, String>?,
+        message: String,
+        voiceCallHandoff: Boolean,
+    ): ToolExecutionResult = withContext(Dispatchers.Main) {
+        val contact = resolvedContact ?: return@withContext ToolExecutionResult(false,
+            "Accessibility बंद है और '$target' का verified phone number नहीं मिला। Contacts permission दें या पूरा international number बताइए; कोई संदेश नहीं भेजा गया।")
+        val digits = contact.second.filter(Char::isDigit).trimStart('0')
+        val country = Locale.getDefault().country.uppercase(Locale.ROOT)
+        val internationalDigits = when {
+            digits.length in 11..15 -> digits
+            digits.length == 10 && country == "IN" -> "91" + digits
+            else -> return@withContext ToolExecutionResult(false,
+                "WhatsApp direct handoff के लिए country-code सहित number चाहिए। कोई संदेश नहीं भेजा गया।")
+        }
+        val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
+            context.packageManager.getLaunchIntentForPackage(it) != null
+        } ?: return@withContext ToolExecutionResult(false, "इस फोन में WhatsApp या WhatsApp Business इंस्टॉल नहीं मिला।")
+        runCatching {
+            val uri = if (message.isBlank()) Uri.parse("https://wa.me/" + internationalDigits)
+                else Uri.parse("https://wa.me/" + internationalDigits + "?text=" + Uri.encode(message))
+            val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(whatsappPackage)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            when {
+                voiceCallHandoff -> ToolExecutionResult(true, "'" + contact.first + "' की WhatsApp chat खोली गई। Voice Call बटन आपको स्वयं दबाना होगा।")
+                message.isNotBlank() -> ToolExecutionResult(true, "WhatsApp ने '" + contact.first + "' की chat और message draft खोला है। संदेश अभी नहीं भेजा गया; जाँचकर Send आप दबाएँ।")
+                else -> ToolExecutionResult(true, "'" + contact.first + "' की WhatsApp chat खोली गई।")
+            }
+        }.getOrElse { ToolExecutionResult(false, "WhatsApp direct handoff नहीं खुला: " + it.message.orEmpty().take(140) + "। कोई संदेश नहीं भेजा गया।") }
+    }
     private fun resolvePhoneNumber(target: String): Pair<String, String>? {
         val digitsOnly = target.filter { it.isDigit() || it == '+' }
         if (digitsOnly.length >= 6 && digitsOnly.count { it.isDigit() } >= 6 && target.none { it.isLetter() }) {
