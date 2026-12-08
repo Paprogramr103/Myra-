@@ -19,6 +19,10 @@ object WhatsAppConfirmationPolicy {
         "हाँ भेज दीजिए", "हां भेज दीजिए", "जी हाँ भेज दीजिए", "जी हां भेज दीजिए",
         "हाँ, भेज दीजिए", "हां, भेज दीजिए", "जी, भेज दीजिए", "जी भेज दीजिए",
         "yes send it", "yes send", "haan bhej do", "haan bhej dijiye",
+        "कर दीजिए", "कर दो", "जी कर दीजिए", "जी कर दो",
+        "हाँ कर दीजिए", "हां कर दीजिए", "हाँ कर दो", "हां कर दो",
+        "kar dijiye", "kar do", "ji kar dijiye", "ji kar do",
+        "haan kar dijiye", "haan kar do",
     )
     fun isNegative(spokenText: String): Boolean {
         val padded = " " + normalize(spokenText) + " "
