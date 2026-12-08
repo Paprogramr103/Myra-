@@ -58,6 +58,20 @@ data class ToolExecutionResult(
     val forwardToPcPayload: String? = null,
 )
 
+internal fun phoneCallInitiationMessage(
+    displayName: String,
+    number: String,
+    simSlot: String?,
+    directCallRequested: Boolean,
+): String {
+    val sim = simSlot ?: "default"
+    return if (directCallRequested) {
+        "Android को $displayName ($number) के लिए कॉल शुरू करने का अनुरोध दिया गया है (SIM $sim)। कॉल कनेक्ट हुई या सामने वाले ने उठाई—इसकी पुष्टि MYRA नहीं कर सकती।"
+    } else {
+        "$displayName के लिए फोन डायलर खोला गया है (SIM $sim)। कॉल करने के लिए फोन में Call बटन स्वयं दबाएँ; MYRA ने कॉल नहीं की है।"
+    }
+}
+
 class AndroidToolsExecutor(
     private val context: Context,
     private val settingsRepo: SecureSettingsRepository,
@@ -929,17 +943,10 @@ class AndroidToolsExecutor(
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
-                if (hasCallPerm) {
-                    ToolExecutionResult(
-                        true,
-                        "Android को $displayName ($number) के लिए कॉल शुरू करने का अनुरोध दिया गया है (SIM ${simSlot ?: "default"})। कॉल कनेक्ट हुई या सामने वाले ने उठाई—इसकी पुष्टि MYRA नहीं कर सकती।",
-                    )
-                } else {
-                    ToolExecutionResult(
-                        true,
-                        "$displayName के लिए फोन डायलर खोला गया है (SIM ${simSlot ?: "default"})। कॉल करने के लिए फोन में Call बटन स्वयं दबाएँ; MYRA ने कॉल नहीं की है।",
-                    )
-                }
+                ToolExecutionResult(
+                    true,
+                    phoneCallInitiationMessage(displayName, number, simSlot, directCallRequested = hasCallPerm),
+                )
             }.getOrElse {
                 ToolExecutionResult(false, "फोन कॉल शुरू नहीं हो सकी। नंबर, SIM और फोन की कॉलिंग सुविधा जाँचें; कोई सफल कॉल होने का दावा नहीं किया गया है।")
             }
