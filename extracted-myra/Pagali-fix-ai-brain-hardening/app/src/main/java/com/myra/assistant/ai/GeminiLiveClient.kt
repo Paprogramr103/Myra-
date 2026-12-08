@@ -44,7 +44,8 @@ class GeminiLiveClient(
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
+        // Use a lightweight WebSocket control-frame ping; do not inject synthetic silent PCM as user speech.
+        .pingInterval(8, TimeUnit.SECONDS)
         .build()
 
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()

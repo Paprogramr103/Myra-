@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
@@ -47,6 +48,8 @@ import kotlinx.coroutines.flow.asStateFlow
 class WakeWordService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val powerButtonReceiver = PowerButtonReceiver()
+    @Volatile private var powerButtonReceiverRegistered = false
     private val shouldListen = AtomicBoolean(false)
     @Volatile private var audioRecord: AudioRecord? = null
     @Volatile private var workerThread: Thread? = null
@@ -59,6 +62,17 @@ class WakeWordService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        val screenToggleFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            powerButtonReceiver,
+            screenToggleFilter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        powerButtonReceiverRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -481,6 +495,10 @@ class WakeWordService : Service() {
         MyraServiceNotifications.markInactive(this, "wake_word")
         stopListening()
         releaseCpuWakeLock()
+        if (powerButtonReceiverRegistered) {
+            runCatching { unregisterReceiver(powerButtonReceiver) }
+            powerButtonReceiverRegistered = false
+        }
         isRunning = false
         _statusNote.value = "Stopped"
         mainHandler.removeCallbacksAndMessages(null)
@@ -587,6 +605,7 @@ class WakeWordService : Service() {
         const val ACTION_RESUME = "com.myra.RESUME_WAKE_WORD"
         const val ACTION_WAKE_DETECTED = "com.myra.WAKE_DETECTED"
         const val EXTRA_WAKE_TRIGGERED = "WAKE_TRIGGERED"
+        const val EXTRA_RESUME_AFTER_BOOT = "RESUME_WAKE_WORD_AFTER_BOOT"
 
         @Volatile
         var isRunning: Boolean = false
