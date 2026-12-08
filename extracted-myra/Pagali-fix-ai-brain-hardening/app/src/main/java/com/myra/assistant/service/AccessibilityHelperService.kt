@@ -1406,7 +1406,7 @@ class AccessibilityHelperService : AccessibilityService() {
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 24 || !node.isVisibleToUser) return
             val text = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
-                .map { it.orEmpty().replace(Regex("""\\s+"""), " ").trim() }
+                .map { it.orEmpty().replace(Regex("""\s+"""), " ").trim() }
                 .firstOrNull { it.isNotBlank() }
             if (text != null) {
                 if (node.isEditable) editableTexts += text
