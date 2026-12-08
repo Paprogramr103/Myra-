@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.myra.assistant.data.db.DiagnosticLogEntity
@@ -47,7 +48,6 @@ import com.myra.assistant.ui.theme.MyraVoid
 import com.myra.assistant.viewmodel.MainUiState
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun DiagnosticsAndPermissionsScreen(
@@ -67,6 +67,8 @@ fun DiagnosticsAndPermissionsScreen(
     onClearParking: () -> Unit,
     onClearLogs: () -> Unit,
 ) {
+    val currentLocale = LocalConfiguration.current.locales[0]
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -204,7 +206,7 @@ fun DiagnosticsAndPermissionsScreen(
                             Text("No diagnostic events recorded.", style = MaterialTheme.typography.bodyMedium, color = MyraTextSecondary)
                         } else {
                             logs.take(100).forEach { log ->
-                                val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(log.timestamp))
+                                val timeStr = SimpleDateFormat("HH:mm:ss", currentLocale).format(Date(log.timestamp))
                                 val color = when (log.level) {
                                     "ERROR" -> MyraRed
                                     "WARN" -> MyraAmber
