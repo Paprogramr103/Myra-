@@ -267,7 +267,7 @@ fun MainDashboardScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            MyraAvatarStage(uiState = uiState, modifier = Modifier.size(if (availableHeight < 480.dp) 160.dp else 230.dp)) { OrbCenterpiece(uiState = uiState, orbSize = if (availableHeight < 480.dp) 160.dp else 230.dp) }
+                            MyraAvatarStage(modifier = Modifier.size(if (availableHeight < 480.dp) 160.dp else 230.dp)) { OrbCenterpiece(uiState = uiState, orbSize = if (availableHeight < 480.dp) 160.dp else 230.dp) }
                             Spacer(modifier = Modifier.height(14.dp))
                             MicActionControl(
                                 uiState = uiState,
