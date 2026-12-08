@@ -686,7 +686,7 @@ class AndroidToolsExecutor(
                     var mediaSessionFallbackUsed = false
                     if (!playbackVerified) {
                         mediaSessionFallbackUsed = true
-                        val mediaResult = controlMedia("play")
+                        val mediaResult = controlMedia("play", expectedPackage = "com.google.android.youtube")
                         if (mediaResult.success) {
                             playbackVerified = true
                         }
@@ -1218,7 +1218,7 @@ class AndroidToolsExecutor(
      * Controls one unambiguous active Android media session. Notification Access is
      * required by Android to enumerate sessions; actions are verified before success.
      */
-    private suspend fun controlMedia(rawAction: String): ToolExecutionResult =
+    private suspend fun controlMedia(rawAction: String, expectedPackage: String? = null): ToolExecutionResult =
         withContext(Dispatchers.Main) {
             val action = rawAction.trim().lowercase(Locale.ROOT)
             if (action !in setOf("play", "pause", "next", "previous", "stop")) {
@@ -1233,17 +1233,27 @@ class AndroidToolsExecutor(
             } catch (error: Exception) {
                 return@withContext ToolExecutionResult(false, "Active media sessions नहीं पढ़ पाए: " + error.message.orEmpty())
             }
-            if (controllers.isEmpty()) {
-                return@withContext ToolExecutionResult(false, "अभी कोई active media session नहीं मिला। पहले किसी music/video app में media चलाएँ।")
+            val eligibleControllers = if (expectedPackage == null) {
+                controllers
+            } else {
+                controllers.filter { it.packageName == expectedPackage }
             }
-            val playing = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            val paused = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+            if (eligibleControllers.isEmpty()) {
+                val message = if (expectedPackage != null) {
+                    "YouTube का active media session नहीं मिला। किसी दूसरे music app को गलती से नियंत्रित नहीं किया गया।"
+                } else {
+                    "अभी कोई active media session नहीं मिला। पहले किसी music/video app में media चलाएँ।"
+                }
+                return@withContext ToolExecutionResult(false, message)
+            }
+            val playing = eligibleControllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val paused = eligibleControllers.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
             val selected = when {
                 playing.size == 1 -> playing.single()
                 playing.size > 1 -> null
                 paused.size == 1 -> paused.single()
                 paused.size > 1 -> null
-                controllers.size == 1 -> controllers.single()
+                eligibleControllers.size == 1 -> eligibleControllers.single()
                 else -> null
             } ?: return@withContext ToolExecutionResult(false, "एक से अधिक media sessions मिले; MYRA ने गलत app नियंत्रित करने से बचने के लिए कोई action नहीं किया।")
             val oldTitle = selected.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
