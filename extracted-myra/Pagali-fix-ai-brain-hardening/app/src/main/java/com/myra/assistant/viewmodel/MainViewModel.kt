@@ -920,14 +920,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         put("message", result.message)
                     },
                 )
-                if (cmd.type == AppCommand.NOTIFICATION_REPLY && result.success) {
-                    sendNotificationReplyReadbackPrompt()
-                } else if (cmd.type == AppCommand.SOCIAL_SEND_MESSAGE && result.success) {
-                    sendSocialReadbackPrompt(cmd)
-                } else if (cmd.type == AppCommand.WHATSAPP_MSG && result.success) {
-                    // Send the readback only after the tool response clears Gemini's pending call.
-                    sendWhatsAppReadbackPrompt(cmd)
-                }
+                // Gemini resumes the same turn after this tool response. Its system
+                // instructions already require exactly one native read-back/confirmation.
+                // Do not send a second realtimeInput prompt here: that creates a second
+                // assistant turn and can make WhatsApp/social/notification actions ask twice.
+                // Local CommandParser actions still use executeCommandAndNotify's one prompt.
             } catch (error: Exception) {
                 val safeMessage = error.message?.take(240) ?: "Tool execution failed."
                 myraRepo.log("ERROR", "Tool:${cmd.type}", safeMessage)
