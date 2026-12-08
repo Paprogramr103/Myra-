@@ -96,6 +96,8 @@ jobs:
 
       - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           target: google_apis
@@ -105,5 +107,4 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 2048 -cores 2
           script: |
-            cd extracted-myra/Pagali-fix-ai-brain-hardening
-            ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+            cd "$GITHUB_WORKSPACE/extracted-myra/Pagali-fix-ai-brain-hardening" && test -f ./gradlew && bash ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest

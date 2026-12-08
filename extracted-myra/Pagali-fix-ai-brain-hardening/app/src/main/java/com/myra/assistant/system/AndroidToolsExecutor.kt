@@ -40,6 +40,7 @@ import com.myra.assistant.model.AppCommand
 import com.myra.assistant.service.AccessibilityHelperService
 import com.myra.assistant.service.ReminderScheduler
 import com.myra.assistant.service.MyraNotificationListenerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -57,6 +58,20 @@ data class ToolExecutionResult(
     val forwardToPcPayload: String? = null,
 )
 
+internal fun phoneCallInitiationMessage(
+    displayName: String,
+    number: String,
+    simSlot: String?,
+    directCallRequested: Boolean,
+): String {
+    val sim = simSlot ?: "default"
+    return if (directCallRequested) {
+        "Android को $displayName ($number) के लिए कॉल शुरू करने का अनुरोध दिया गया है (SIM $sim)। कॉल कनेक्ट हुई या सामने वाले ने उठाई—इसकी पुष्टि MYRA नहीं कर सकती।"
+    } else {
+        "$displayName के लिए फोन डायलर खोला गया है (SIM $sim)। कॉल करने के लिए फोन में Call बटन स्वयं दबाएँ; MYRA ने कॉल नहीं की है।"
+    }
+}
+
 class AndroidToolsExecutor(
     private val context: Context,
     private val settingsRepo: SecureSettingsRepository,
@@ -66,7 +81,26 @@ class AndroidToolsExecutor(
     private var torchEnabled = false
     private val webResearch = WebResearchService()
 
-    suspend fun execute(command: AppCommand): ToolExecutionResult = withContext(Dispatchers.IO) {
+    /**
+     * Runs one device action behind a final safety boundary.
+     *
+     * Android permission/security failures and unexpected tool errors are returned to
+     * the caller as explicit failures instead of escaping and potentially crashing
+     * the assistant flow. Cancellation is deliberately propagated to coroutines.
+     */
+    suspend fun execute(command: AppCommand): ToolExecutionResult {
+        return try {
+            executeCommand(command)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (security: SecurityException) {
+            ToolExecutionResult(false, toolExecutionFailureMessage(security))
+        } catch (error: Exception) {
+            ToolExecutionResult(false, toolExecutionFailureMessage(error))
+        }
+    }
+
+    private suspend fun executeCommand(command: AppCommand): ToolExecutionResult = withContext(Dispatchers.IO) {
         when (command.type) {
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
@@ -657,12 +691,34 @@ class AndroidToolsExecutor(
                             }
                         }
                     }
+
+                    // Some YouTube versions expose no accessible Play/Pause node even
+                    // when the watch page is open. In that case, use Android's active
+                    // media session as a second, package/session-verified route. This
+                    // succeeds only if exactly one suitable session accepts Play and
+                    // reports STATE_PLAYING; it never reports success on a tap alone.
+                    var mediaSessionFallbackUsed = false
+                    if (!playbackVerified) {
+                        mediaSessionFallbackUsed = true
+                        val mediaResult = controlMedia("play", expectedPackage = "com.google.android.youtube")
+                        if (mediaResult.success) {
+                            playbackVerified = true
+                        }
+                    }
+
                     if (playbackVerified) {
-                        ToolExecutionResult(true, "YouTube player में Pause control दिखाई दिया; playback की पुष्टि हुई।")
+                        ToolExecutionResult(
+                            true,
+                            if (mediaSessionFallbackUsed) {
+                                "YouTube का Android media session STATE_PLAYING दिखा रहा है; playback की पुष्टि हुई।"
+                            } else {
+                                "YouTube player में Pause control दिखाई दिया; playback की पुष्टि हुई।"
+                            },
+                        )
                     } else {
                         ToolExecutionResult(
                             false,
-                            "सही YouTube result खुला, लेकिन player में चलने की स्थिति verify नहीं हुई। गाना चलने की पुष्टि नहीं है; YouTube में Play दबाएँ और player controls जाँचें।",
+                            "सही YouTube result खुला, लेकिन Accessibility और Android media session—दोनों में playback की पुष्टि नहीं मिली। गाना चलने का दावा नहीं है; YouTube में Play दबाकर फिर कोशिश करें।",
                         )
                     }
                 }
@@ -887,16 +943,12 @@ class AndroidToolsExecutor(
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
-                if (hasCallPerm) {
-                    ToolExecutionResult(true, "Calling $displayName ($number) using SIM ${simSlot ?: "default"}.")
-                } else {
-                    ToolExecutionResult(
-                        true,
-                        "Opened phone dialer for $displayName using SIM ${simSlot ?: "default"} (grant Phone Call permission for direct calling).",
-                    )
-                }
+                ToolExecutionResult(
+                    true,
+                    phoneCallInitiationMessage(displayName, number, simSlot, directCallRequested = hasCallPerm),
+                )
             }.getOrElse {
-                ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
+                ToolExecutionResult(false, "फोन कॉल शुरू नहीं हो सकी। नंबर, SIM और फोन की कॉलिंग सुविधा जाँचें; कोई सफल कॉल होने का दावा नहीं किया गया है।")
             }
         }
     }
@@ -1176,7 +1228,7 @@ class AndroidToolsExecutor(
      * Controls one unambiguous active Android media session. Notification Access is
      * required by Android to enumerate sessions; actions are verified before success.
      */
-    private suspend fun controlMedia(rawAction: String): ToolExecutionResult =
+    private suspend fun controlMedia(rawAction: String, expectedPackage: String? = null): ToolExecutionResult =
         withContext(Dispatchers.Main) {
             val action = rawAction.trim().lowercase(Locale.ROOT)
             if (action !in setOf("play", "pause", "next", "previous", "stop")) {
@@ -1191,17 +1243,27 @@ class AndroidToolsExecutor(
             } catch (error: Exception) {
                 return@withContext ToolExecutionResult(false, "Active media sessions नहीं पढ़ पाए: " + error.message.orEmpty())
             }
-            if (controllers.isEmpty()) {
-                return@withContext ToolExecutionResult(false, "अभी कोई active media session नहीं मिला। पहले किसी music/video app में media चलाएँ।")
+            val eligibleControllers = if (expectedPackage == null) {
+                controllers
+            } else {
+                controllers.filter { it.packageName == expectedPackage }
             }
-            val playing = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            val paused = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+            if (eligibleControllers.isEmpty()) {
+                val message = if (expectedPackage != null) {
+                    "YouTube का active media session नहीं मिला। किसी दूसरे music app को गलती से नियंत्रित नहीं किया गया।"
+                } else {
+                    "अभी कोई active media session नहीं मिला। पहले किसी music/video app में media चलाएँ।"
+                }
+                return@withContext ToolExecutionResult(false, message)
+            }
+            val playing = eligibleControllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val paused = eligibleControllers.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
             val selected = when {
                 playing.size == 1 -> playing.single()
                 playing.size > 1 -> null
                 paused.size == 1 -> paused.single()
                 paused.size > 1 -> null
-                controllers.size == 1 -> controllers.single()
+                eligibleControllers.size == 1 -> eligibleControllers.single()
                 else -> null
             } ?: return@withContext ToolExecutionResult(false, "एक से अधिक media sessions मिले; MYRA ने गलत app नियंत्रित करने से बचने के लिए कोई action नहीं किया।")
             val oldTitle = selected.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
@@ -2030,3 +2092,12 @@ internal fun buildWhatsAppDirectUrl(internationalDigits: String, message: String
     val encodedMessage = URLEncoder.encode(message, Charsets.UTF_8.name()).replace("+", "%20")
     return "$base?text=$encodedMessage"
 }
+
+
+/** Safe, user-facing failure text; exception details are intentionally not exposed. */
+internal fun toolExecutionFailureMessage(error: Throwable): String =
+    if (error is SecurityException) {
+        "Android ने इस कार्रवाई को अनुमति या सुरक्षा नियम के कारण रोक दिया। MYRA ने इसे सफल नहीं बताया; Permissions जाँचें और फिर स्वयं दोबारा प्रयास करें।"
+    } else {
+        "यह कार्रवाई पूरी नहीं हो सकी। MYRA ने इसे सफल नहीं बताया और सुरक्षा के लिए अपने-आप दोबारा प्रयास नहीं किया।"
+    }

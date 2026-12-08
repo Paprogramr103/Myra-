@@ -1341,6 +1341,38 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     /**
+     * Finds only a message/reply composer. A generic editable field (for example,
+     * the app's search box) is never accepted as a social-message destination.
+     */
+    private fun findSocialMessageComposer(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (root.packageName?.toString() !in SOCIAL_MEDIA_PACKAGES) return null
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            if (node.isEditable && node.isEnabled && !node.isPassword) {
+                val labels = listOfNotNull(
+                    node.hintText?.toString(),
+                    node.contentDescription?.toString(),
+                ).joinToString(" ").lowercase(java.util.Locale.ROOT)
+                val id = node.viewIdResourceName.orEmpty().lowercase(java.util.Locale.ROOT)
+                val messageLabel = listOf(
+                    "message", "reply", "write a message", "send a message",
+                    "संदेश", "जवाब", "मैसेज",
+                ).any { labels.contains(it) }
+                val messageId = listOf("message", "composer", "reply", "chat_input", "message_input")
+                    .any { id.contains(it) }
+                if (messageLabel || messageId) candidates += node
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { visit(it, depth + 1) }
+            }
+        }
+        visit(root, 0)
+        val focused = candidates.filter { it.isFocused }
+        return focused.singleOrNull() ?: candidates.singleOrNull()
+    }
+
+    /**
      * Types the exact message and taps one unique visible Send control.
      * Caller must not retry if the result is ambiguous.
      */
@@ -1363,7 +1395,8 @@ class AccessibilityHelperService : AccessibilityService() {
         findExisting(rootBefore, 0)
         if (duplicateAlreadyVisible) return false
 
-        val editable = findEditableNode(rootBefore) ?: return false
+        val editable = findSocialMessageComposer(rootBefore) ?: return false
+        if (!editable.refresh() || !editable.isVisibleToUser || !editable.isEnabled || !editable.isEditable || editable.isPassword) return false
         val setArgs = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, message)
         }
@@ -1373,8 +1406,10 @@ class AccessibilityHelperService : AccessibilityService() {
         if (freshRoot.packageName?.toString() != rootBefore.packageName?.toString() ||
             !isExactSocialRecipientVisible(cleanTarget)
         ) return false
-        val freshEditable = findEditableNode(freshRoot) ?: return false
-        if (freshEditable.text?.toString() != message) return false
+        val freshEditable = findSocialMessageComposer(freshRoot) ?: return false
+        if (!freshEditable.refresh() || !freshEditable.isVisibleToUser || !freshEditable.isEnabled ||
+            !freshEditable.isEditable || freshEditable.isPassword || freshEditable.text?.toString() != message
+        ) return false
 
         val sendLabels = setOf("send", "send message", "भेजें", "भेजो")
         val sendNodes = mutableListOf<AccessibilityNodeInfo>()
@@ -1401,17 +1436,25 @@ class AccessibilityHelperService : AccessibilityService() {
     fun verifyVisibleSocialMessage(target: String, message: String): Boolean {
         if (!isExactSocialRecipientVisible(target)) return false
         val root = rootInActiveWindow ?: return false
-        var matches = 0
+        val editableTexts = mutableListOf<String>()
+        val visibleNonEditableTexts = mutableListOf<String>()
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 24 || !node.isVisibleToUser || matches > 1) return
-            if (node.text?.toString()?.trim() == message || node.contentDescription?.toString()?.trim() == message) matches++
+            if (depth > 24 || !node.isVisibleToUser) return
+            val text = sequenceOf(node.text?.toString(), node.contentDescription?.toString())
+                .map { it.orEmpty().replace(Regex("""\s+"""), " ").trim() }
+                .firstOrNull { it.isNotBlank() }
+            if (text != null) {
+                if (node.isEditable) editableTexts += text
+                else visibleNonEditableTexts += text
+            }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 visit(child, depth + 1)
             }
         }
         visit(root, 0)
-        return matches == 1 && rootInActiveWindow?.packageName?.toString() == root.packageName?.toString()
+        if (rootInActiveWindow?.packageName?.toString() != root.packageName?.toString()) return false
+        return SocialMessageVerificationPolicy.isSentMessageVisible(message, editableTexts, visibleNonEditableTexts)
     }
 
     /**
