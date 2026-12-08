@@ -18,6 +18,14 @@ class WhatsAppConfirmationPolicyTest {
         assertTrue(WhatsAppConfirmationPolicy.isAffirmative("theek hai"))
     }
 
+    @Test fun naturalHindiActionConfirmationsAreAccepted() {
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("हाँ कर दीजिए"))
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("जी कर दीजिए"))
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("कर दो"))
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("haan kar dijiye"))
+        assertTrue(WhatsAppConfirmationPolicy.isAffirmative("हाँ, भेज दीजिए"))
+    }
+
     @Test fun refusalTakesPrecedenceOverConfirmation() {
         assertTrue(WhatsAppConfirmationPolicy.isNegative("हाँ नहीं भेजना"))
         assertTrue(WhatsAppConfirmationPolicy.isNegative("मत भेजो"))
