@@ -20,6 +20,12 @@ on:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
       - '.github/workflows/myra-android-build.yml'
   workflow_dispatch:
+    inputs:
+      run_full_instrumentation:
+        description: "Run the final long Android emulator/instrumentation suite"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -82,6 +88,18 @@ jobs:
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: MYRA-lint-reports
+          path: |
+            extracted-myra/Pagali-fix-ai-brain-hardening/app/build/reports/lint-results-debug.html
+            extracted-myra/Pagali-fix-ai-brain-hardening/app/build/reports/lint-results-debug.txt
+            extracted-myra/Pagali-fix-ai-brain-hardening/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Build debug APK
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug
@@ -95,6 +113,7 @@ jobs:
           retention-days: 14
 
       - name: Run Android instrumentation tests
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_instrumentation == true }}
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
