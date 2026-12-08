@@ -107,5 +107,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 2048 -cores 2
           script: |
-            cd extracted-myra/Pagali-fix-ai-brain-hardening
+            set -euo pipefail
+            cd "$GITHUB_WORKSPACE/extracted-myra/Pagali-fix-ai-brain-hardening"
+            test -x ./gradlew
             ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
