@@ -469,7 +469,10 @@ class AndroidToolsExecutor(
         }
         val accessibility = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || accessibility == null) {
-            return ToolExecutionResult(false, "WhatsApp chat control के लिए Android Settings → Accessibility → MYRA → Use service ON करें। यह WhatsApp की अलग permission नहीं है।")
+            if (action == "open" || action == "search") {
+                return openWhatsAppWithoutAccessibility(cleanTarget, resolvePhoneNumber(cleanTarget), "", false)
+            }
+            return ToolExecutionResult(false, "Accessibility के बिना MYRA WhatsApp chat खोलने का direct handoff दे सकती है, लेकिन read/mute/unmute/mark-read जैसी in-app कार्रवाई नहीं कर सकती। कोई बदलाव नहीं किया गया।")
         }
         val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
             context.packageManager.getLaunchIntentForPackage(it) != null
@@ -612,8 +615,8 @@ class AndroidToolsExecutor(
 
                 if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
                     return@runCatching ToolExecutionResult(
-                        false,
-                        "YouTube search खुल गया, लेकिन MYRA Accessibility सेवा सक्रिय नहीं है। गाना अपने-आप चुनकर चलाया नहीं गया। पहले Accessibility चालू करें, फिर दोबारा बोलें।",
+                        true,
+                        "YouTube में '$query' की search खोल दी गई है। Accessibility के बिना MYRA किसी result को चुन या playback verify नहीं कर सकती; गाना चलने का दावा नहीं है।",
                     )
                 }
 
@@ -953,10 +956,11 @@ class AndroidToolsExecutor(
         if (clean.isEmpty()) return ToolExecutionResult(false, "कृपया WhatsApp संपर्क का नाम बताइए।")
         // WhatsApp can search its own exact chat list; READ_CONTACTS is not
         // a hard dependency for WhatsApp messaging or chat opening.
-        val resolvedName = resolvePhoneNumber(clean)?.first ?: clean
+        val resolvedContact = resolvePhoneNumber(clean)
+        val resolvedName = resolvedContact?.first ?: clean
         val service = AccessibilityHelperService.instance
         if (!AccessibilityHelperService.isEnabled(context) || service == null) {
-            return ToolExecutionResult(false, "WhatsApp के अंदर संपर्क खोजने और संदेश लिखने के लिए MYRA Accessibility अनुमति चालू करें।")
+            return openWhatsAppWithoutAccessibility(clean, resolvedContact, message, voiceCallHandoff)
         }
         val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
             context.packageManager.getLaunchIntentForPackage(it) != null
@@ -1066,6 +1070,41 @@ class AndroidToolsExecutor(
         }
     }
 
+    /**
+     * Native Android handoff when Accessibility is unavailable.
+     * Opens a verified WhatsApp phone-number chat and may prefill text; never sends it.
+     */
+    private suspend fun openWhatsAppWithoutAccessibility(
+        target: String,
+        resolvedContact: Pair<String, String>?,
+        message: String,
+        voiceCallHandoff: Boolean,
+    ): ToolExecutionResult = withContext(Dispatchers.Main) {
+        val contact = resolvedContact ?: return@withContext ToolExecutionResult(false,
+            "Accessibility बंद है और '$target' का verified phone number नहीं मिला। Contacts permission दें या पूरा international number बताइए; कोई संदेश नहीं भेजा गया।")
+        val digits = contact.second.filter(Char::isDigit).trimStart('0')
+        val country = Locale.getDefault().country.uppercase(Locale.ROOT)
+        val internationalDigits = when {
+            digits.length in 11..15 -> digits
+            digits.length == 10 && country == "IN" -> "91" + digits
+            else -> return@withContext ToolExecutionResult(false,
+                "WhatsApp direct handoff के लिए country-code सहित number चाहिए। कोई संदेश नहीं भेजा गया।")
+        }
+        val whatsappPackage = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
+            context.packageManager.getLaunchIntentForPackage(it) != null
+        } ?: return@withContext ToolExecutionResult(false, "इस फोन में WhatsApp या WhatsApp Business इंस्टॉल नहीं मिला।")
+        runCatching {
+            val uri = Uri.parse(buildWhatsAppDirectUrl(internationalDigits, message))
+            val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(whatsappPackage)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            when {
+                voiceCallHandoff -> ToolExecutionResult(true, "'" + contact.first + "' की WhatsApp chat खोली गई। Voice Call बटन आपको स्वयं दबाना होगा।")
+                message.isNotBlank() -> ToolExecutionResult(true, "WhatsApp ने '" + contact.first + "' की chat और message draft खोला है। संदेश अभी नहीं भेजा गया; जाँचकर Send आप दबाएँ।")
+                else -> ToolExecutionResult(true, "'" + contact.first + "' की WhatsApp chat खोली गई।")
+            }
+        }.getOrElse { ToolExecutionResult(false, "WhatsApp direct handoff नहीं खुला: " + it.message.orEmpty().take(140) + "। कोई संदेश नहीं भेजा गया।") }
+    }
     private fun resolvePhoneNumber(target: String): Pair<String, String>? {
         val digitsOnly = target.filter { it.isDigit() || it == '+' }
         if (digitsOnly.length >= 6 && digitsOnly.count { it.isDigit() } >= 6 && target.none { it.isLetter() }) {
@@ -1333,13 +1372,20 @@ class AndroidToolsExecutor(
         direction: String,
         targetApp: String = "",
     ): ToolExecutionResult {
-        if (!AccessibilityHelperService.isEnabled(context)) {
-            return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
+        val normalizedAction = action.trim().lowercase(Locale.ROOT)
+        if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
+            if (targetApp.isNotBlank()) {
+                val opened = openApp(targetApp)
+                if (!opened.success) return opened
+                return ToolExecutionResult(
+                    false,
+                    "'$targetApp' खुल गया है, लेकिन '$normalizedAction' के लिए Android की Accessibility सेवा या उस ऐप का समर्थित आधिकारिक API जरूरी है। कोई Like/DM/tap/scroll नहीं किया गया।",
+                )
+            }
+            return ToolExecutionResult(false, "इस screen पर '$normalizedAction' करने के लिए Accessibility सेवा सक्रिय नहीं है। कोई tap, type या scroll नहीं किया गया।")
         }
         val service = AccessibilityHelperService.instance
             ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
-
-        val normalizedAction = action.trim().lowercase(Locale.ROOT)
         if (targetApp.isBlank()) {
             val currentPackage = withContext(Dispatchers.Main) { service.currentForegroundPackage().orEmpty() }
             if (service.isFinancialOrPaymentAppForAutomation(currentPackage)) {
@@ -1972,4 +2018,15 @@ class AndroidToolsExecutor(
             "linkedin" to "com.linkedin.android",
         )
     }
+}
+
+/** Builds a WhatsApp click-to-chat URL using an already-normalized international number. */
+internal fun buildWhatsAppDirectUrl(internationalDigits: String, message: String): String {
+    require(internationalDigits.matches(Regex("[0-9]{11,15}"))) {
+        "WhatsApp direct chat requires an international phone number."
+    }
+    val base = "https://wa.me/$internationalDigits"
+    if (message.isBlank()) return base
+    val encodedMessage = URLEncoder.encode(message, Charsets.UTF_8.name()).replace("+", "%20")
+    return "$base?text=$encodedMessage"
 }
