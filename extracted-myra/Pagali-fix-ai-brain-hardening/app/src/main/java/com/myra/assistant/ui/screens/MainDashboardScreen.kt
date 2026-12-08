@@ -307,7 +307,7 @@ fun MainDashboardScreen(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        MyraAvatarStage(uiState = uiState, modifier = Modifier.size(compactOrbSize)) { OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize) }
+                        MyraAvatarStage(modifier = Modifier.size(compactOrbSize)) { OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize) }
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         Spacer(modifier = Modifier.height(8.dp))
