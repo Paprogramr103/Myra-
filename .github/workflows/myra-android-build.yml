@@ -2,7 +2,7 @@ name: MYRA Android build (canonical source)
 
 on:
   pull_request:
-    branches: [feature/premium-home-orb, feature/native-app-handoff]
+    branches: [feature/premium-home-orb, feature/native-app-handoff, fix/wakeword-boot-live-keepalive]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
