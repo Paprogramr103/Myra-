@@ -1139,33 +1139,63 @@ class AccessibilityHelperService : AccessibilityService() {
         val startVersion = whatsappUiEventVersion
         // Several nested TextView/container nodes may expose the same contact label.
         // Collapse them to their nearest clickable row, but keep distinct rows ambiguous.
-        val rows = linkedMapOf<String, AccessibilityNodeInfo>()
+        data class ExactRow(val clickable: AccessibilityNodeInfo?, val tapBounds: Rect)
+        val rows = linkedMapOf<String, ExactRow>()
         fun visit(node: AccessibilityNodeInfo) {
             val text = listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().joinToString("\n").trim()
             if (node.isVisibleToUser && WhatsAppSelectors.matchesExactContactLabel(text, target)) {
-                var row: AccessibilityNodeInfo? = node
+                var ancestor: AccessibilityNodeInfo? = node
+                var clickable: AccessibilityNodeInfo? = null
+                var tapBounds = Rect()
                 var depth = 0
-                while (row != null && depth < 6 && !(row.isVisibleToUser && row.isEnabled && row.isClickable)) {
-                    row = row.parent
+                while (ancestor != null && depth <= 6) {
+                    if (ancestor.isVisibleToUser && ancestor.isEnabled) {
+                        val bounds = Rect()
+                        ancestor.getBoundsInScreen(bounds)
+                        if (!bounds.isEmpty && bounds.width() >= 24 && bounds.height() >= 24) {
+                            if (tapBounds.isEmpty || bounds.width() * bounds.height() > tapBounds.width() * tapBounds.height()) {
+                                tapBounds = bounds
+                            }
+                        }
+                        if (ancestor.isClickable) {
+                            clickable = ancestor
+                            break
+                        }
+                    }
+                    ancestor = ancestor.parent
                     depth++
                 }
-                if (row != null && row.isVisibleToUser && row.isEnabled && row.isClickable) {
-                    val bounds = Rect()
-                    row.getBoundsInScreen(bounds)
-                    val key = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
-                    rows.putIfAbsent(key, row)
+                if (!tapBounds.isEmpty) {
+                    val key = "${tapBounds.left}:${tapBounds.top}:${tapBounds.right}:${tapBounds.bottom}"
+                    rows.putIfAbsent(key, ExactRow(clickable, Rect(tapBounds)))
                 }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
         visit(root)
         if (rows.size != 1 || whatsappUiEventVersion != startVersion) return false
-        val row = rows.values.single()
-        if (whatsappUiEventVersion != startVersion || !row.refresh() ||
-            !row.isVisibleToUser || !row.isEnabled || !row.isClickable
+        val selected = rows.values.single()
+        if (whatsappUiEventVersion != startVersion) return false
+        selected.clickable?.let { row ->
+            if (row.refresh() && row.isVisibleToUser && row.isEnabled && row.isClickable &&
+                row.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            ) return true
+        }
+        // Some WhatsApp builds expose the exact chat row but omit its clickable
+        // flag from the accessibility tree. Use a bounded center tap only after
+        // an exact, unique contact label and fresh foreground package were verified.
+        val bounds = selected.tapBounds
+        if (rootInActiveWindow?.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b") ||
+            whatsappUiEventVersion != startVersion || bounds.isEmpty
         ) return false
-        return row.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val x = bounds.exactCenterX()
+        val y = bounds.exactCenterY()
+        val path = android.graphics.Path().apply { moveTo(x, y) }
+        val gesture = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0L, 90L))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 
     fun isWhatsAppForeground(): Boolean =
