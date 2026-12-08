@@ -1,6 +1,15 @@
 name: MYRA Android build (canonical source)
 
 on:
+  pull_request:
+    branches: [feature/premium-home-orb]
+    paths:
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
+      - '.github/workflows/myra-android-build.yml'
   push:
     branches: [main]
     paths:
@@ -54,7 +63,7 @@ jobs:
           mkdir -p app/src/main/assets
           unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
           test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
-          printf 'myra-hindi-vosk-0.22-v1\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
           rm -f /tmp/myra-hindi-vosk.zip
 
       - name: Prepare debug signing
@@ -68,19 +77,6 @@ jobs:
       - name: Run unit and Robolectric tests
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest
-
-      - name: Run Android instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -partition-size 2048
-          script: |
-            cd extracted-myra/Pagali-fix-ai-brain-hardening
-            ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Run Android lint
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
@@ -97,3 +93,16 @@ jobs:
           path: extracted-myra/Pagali-fix-ai-brain-hardening/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 2048 -cores 2
+          script: |
+            cd extracted-myra/Pagali-fix-ai-brain-hardening
+            ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
