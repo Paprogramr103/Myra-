@@ -40,6 +40,7 @@ import com.myra.assistant.model.AppCommand
 import com.myra.assistant.service.AccessibilityHelperService
 import com.myra.assistant.service.ReminderScheduler
 import com.myra.assistant.service.MyraNotificationListenerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -66,7 +67,26 @@ class AndroidToolsExecutor(
     private var torchEnabled = false
     private val webResearch = WebResearchService()
 
-    suspend fun execute(command: AppCommand): ToolExecutionResult = withContext(Dispatchers.IO) {
+    /**
+     * Runs one device action behind a final safety boundary.
+     *
+     * Android permission/security failures and unexpected tool errors are returned to
+     * the caller as explicit failures instead of escaping and potentially crashing
+     * the assistant flow. Cancellation is deliberately propagated to coroutines.
+     */
+    suspend fun execute(command: AppCommand): ToolExecutionResult {
+        return try {
+            executeCommand(command)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (security: SecurityException) {
+            ToolExecutionResult(false, toolExecutionFailureMessage(security))
+        } catch (error: Exception) {
+            ToolExecutionResult(false, toolExecutionFailureMessage(error))
+        }
+    }
+
+    private suspend fun executeCommand(command: AppCommand): ToolExecutionResult = withContext(Dispatchers.IO) {
         when (command.type) {
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
@@ -2030,3 +2050,12 @@ internal fun buildWhatsAppDirectUrl(internationalDigits: String, message: String
     val encodedMessage = URLEncoder.encode(message, Charsets.UTF_8.name()).replace("+", "%20")
     return "$base?text=$encodedMessage"
 }
+
+
+/** Safe, user-facing failure text; exception details are intentionally not exposed. */
+internal fun toolExecutionFailureMessage(error: Throwable): String =
+    if (error is SecurityException) {
+        "Android ने इस कार्रवाई को अनुमति या सुरक्षा नियम के कारण रोक दिया। MYRA ने इसे सफल नहीं बताया; Permissions जाँचें और फिर स्वयं दोबारा प्रयास करें।"
+    } else {
+        "यह कार्रवाई पूरी नहीं हो सकी। MYRA ने इसे सफल नहीं बताया और सुरक्षा के लिए अपने-आप दोबारा प्रयास नहीं किया।"
+    }
