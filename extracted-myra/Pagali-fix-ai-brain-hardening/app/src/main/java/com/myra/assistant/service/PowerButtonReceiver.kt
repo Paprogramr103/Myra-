@@ -19,7 +19,7 @@ class PowerButtonReceiver : BroadcastReceiver() {
         val delta = now - lastToggleTimeMs
         lastToggleTimeMs = now
 
-        if (delta in 60L..600L) {
+        if (isRapidScreenToggle(delta)) {
             if (Settings.canDrawOverlays(context)) {
                 val serviceIntent = Intent(context, MyraOverlayService::class.java).apply {
                     this.action = MyraOverlayService.ACTION_SHOW_OVERLAY
@@ -34,3 +34,6 @@ class PowerButtonReceiver : BroadcastReceiver() {
         private var lastToggleTimeMs: Long = 0L
     }
 }
+
+
+internal fun isRapidScreenToggle(deltaMs: Long): Boolean = deltaMs in 60L..600L
