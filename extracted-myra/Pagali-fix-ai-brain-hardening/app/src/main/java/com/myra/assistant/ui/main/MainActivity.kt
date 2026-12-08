@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         viewModel.refreshPermissionsAndServices()
+        resumeWakeWordAfterBootIfRequested()
         mainHandler.postDelayed({ viewModel.initializeLiveSessionIfReady() }, 250L)
     }
 
@@ -137,6 +138,7 @@ class MainActivity : ComponentActivity() {
             mainHandler.postDelayed({ viewModel.initializeLiveSessionIfReady() }, 300L)
         }
         handleIncomingIntent(intent)
+        mainHandler.postDelayed({ resumeWakeWordAfterBootIfRequested() }, 700L)
 
         setContent {
             var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -470,6 +472,25 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingIntent(intent)
+        resumeWakeWordAfterBootIfRequested()
+    }
+
+    private fun resumeWakeWordAfterBootIfRequested() {
+        if (intent?.getBooleanExtra(WakeWordService.EXTRA_RESUME_AFTER_BOOT, false) != true) return
+        val hasMicrophonePermission = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasMicrophonePermission) {
+            Toast.makeText(
+                this,
+                "Allow microphone permission, then reopen MYRA to resume hands-free listening.",
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        intent?.removeExtra(WakeWordService.EXTRA_RESUME_AFTER_BOOT)
+        viewModel.toggleWakeWordService(true)
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
