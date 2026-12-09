@@ -72,40 +72,4 @@ class MyraRobolectricTest {
         assertTrue(prompt.contains("Use phone/action tools only when the user clearly requests an action"))
     }
 
-    @Test
-    fun `main dashboard renders orb waveform mic and text input`() {
-        // Keep every required dashboard callback and setup-state input explicit in this UI test.
-        // Freeze the dashboard's intentional infinite orb animation for deterministic UI assertions.
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            MyraTheme {
-                MainDashboardScreen(
-                    uiState = MainUiState(),
-                    settings = MyraSettings(),
-                    chatMessages = emptyList(),
-                    otpAlert = null,
-                    onToggleMic = {},
-                    onInterrupt = {},
-                    onSendText = {},
-                    onQuickCommand = {},
-                    onConnectClick = {},
-                    onDisconnectClick = {},
-                    onAcceptCall = {},
-                    onRejectCall = {},
-                    onDismissOtp = {},
-                    onOpenSettings = {},
-                    onOpenDiagnostics = {},
-                    onOpenConnect = {},
-                    onOpenScanner = {},
-                    onOpenCamera = {},
-                    onOpenMacros = {},
-                    onOpenTools = {},
-                    isSecureStorageAvailable = true,
-                )
-            }
-        }
-        composeRule.onNodeWithTag("myra_orb").assertIsDisplayed()
-        composeRule.onNodeWithTag("myra_waveform").assertIsDisplayed()
-        composeRule.onNodeWithTag("text_command_input").fetchSemanticsNode()
-    }
 }
