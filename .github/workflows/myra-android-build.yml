@@ -1,0 +1,136 @@
+name: MYRA Android build (canonical source)
+
+on:
+  pull_request:
+    branches: [feature/premium-home-orb, feature/native-app-handoff, fix/wakeword-boot-live-keepalive]
+    paths:
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
+      - '.github/workflows/myra-android-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
+      - '.github/workflows/myra-android-build.yml'
+  workflow_dispatch:
+    inputs:
+      run_full_instrumentation:
+        description: "Run the final long Android emulator/instrumentation suite"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: myra-canonical-main-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: extracted-myra/Pagali-fix-ai-brain-hardening/**/*.gradle*
+
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Prepare offline Hindi wake-word model
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_NAME="vosk-model-small-hi-0.22"
+          curl --fail --location --retry 4 --retry-all-errors "https://alphacephei.com/vosk/models/${MODEL_NAME}.zip" --output /tmp/myra-hindi-vosk.zip
+          mkdir -p app/src/main/assets
+          unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
+          test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
+          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          rm -f /tmp/myra-hindi-vosk.zip
+
+      - name: Prepare debug signing
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          if [ ! -s debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Run unit and Robolectric tests
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        run: ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest
+
+      - name: Run Android lint
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
+
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: MYRA-lint-reports
+          path: |
+            extracted-myra/Pagali-fix-ai-brain-hardening/app/build/reports/lint-results-debug.html
+            extracted-myra/Pagali-fix-ai-brain-hardening/app/build/reports/lint-results-debug.txt
+            extracted-myra/Pagali-fix-ai-brain-hardening/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Ship only the installable arm64 optimized build. The universal debug APK
+      # bundles native libraries for unrelated CPU architectures and is much larger.
+      - name: Build optimized arm64 APK
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleOptimized -PmyraAbi=arm64-v8a
+          echo "Optimized arm64 APK size (bytes):"
+          find app/build/outputs/apk/optimized -type f -name '*.apk' -printf '%s %p\\n' | sort -n
+
+      - name: Upload optimized arm64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MYRA-optimized-arm64-apk
+          path: extracted-myra/Pagali-fix-ai-brain-hardening/app/build/outputs/apk/optimized/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run Android instrumentation tests
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_instrumentation == true }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 2048 -cores 2
+          script: |
+            cd "$GITHUB_WORKSPACE/extracted-myra/Pagali-fix-ai-brain-hardening" && test -f ./gradlew && bash ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
