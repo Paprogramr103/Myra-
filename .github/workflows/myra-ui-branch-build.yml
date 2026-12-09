@@ -113,8 +113,17 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           data = path.read_bytes()
           magic, version, total_length = struct.unpack_from("<4sII", data, 0)
-          if magic != b"glTF" or version != 2 or total_length != len(data):
-              raise SystemExit("Invalid or incomplete GLB container")
+          print(f"GLB header: magic={magic!r}, version={version}, declared_length={total_length}, actual_length={len(data)}")
+          if magic != b"glTF":
+              raise SystemExit(f"Invalid GLB magic: {magic!r}")
+          if version != 2:
+              raise SystemExit(f"Unsupported GLB version: {version}")
+          if total_length > len(data):
+              raise SystemExit(f"Truncated GLB: header declares {total_length} bytes, only {len(data)} available")
+          if total_length < len(data):
+              trailing = data[total_length:]
+              print(f"GLB has {len(trailing)} trailing bytes; trailing prefix={trailing[:32]!r}")
+              raise SystemExit("GLB contains bytes beyond its declared container length")
           offset = 12
           document = None
           while offset < len(data):
