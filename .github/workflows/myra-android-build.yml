@@ -100,15 +100,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Build debug APK
+      # Ship only the installable arm64 optimized build. The universal debug APK
+      # bundles native libraries for unrelated CPU architectures and is much larger.
+      - name: Build optimized arm64 APK
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
-        run: ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleOptimized -PmyraAbi=arm64-v8a
+          echo "Optimized arm64 APK size (bytes):"
+          find app/build/outputs/apk/optimized -type f -name '*.apk' -printf '%s %p\\n' | sort -n
 
-      - name: Upload debug APK
+      - name: Upload optimized arm64 APK
         uses: actions/upload-artifact@v7
         with:
-          name: MYRA-debug-apk
-          path: extracted-myra/Pagali-fix-ai-brain-hardening/app/build/outputs/apk/debug/*.apk
+          name: MYRA-optimized-arm64-apk
+          path: extracted-myra/Pagali-fix-ai-brain-hardening/app/build/outputs/apk/optimized/**/*.apk
           if-no-files-found: error
           retention-days: 14
 
