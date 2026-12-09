@@ -79,6 +79,7 @@ data class MainUiState(
     val connectionMessage: String = "Tap mic or Connect to start",
     val orbState: OrbState = OrbState.IDLE,
     val amplitude: Float = 0f,
+    val avatarSpeechStrength: Float = 0f,
     val isMuted: Boolean = true,
     val isActiveMode: Boolean = false,
     val statusText: String = "Tap karke bolo 💬",
@@ -274,6 +275,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     orbState = if (listening) OrbState.LISTENING else OrbState.IDLE,
                     statusText = if (listening) "Sun rahi hoon..." else "Tap karke bolo 💬",
                     isActiveMode = listening,
+                    avatarSpeechStrength = 0f,
                 )
             }
             onError = { err ->
@@ -343,8 +345,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             onAudioReceived = { pcm24k ->
                 engine.queueAudio(pcm24k)
+                // The exact speaker PCM chunk drives near-real-time jaw motion.
+                // The Gemini voice and audio playback pipeline remain untouched.
+                _uiState.value = _uiState.value.copy(
+                    avatarSpeechStrength = pcm16RmsForAvatar(pcm24k),
+                )
             }
-            onInputTranscript = { chunk ->
+                        onInputTranscript = { chunk ->
                 latestInputWasMicrophoneVoice = true
                 synchronized(inputTranscriptBuffer) {
                     if (inputTranscriptBuffer.isEmpty()) latestUserUtterance = ""
@@ -1910,3 +1917,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 private const val MAX_VOICE_BUFFER_BYTES = 16_000 * 2 * 10
+
+/** Normalized RMS of signed little-endian PCM16 speaker audio (0..1). */
+private fun pcm16RmsForAvatar(pcm: ByteArray): Float {
+    if (pcm.size < 2) return 0f
+    var sumSquares = 0.0
+    var samples = 0
+    var index = 0
+    while (index + 1 < pcm.size) {
+        val sample = ((pcm[index + 1].toInt() shl 8) or (pcm[index].toInt() and 0xff)).toShort().toInt()
+        val normalized = sample / 32768.0
+        sumSquares += normalized * normalized
+        samples++
+        index += 2
+    }
+    if (samples == 0) return 0f
+    val rms = kotlin.math.sqrt(sumSquares / samples).toFloat()
+    return ((rms - 0.008f) / 0.22f).coerceIn(0f, 1f)
+}
