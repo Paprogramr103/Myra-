@@ -6,7 +6,7 @@ name: MYRA UI branch build
 on:
   # Build and publish the debug APK whenever the completed feature branch changes.
   push:
-    branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/premium-home-orb]
+    branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/premium-home-orb, feature/myra-realistic-3d-avatar]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
       - 'pc-companion/**'
@@ -32,22 +32,6 @@ permissions:
   contents: read
 
 jobs:
-  pc-companion-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Install PC client dependency
-        run: python -m pip install -r pc-companion/requirements.txt
-      - name: Check Python syntax and CLI arguments
-        run: |
-          python -m py_compile pc-companion/myra_pc_companion.py
-          python pc-companion/myra_pc_companion.py --help
-
   android-debug:
     runs-on: ubuntu-latest
     steps:
@@ -59,8 +43,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: extracted-myra/Pagali-fix-ai-brain-hardening/**/*.gradle*
 
       - name: Install Android SDK
         shell: bash

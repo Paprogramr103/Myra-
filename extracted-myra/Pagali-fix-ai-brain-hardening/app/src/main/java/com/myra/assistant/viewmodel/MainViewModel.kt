@@ -17,6 +17,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.myra.assistant.MyraApplication
 import com.myra.assistant.ai.AudioEngine
+import com.myra.assistant.avatar.AvatarAudioEnvelope
+import com.myra.assistant.avatar.MyraLocalVisemeMapper
+import com.myra.assistant.avatar.MyraViseme
 import com.myra.assistant.ai.CommandParser
 import com.myra.assistant.ai.CallDecisionParser
 import com.myra.assistant.ai.ChatHistoryToolRegistry
@@ -79,6 +82,9 @@ data class MainUiState(
     val connectionMessage: String = "Tap mic or Connect to start",
     val orbState: OrbState = OrbState.IDLE,
     val amplitude: Float = 0f,
+    val avatarSpeechStrength: Float = 0f,
+    val avatarSpeechText: String = "",
+    val avatarViseme: MyraViseme = MyraViseme.REST,
     val isMuted: Boolean = true,
     val isActiveMode: Boolean = false,
     val statusText: String = "Tap karke bolo 💬",
@@ -103,6 +109,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val voiceAudioLock = Any()
+    private val avatarTimelineLock = Any()
+    private var avatarSpeechElapsedMs = 0L
     private val voiceAudioChunks = ArrayDeque<ByteArray>()
     private var voiceAudioByteCount = 0
     @Volatile private var latestInputWasMicrophoneVoice = false
@@ -262,10 +270,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.value = _uiState.value.copy(amplitude = rms)
             }
             onSpeakingStarted = {
+                synchronized(avatarTimelineLock) { avatarSpeechElapsedMs = 0L }
                 _uiState.value = _uiState.value.copy(
                     orbState = OrbState.SPEAKING,
                     statusText = "Bol rahi hoon...",
                     isActiveMode = true,
+                    avatarSpeechStrength = 0f,
+                    avatarSpeechText = "",
+                    avatarViseme = MyraViseme.REST,
                 )
             }
             onSpeakingStopped = {
@@ -274,6 +286,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     orbState = if (listening) OrbState.LISTENING else OrbState.IDLE,
                     statusText = if (listening) "Sun rahi hoon..." else "Tap karke bolo 💬",
                     isActiveMode = listening,
+                    avatarSpeechStrength = 0f,
+                    avatarSpeechText = "",
+                    avatarViseme = MyraViseme.REST,
                 )
             }
             onError = { err ->
@@ -343,7 +358,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             onAudioReceived = { pcm24k ->
                 engine.queueAudio(pcm24k)
-            }
+                // Local viseme timing estimate from transcript and observed PCM duration.
+                // The Gemini voice and playback pipeline remain untouched.
+                val elapsedMs = synchronized(avatarTimelineLock) {
+                    avatarSpeechElapsedMs += pcm24k.size.toLong() * 1000L / 48_000L
+                    avatarSpeechElapsedMs
+                }
+                val strength = AvatarAudioEnvelope.pcm16Rms(pcm24k)
+                val text = _uiState.value.avatarSpeechText
+                val viseme = if (text.isBlank()) {
+                    if (strength > 0.035f) MyraViseme.AA else MyraViseme.REST
+                } else MyraLocalVisemeMapper.visemeAt(text, elapsedMs)
+                _uiState.value = _uiState.value.copy(avatarSpeechStrength = strength, avatarViseme = viseme)
+            },
             onInputTranscript = { chunk ->
                 latestInputWasMicrophoneVoice = true
                 synchronized(inputTranscriptBuffer) {
@@ -352,8 +379,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             onOutputTranscript = { chunk ->
-                synchronized(outputTranscriptBuffer) {
-                    outputTranscriptBuffer.append(chunk)
+                synchronized(outputTranscriptBuffer) { outputTranscriptBuffer.append(chunk) }
+                synchronized(avatarTimelineLock) {
+                    _uiState.value = _uiState.value.copy(avatarSpeechText = _uiState.value.avatarSpeechText + chunk)
                 }
             }
             onTurnComplete = {
