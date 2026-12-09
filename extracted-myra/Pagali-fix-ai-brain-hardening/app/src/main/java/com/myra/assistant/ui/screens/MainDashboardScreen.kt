@@ -246,94 +246,99 @@ fun MainDashboardScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                val isWide = maxWidth >= 680.dp
-                val availableHeight = maxHeight
-                val adaptiveOrbSize = when {
-                    availableHeight < 420.dp -> 108.dp
-                    availableHeight < 560.dp -> 128.dp
-                    else -> 150.dp
-                }
-                if (isWide) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                val compact = maxHeight < 620.dp
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // Full-height 3D stage: the model owns the available center canvas.
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MyraCyan.copy(alpha = 0.16f),
+                                        MyraPurple.copy(alpha = 0.10f),
+                                        MyraVoid,
+                                    ),
+                                ),
+                            )
+                            .border(1.dp, MyraCyan.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
+                            .testTag("myra_fullscreen_avatar_stage"),
                     ) {
+                        MyraAvatar3D(
+                            orbState = uiState.orbState,
+                            amplitude = uiState.amplitude,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("myra_orb"),
+                        )
                         Column(
                             modifier = Modifier
-                                .weight(0.95f)
-                                .fillMaxHeight(),
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, MyraVoid.copy(alpha = 0.92f)),
+                                    ),
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
                         ) {
-                            OrbCenterpiece(uiState = uiState, orbSize = if (availableHeight < 480.dp) 220.dp else 270.dp)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            MicActionControl(
-                                uiState = uiState,
-                                onToggleMic = onToggleMic,
-                                onInterrupt = onInterrupt,
+                            WaveformVisualizer(
+                                amplitude = uiState.amplitude,
+                                isActive = uiState.isActiveMode || uiState.orbState == OrbState.SPEAKING,
+                                accentColor = if (uiState.orbState == OrbState.SPEAKING) MyraPurple else MyraCyan,
+                                modifier = Modifier
+                                    .width(190.dp)
+                                    .testTag("myra_waveform"),
                             )
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1.05f)
-                                .fillMaxHeight(),
-                        ) {
-                            
-                            Spacer(modifier = Modifier.height(8.dp))
-                            ChatHistoryList(
-                                messages = chatMessages,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            TextCommandInputBar(
-                                value = commandText,
-                                onValueChange = { commandText = it },
-                                onSend = {
-                                    onSendText(commandText)
-                                    commandText = ""
-                                },
+                            Text(
+                                text = uiState.statusText,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MyraTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("status_text"),
                             )
                         }
                     }
-                } else {
-                    val compactOrbSize = when {
-                        availableHeight < 420.dp -> 130.dp
-                        availableHeight < 560.dp -> 160.dp
-                        else -> 190.dp
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        OrbCenterpiece(uiState = uiState, orbSize = compactOrbSize)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
+
+                    if (chatMessages.isNotEmpty()) {
                         ChatHistoryList(
                             messages = chatMessages,
-                            modifier = if (chatMessages.isEmpty()) {
-                                Modifier.fillMaxWidth().height(if (availableHeight < 560.dp) 76.dp else 92.dp)
-                            } else {
-                                Modifier.weight(1f).fillMaxWidth()
-                            },
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TextCommandInputBar(
-                            value = commandText,
-                            onValueChange = { commandText = it },
-                            onSend = {
-                                onSendText(commandText)
-                                commandText = ""
-                            },
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        MicActionControl(
-                            uiState = uiState,
-                            onToggleMic = onToggleMic,
-                            onInterrupt = onInterrupt,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (compact) 58.dp else 76.dp),
                         )
                     }
+
+                    Spacer(Modifier.height(8.dp))
+                    TextCommandInputBar(
+                        value = commandText,
+                        onValueChange = { commandText = it },
+                        onSend = {
+                            val message = commandText.trim()
+                            if (message.isNotEmpty()) onSendText(message)
+                            commandText = ""
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    MicActionControl(
+                        uiState = uiState,
+                        onToggleMic = onToggleMic,
+                        onInterrupt = onInterrupt,
+                    )
+                    Spacer(Modifier.height(4.dp))
                 }
             }
             NavigationBar(
