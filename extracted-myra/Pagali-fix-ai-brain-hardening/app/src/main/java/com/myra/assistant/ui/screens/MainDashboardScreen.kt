@@ -119,6 +119,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.myra.assistant.avatar.MyraAvatarStage
 import com.myra.assistant.model.AppCommand
 import com.myra.assistant.model.ChatMessage
 import com.myra.assistant.model.ConnectionMode
@@ -555,11 +556,26 @@ private fun TopHudBar(
 @Composable
 private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.unit.Dp) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        MyraOrbCanvas(
+        val avatarHeight = when {
+            orbSize.value <= 90f -> 150.dp
+            orbSize.value <= 110f -> 185.dp
+            orbSize.value <= 160f -> 220.dp
+            else -> 280.dp
+        }
+        MyraAvatarStage(
             orbState = uiState.orbState,
-            amplitude = uiState.amplitude,
-            orbSize = orbSize,
-            modifier = Modifier.testTag("myra_orb"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(avatarHeight)
+                .testTag("myra_avatar_stage"),
+            fallback = {
+                MyraOrbCanvas(
+                    orbState = uiState.orbState,
+                    amplitude = uiState.amplitude,
+                    orbSize = orbSize,
+                    modifier = Modifier.testTag("myra_orb"),
+                )
+            },
         )
         WaveformVisualizer(
             amplitude = uiState.amplitude,

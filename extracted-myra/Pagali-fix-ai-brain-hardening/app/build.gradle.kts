@@ -99,6 +99,8 @@ android {
 
 // Unused template dependencies are commented out to keep APK size optimized.
 dependencies {
+  // SceneView 4.18 supports the current Android toolchain while rendering the bundled GLB on-device.
+  implementation("io.github.sceneview:sceneview:4.18.0")
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
