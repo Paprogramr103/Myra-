@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -143,6 +144,7 @@ fun SettingsScreen(
     onImportBackup: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val currentLocale = LocalConfiguration.current.locales[0]
 
     var connectionMode by remember(settings.connectionMode) { mutableStateOf(settings.connectionMode) }
     var apiKey by remember(settings.apiKey) { mutableStateOf(settings.apiKey) }
@@ -698,7 +700,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(memory.emotion.replaceFirstChar { it.uppercase() }, color = MyraCyan, style = MaterialTheme.typography.labelSmall)
                                 Text(memory.context, color = MyraTextPrimary, style = MaterialTheme.typography.bodyMedium)
-                                Text("Date: ${java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(memory.createdAt))}", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text("Date: ${java.text.SimpleDateFormat("dd MMM yyyy", currentLocale).format(java.util.Date(memory.createdAt))}", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Text("Your words: “${memory.sourceText}”", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = {
                                     editingEmotionalMemoryKey = memory.memoryKey
@@ -744,7 +746,7 @@ fun SettingsScreen(
                                 Text("Parameters: ${entry.parameterNames.ifBlank { "none" }}", color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Text(entry.resultSummary, color = MyraTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(entry.timestamp)),
+                                    java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", currentLocale).format(java.util.Date(entry.timestamp)),
                                     color = MyraTextHint,
                                     style = MaterialTheme.typography.labelSmall,
                                 )
