@@ -17,6 +17,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.myra.assistant.MyraApplication
 import com.myra.assistant.ai.AudioEngine
+import com.myra.assistant.avatar.AvatarAudioEnvelope
 import com.myra.assistant.ai.CommandParser
 import com.myra.assistant.ai.CallDecisionParser
 import com.myra.assistant.ai.ChatHistoryToolRegistry
@@ -348,7 +349,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // The exact speaker PCM chunk drives near-real-time jaw motion.
                 // The Gemini voice and audio playback pipeline remain untouched.
                 _uiState.value = _uiState.value.copy(
-                    avatarSpeechStrength = pcm16RmsForAvatar(pcm24k),
+                    avatarSpeechStrength = AvatarAudioEnvelope.pcm16Rms(pcm24k),
                 )
             }
                         onInputTranscript = { chunk ->
@@ -1917,21 +1918,3 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 private const val MAX_VOICE_BUFFER_BYTES = 16_000 * 2 * 10
-
-/** Normalized RMS of signed little-endian PCM16 speaker audio (0..1). */
-private fun pcm16RmsForAvatar(pcm: ByteArray): Float {
-    if (pcm.size < 2) return 0f
-    var sumSquares = 0.0
-    var samples = 0
-    var index = 0
-    while (index + 1 < pcm.size) {
-        val sample = ((pcm[index + 1].toInt() shl 8) or (pcm[index].toInt() and 0xff)).toShort().toInt()
-        val normalized = sample / 32768.0
-        sumSquares += normalized * normalized
-        samples++
-        index += 2
-    }
-    if (samples == 0) return 0f
-    val rms = kotlin.math.sqrt(sumSquares / samples).toFloat()
-    return ((rms - 0.008f) / 0.22f).coerceIn(0f, 1f)
-}
