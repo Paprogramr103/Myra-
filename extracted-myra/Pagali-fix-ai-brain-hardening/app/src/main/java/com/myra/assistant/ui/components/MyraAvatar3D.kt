@@ -2,14 +2,12 @@ package com.myra.assistant.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import com.myra.assistant.model.OrbState
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
@@ -29,7 +27,6 @@ import io.github.sceneview.model.engine
 fun MyraAvatar3D(
     orbState: OrbState,
     amplitude: Float,
-    avatarHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val isSpeaking = orbState == OrbState.SPEAKING
@@ -44,9 +41,7 @@ fun MyraAvatar3D(
     val modelLoader = rememberModelLoader(engine)
 
     SceneView(
-        modifier = modifier
-            .width(avatarHeight * 0.72f)
-            .height(avatarHeight),
+        modifier = modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
         autoCenterContent = true,
@@ -62,7 +57,7 @@ fun MyraAvatar3D(
                 animationName = if (isSpeaking) "Talk" else "Idle",
                 animationLoop = true,
                 animationSpeed = 1f,
-                scaleToUnits = 1.65f,
+                scaleToUnits = 1.72f,
             )
 
             // Cache only renderables that actually contain the jawOpen morph target.
