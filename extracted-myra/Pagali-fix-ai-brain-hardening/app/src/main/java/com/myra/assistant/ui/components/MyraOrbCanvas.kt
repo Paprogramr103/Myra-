@@ -126,6 +126,43 @@ fun MyraOrbCanvas(
             center = Offset(cx, cy),
         )
 
+        // 2b. MYRA face: local audio-reactive mouth movement.
+        // Gemini Live currently delivers output audio and transcription as separate
+        // events, without word/phoneme timestamps. The mouth therefore follows the
+        // actual PCM playback envelope (amplitude) rather than claiming phoneme-perfect sync.
+        val faceScale = baseRadius
+        val eyeY = cy - faceScale * 0.20f
+        val eyeOffset = faceScale * 0.34f
+        val eyeRadius = (faceScale * 0.055f).coerceAtLeast(2.5f)
+        val faceInk = Color(0xFF07111F).copy(alpha = 0.88f)
+        drawCircle(faceInk, eyeRadius, Offset(cx - eyeOffset, eyeY))
+        drawCircle(faceInk, eyeRadius, Offset(cx + eyeOffset, eyeY))
+
+        val mouthActivity = if (orbState == OrbState.SPEAKING) smoothAmplitude else 0f
+        val mouthWidth = faceScale * (0.38f + mouthActivity * 0.16f)
+        val mouthHeight = faceScale * (0.025f + mouthActivity * 0.34f)
+        val mouthCenterY = cy + faceScale * 0.27f
+        if (mouthActivity < 0.055f) {
+            drawLine(
+                color = faceInk,
+                start = Offset(cx - mouthWidth * 0.48f, mouthCenterY),
+                end = Offset(cx + mouthWidth * 0.48f, mouthCenterY),
+                strokeWidth = (faceScale * 0.045f).coerceAtLeast(2.2f),
+                cap = StrokeCap.Round,
+            )
+        } else {
+            drawOval(
+                color = faceInk,
+                topLeft = Offset(cx - mouthWidth / 2f, mouthCenterY - mouthHeight / 2f),
+                size = Size(mouthWidth, mouthHeight),
+            )
+            drawOval(
+                color = Color(0xFF9D6A9D).copy(alpha = 0.34f),
+                topLeft = Offset(cx - mouthWidth * 0.30f, mouthCenterY + mouthHeight * 0.12f),
+                size = Size(mouthWidth * 0.60f, (mouthHeight * 0.20f).coerceAtLeast(1f)),
+            )
+        }
+
         // 3. Three rotating dashed rings
         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), 0f)
         for (i in 1..3) {
