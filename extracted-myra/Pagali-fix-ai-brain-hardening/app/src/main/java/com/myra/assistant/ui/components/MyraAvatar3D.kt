@@ -67,15 +67,17 @@ fun MyraAvatar3D(
 
             // Cache only renderables that actually contain the jawOpen morph target.
             // Updating a single morph index preserves the model's blink/expression weights.
-            val jawTargets = remember(avatar) {
+            val jawTargets = remember<List<Pair<Int, Int>>>(avatar) {
                 val manager = avatar.engine.renderableManager
-                avatar.entities.mapNotNull { entity ->
-                    if (!manager.hasComponent(entity)) {
-                        null
-                    } else {
-                        val names = avatar.asset.getMorphTargetNames(entity).toList()
-                        val jawIndex = names.indexOf("jawOpen")
-                        if (jawIndex >= 0) manager.getInstance(entity) to jawIndex else null
+                buildList<Pair<Int, Int>> {
+                    for (entity: Int in avatar.entities) {
+                        if (manager.hasComponent(entity)) {
+                            val names = avatar.asset.getMorphTargetNames(entity).toList()
+                            val jawIndex = names.indexOf("jawOpen")
+                            if (jawIndex >= 0) {
+                                add(manager.getInstance(entity) to jawIndex)
+                            }
+                        }
                     }
                 }
             }
