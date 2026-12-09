@@ -351,8 +351,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.value = _uiState.value.copy(
                     avatarSpeechStrength = AvatarAudioEnvelope.pcm16Rms(pcm24k),
                 )
-            }
-                        onInputTranscript = { chunk ->
+            },
+            onInputTranscript = { chunk ->
                 latestInputWasMicrophoneVoice = true
                 synchronized(inputTranscriptBuffer) {
                     if (inputTranscriptBuffer.isEmpty()) latestUserUtterance = ""
