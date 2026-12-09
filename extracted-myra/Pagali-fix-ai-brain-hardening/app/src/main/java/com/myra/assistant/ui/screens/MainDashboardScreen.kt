@@ -564,6 +564,7 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
         }
         MyraAvatarStage(
             orbState = uiState.orbState,
+            speechStrength = uiState.avatarSpeechStrength,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(avatarHeight)
