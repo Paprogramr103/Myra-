@@ -39,12 +39,13 @@ val LocalMyraAvatarRendererEnabled = staticCompositionLocalOf { true }
 fun MyraAvatarStage(
     orbState: OrbState,
     speechStrength: Float = 0f,
+    speechViseme: MyraViseme = MyraViseme.REST,
     modifier: Modifier = Modifier,
     fallback: @Composable () -> Unit,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         if (LocalMyraAvatarRendererEnabled.current) {
-            RenderedMyraAvatar(orbState = orbState, speechStrength = speechStrength, fallback = fallback)
+            RenderedMyraAvatar(orbState = orbState, speechStrength = speechStrength, speechViseme = speechViseme, fallback = fallback)
         } else {
             fallback()
         }
@@ -55,6 +56,7 @@ fun MyraAvatarStage(
 private fun RenderedMyraAvatar(
     orbState: OrbState,
     speechStrength: Float,
+    speechViseme: MyraViseme,
     fallback: @Composable () -> Unit,
 ) {
     val engine = rememberEngine()
@@ -64,6 +66,7 @@ private fun RenderedMyraAvatar(
     var hasPlayedGreetingWave by remember { mutableStateOf(false) }
     val currentOrbState by rememberUpdatedState(orbState)
     val currentSpeechStrength by rememberUpdatedState(speechStrength)
+    val currentSpeechViseme by rememberUpdatedState(speechViseme)
     val lifecycleOwner = LocalLifecycleOwner.current
     var isResumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
 
@@ -107,7 +110,7 @@ private fun RenderedMyraAvatar(
                         val frame = MyraAvatarMotionController.frameAt(
                             state = motionState,
                             elapsedSeconds = (frameTime - start).coerceAtLeast(0L) / 1_000_000_000f,
-                            viseme = if (strength > 0.035f) MyraViseme.AA else MyraViseme.REST,
+                            viseme = if (strength > 0.035f) currentSpeechViseme else MyraViseme.REST,
                             speechStrength = strength,
                         )
                         val weights = MyraAvatarMorphWeights.from(frame)

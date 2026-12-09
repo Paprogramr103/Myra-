@@ -6,7 +6,7 @@ name: MYRA UI branch build
 on:
   # Build and publish the debug APK whenever the completed feature branch changes.
   push:
-    branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/premium-home-orb]
+    branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/premium-home-orb, feature/myra-realistic-3d-avatar]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
       - 'pc-companion/**'
