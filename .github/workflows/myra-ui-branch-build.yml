@@ -6,10 +6,10 @@ name: MYRA UI branch build
 on:
   # Build and publish the debug APK whenever the completed feature branch changes.
   push:
-    branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/local-audio-lipsync]
+    branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/local-audio-lipsync, feature/myra-full-body-3d-avatar]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
-      - 'pc-companion/**'
+      - 'pc-companion/**'\n      - '.github/characters/**'
       - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
     inputs:
@@ -87,6 +87,67 @@ jobs:
           test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
           test -s "app/src/main/assets/${MODEL_NAME}/conf/model.conf"
           rm -f /tmp/myra-hindi-vosk.zip
+
+      - name: Set up Node.js for reproducible 3D character generation
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Generate and validate MYRA full-body 3D avatar
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/models
+          npx --yes ara3d@0.9.0 export \
+            --params ../../.github/characters/myra.json \
+            --detail medium \
+            --animations idle,locomotion,emotes \
+            --formats glb \
+            --out /tmp/myra-avatar
+          MODEL="$(find /tmp/myra-avatar -maxdepth 1 -type f -iname '*.glb' -print -quit)"
+          test -n "$MODEL"
+          python - "$MODEL" <<'PY'
+          import json, pathlib, struct, sys
+          path = pathlib.Path(sys.argv[1])
+          data = path.read_bytes()
+          magic, version, total_length = struct.unpack_from("<4sII", data, 0)
+          if magic != b"glTF" or version != 2 or total_length != len(data):
+              raise SystemExit("Invalid or incomplete GLB container")
+          offset = 12
+          document = None
+          while offset < len(data):
+              chunk_length, chunk_type = struct.unpack_from("<II", data, offset)
+              offset += 8
+              chunk = data[offset:offset + chunk_length]
+              offset += chunk_length
+              if chunk_type == 0x4E4F534A:
+                  document = json.loads(chunk.decode("utf-8").rstrip(" \\t\\r\\n"))
+                  break
+          if document is None:
+              raise SystemExit("GLB JSON chunk is missing")
+          if not document.get("skins"):
+              raise SystemExit("Avatar has no skeletal rig")
+          animations = {item.get("name", "") for item in document.get("animations", [])}
+          if not animations:
+              raise SystemExit("Avatar has no animation clips")
+          target_names = set()
+          has_morph_targets = False
+          for mesh in document.get("meshes", []):
+              target_names.update(mesh.get("extras", {}).get("targetNames", []))
+              for primitive in mesh.get("primitives", []):
+                  has_morph_targets = has_morph_targets or bool(primitive.get("targets"))
+          if not has_morph_targets or "jawOpen" not in target_names:
+              raise SystemExit("Avatar is missing facial jaw morph targets")
+          if not any(name.lower() == "idle" for name in animations):
+              raise SystemExit("Avatar is missing the Idle animation")
+          if not any(name.lower() == "talk" for name in animations):
+              raise SystemExit("Avatar is missing the Talk animation")
+          print(f"Validated {path.name}: {len(animations)} animations, rigged skeleton, jawOpen morph target")
+          PY
+          cp "$MODEL" app/src/main/assets/models/myra_avatar.glb
+          test -s app/src/main/assets/models/myra_avatar.glb
+          du -h app/src/main/assets/models/myra_avatar.glb
 
       - name: Prepare debug signing
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
