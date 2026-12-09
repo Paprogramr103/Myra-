@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.withFrameNanos
 import com.myra.assistant.model.OrbState
@@ -108,34 +107,7 @@ private fun RenderedMyraAvatar(
                             viseme = if (strength > 0.035f) MyraViseme.AA else MyraViseme.REST,
                             speechStrength = strength,
                         )
-                        val weights = FloatArray(34).apply {
-                            this[0] = frame.blink
-                            this[1] = frame.blink
-                            this[2] = if (motionState == MyraAvatarState.THINKING) 0.12f else 0f
-                            this[3] = if (motionState == MyraAvatarState.THINKING) 0.12f else 0f
-                            this[4] = frame.cheekSquintLeft
-                            this[5] = frame.cheekSquintRight
-                            this[8] = frame.browInnerUp
-                            this[11] = frame.jawOpen
-                            this[12] = frame.smile
-                            this[14] = maxOf(frame.mouthFunnel, frame.mouthPucker)
-                            this[15] = frame.mouthClose
-                            this[19] = maxOf(frame.mouthUpperUpLeft, frame.mouthUpperUpRight)
-                            this[20] = frame.mouthClose
-                            this[21] = frame.mouthUpperUpLeft * 0.7f
-                            this[22] = frame.mouthUpperUpRight * 0.5f
-                            this[23] = frame.jawOpen * 0.35f
-                            this[24] = frame.jawOpen * 0.45f
-                            this[25] = frame.mouthSmileLeft * 0.25f
-                            this[26] = frame.mouthSmileRight * 0.25f
-                            this[27] = frame.jawOpen * 0.25f
-                            this[28] = frame.mouthFunnel * 0.35f
-                            this[29] = frame.jawOpen
-                            this[30] = frame.mouthUpperUpLeft * 0.8f
-                            this[31] = frame.jawOpen * 0.55f
-                            this[32] = frame.mouthFunnel * 0.8f
-                            this[33] = frame.mouthPucker * 0.8f
-                        }
+                        val weights = MyraAvatarMorphWeights.from(frame)
                         // Explicit offset=0 avoids the old SceneView wrapper default bug.
                         model.setMorphWeights(weights, 0)
                     }
