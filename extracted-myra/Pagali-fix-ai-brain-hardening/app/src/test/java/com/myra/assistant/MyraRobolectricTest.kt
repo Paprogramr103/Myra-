@@ -3,6 +3,7 @@ package com.myra.assistant
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import com.myra.assistant.ai.GeminiLiveClient
@@ -11,6 +12,7 @@ import com.myra.assistant.model.GeminiModelOption
 import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.model.PersonalityMode
 import com.myra.assistant.model.VoiceOption
+import com.myra.assistant.avatar.LocalMyraAvatarRendererEnabled
 import com.myra.assistant.ui.screens.MainDashboardScreen
 import com.myra.assistant.ui.theme.MyraTheme
 import com.myra.assistant.viewmodel.MainUiState
@@ -79,6 +81,7 @@ class MyraRobolectricTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             MyraTheme {
+                CompositionLocalProvider(LocalMyraAvatarRendererEnabled provides false) {
                 MainDashboardScreen(
                     uiState = MainUiState(),
                     settings = MyraSettings(),
@@ -102,6 +105,7 @@ class MyraRobolectricTest {
                     onOpenTools = {},
                     isSecureStorageAvailable = true,
                 )
+                }
             }
         }
         composeRule.onNodeWithTag("myra_orb").assertIsDisplayed()
