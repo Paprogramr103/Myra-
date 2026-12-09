@@ -1,0 +1,73 @@
+name: Generate MYRA realistic human avatar
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Branch to add the generated avatar to
+        required: true
+        default: feature/myra-realistic-3d-avatar
+
+permissions:
+  contents: write
+
+jobs:
+  generate-avatar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout MYRA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+          fetch-depth: 0
+
+      - name: Checkout CC0 human generator
+        uses: actions/checkout@v4
+        with:
+          repository: Jijjy/humanoid-maker
+          ref: main
+          path: .avatar-generator
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: .avatar-generator/package-lock.json
+
+      - name: Install generator
+        working-directory: .avatar-generator
+        run: npm ci
+
+      - name: Download CC0 MakeHuman assets
+        working-directory: .avatar-generator
+        run: npm run setup-assets
+
+      - name: Generate rigged MYRA GLB
+        run: |
+          cp tools/export-myra-avatar.ts .avatar-generator/scripts/export-myra-avatar.ts
+          cd .avatar-generator
+          npx tsx scripts/export-myra-avatar.ts ../myra-avatar-output
+
+      - name: Validate and install avatar asset
+        run: |
+          test -s myra-avatar-output/myra_avatar.glb
+          mkdir -p extracted-myra/Pagali-fix-ai-brain-hardening/app/src/main/assets/models
+          cp myra-avatar-output/myra_avatar.glb extracted-myra/Pagali-fix-ai-brain-hardening/app/src/main/assets/models/myra_avatar.glb
+          test "$(wc -c < extracted-myra/Pagali-fix-ai-brain-hardening/app/src/main/assets/models/myra_avatar.glb)" -gt 100000
+
+      - name: Commit generated avatar to target branch
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add extracted-myra/Pagali-fix-ai-brain-hardening/app/src/main/assets/models/myra_avatar.glb
+          if git diff --cached --quiet; then
+            echo "No avatar changes to commit."
+            exit 0
+          fi
+          git commit -m "Add generated MYRA humanoid GLB avatar"
+          git push origin "HEAD:${TARGET_BRANCH}"
