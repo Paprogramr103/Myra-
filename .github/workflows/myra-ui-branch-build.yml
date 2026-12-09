@@ -9,7 +9,8 @@ on:
     branches: [feature/voice-guardian, feature/advanced-safe-tools, feature/local-audio-lipsync, feature/myra-full-body-3d-avatar]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/**'
-      - 'pc-companion/**'\n      - '.github/characters/**'
+      - 'pc-companion/**'
+      - '.github/characters/**'
       - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
     inputs:
