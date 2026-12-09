@@ -1,6 +1,5 @@
 package com.myra.assistant.avatar
 
-import kotlin.math.PI
 import kotlin.math.sin
 
 /**
@@ -38,7 +37,7 @@ data class MyraAvatarFrame(
 )
 
 object MyraAvatarMotionController {
-    private const val TWO_PI = (2.0 * PI).toFloat()
+    private const val TWO_PI = 6.2831855f
 
     /**
      * @param elapsedSeconds monotonic time since the current animation session began.
