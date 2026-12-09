@@ -38,7 +38,6 @@ fun MyraAvatarStage(
     }
 }
 
-
 @Composable
 private fun RenderedMyraAvatar(
     orbState: OrbState,
@@ -47,10 +46,9 @@ private fun RenderedMyraAvatar(
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/myra_avatar.glb")
-    val clip = when (orbState) {
-        OrbState.SPEAKING -> "talk"
-        OrbState.LISTENING, OrbState.THINKING, OrbState.IDLE -> "idle"
-    }
+    // glTF animation names are case-sensitive. The bundled asset exports
+    // "Idle", "Wave", and "Talk" (not lowercase variants).
+    val clip = MyraAvatarClipSelector.forState(orbState)
     if (model == null) {
         fallback()
     } else {
