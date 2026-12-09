@@ -145,7 +145,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val locales = LocalConfiguration.current.locales
-    val currentLocale = if (locales.isEmpty) java.util.Locale.ROOT else locales[0]
+    val currentLocale = if (locales.isEmpty()) java.util.Locale.ROOT else locales[0]
 
     var connectionMode by remember(settings.connectionMode) { mutableStateOf(settings.connectionMode) }
     var apiKey by remember(settings.apiKey) { mutableStateOf(settings.apiKey) }
