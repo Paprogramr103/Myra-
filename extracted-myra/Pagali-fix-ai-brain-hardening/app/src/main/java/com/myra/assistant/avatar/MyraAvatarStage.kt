@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -61,6 +62,8 @@ private fun RenderedMyraAvatar(
     val model = rememberModelInstance(modelLoader, "models/myra_avatar.glb")
     var greetingWave by remember { mutableStateOf(false) }
     var hasPlayedGreetingWave by remember { mutableStateOf(false) }
+    val currentOrbState by rememberUpdatedState(orbState)
+    val currentSpeechStrength by rememberUpdatedState(speechStrength)
     val lifecycleOwner = LocalLifecycleOwner.current
     var isResumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
 
@@ -88,14 +91,14 @@ private fun RenderedMyraAvatar(
     } else {
         // The GLB contains 34 named morph targets. Keep the order in sync with
         // mesh.extras.targetNames in assets/models/myra_avatar.glb.
-        LaunchedEffect(model, orbState, speechStrength, isResumed) {
+        LaunchedEffect(model, isResumed) {
             if (isResumed) {
                 val start = System.nanoTime()
                 while (true) {
                     withFrameNanos { frameTime ->
-                        val speaking = orbState == OrbState.SPEAKING
-                        val strength = if (speaking) speechStrength.coerceIn(0f, 1f) else 0f
-                        val motionState = when (orbState) {
+                        val speaking = currentOrbState == OrbState.SPEAKING
+                        val strength = if (speaking) currentSpeechStrength.coerceIn(0f, 1f) else 0f
+                        val motionState = when (currentOrbState) {
                             OrbState.SPEAKING -> MyraAvatarState.SPEAKING
                             OrbState.LISTENING -> MyraAvatarState.LISTENING
                             OrbState.THINKING -> MyraAvatarState.THINKING
