@@ -158,6 +158,12 @@
             android:stopWithTask="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Receives the bounded Termux RUN_COMMAND result for MYRA's allowlisted NetHunter tasks. -->
+        <service
+            android:name=".service.TermuxCommandResultService"
+            android:enabled="true"
+            android:exported="false" />
+
         <!-- Incoming Call Monitor Service -->
         <service
             android:name=".service.CallMonitorService"
