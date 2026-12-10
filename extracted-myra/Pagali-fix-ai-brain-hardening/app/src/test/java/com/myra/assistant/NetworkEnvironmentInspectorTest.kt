@@ -24,5 +24,7 @@ class NetworkEnvironmentInspectorTest {
         assertTrue(report.contains("Other-device scan: not performed."))
         assertTrue(report.contains("Other-device probe: not performed."))
         assertTrue(report.contains("Other-device connection: not attempted."))
+        assertTrue(report.contains("Connected hotspot client list: not exposed"))
+        assertTrue(report.contains("Hotspot client count: unavailable"))
     }
 }
