@@ -70,6 +70,11 @@ object TermuxAllowlistedWorkflow {
     fun createToolVersionCheck(profile: String): Result<TermuxTaskSpec> = runCatching {
         val normalized = profile.trim().lowercase()
         val (binary, args, title) = when (normalized) {
+            "termux-preflight" -> Triple(
+                "/data/data/com.termux/files/usr/bin/sh",
+                listOf("-c", "for t in nmap sqlmap nikto yara clamscan apktool jadx nethunter; do if command -v \"\$t\" >/dev/null 2>&1; then printf 'AVAILABLE %s: ' \"\$t\"; command -v \"\$t\"; else printf 'MISSING %s\\n' \"\$t\"; fi; done"),
+                "Check Termux tools and NetHunter launcher",
+            )
             "nmap-version" -> Triple("$TERMUX_BIN/nmap", listOf("--version"), "Check Nmap installation")
             "sqlmap-version" -> Triple("$TERMUX_BIN/sqlmap", listOf("--version"), "Check SQLMap installation")
             "nikto-version" -> Triple("$TERMUX_BIN/nikto", listOf("-Version"), "Check Nikto installation")
