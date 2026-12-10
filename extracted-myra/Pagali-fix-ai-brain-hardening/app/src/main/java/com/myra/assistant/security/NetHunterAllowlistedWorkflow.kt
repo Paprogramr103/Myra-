@@ -1,0 +1,89 @@
+package com.myra.assistant.security
+
+import java.net.URI
+import java.util.Locale
+
+data class NetHunterTaskSpec(val id: String, val title: String, val arguments: List<String>, val targetScope: String) {
+    val commandPath = "/data/data/com.termux/files/usr/bin/nethunter"
+    val workingDirectory = "/data/data/com.termux/files/home"
+}
+
+/** Fixed Kali CLI profiles via NetHunter Rootless (proot); not Android root or custom-kernel access. */
+object NetHunterAllowlistedWorkflow {
+    private const val DOWNLOAD_ROOT = "/sdcard/Download/"
+
+    fun createTask(tool: String, target: String = "", rulesPath: String = "", apkPath: String = "", userConfirmedExactScope: Boolean): Result<NetHunterTaskSpec> = runCatching {
+        require(userConfirmedExactScope) { "इस NetHunter task के लिए exact target/file की स्पष्ट पुष्टि आवश्यक है।" }
+        when (tool.trim().lowercase(Locale.ROOT)) {
+            "sqlmap" -> {
+                val url = validateLabUrl(target)
+                NetHunterTaskSpec("nethunter_sqlmap_lab", "SQLMap low-impact lab banner check",
+                    listOf("sqlmap", "--batch", "--risk=1", "--level=1", "--threads=1", "--timeout=5", "--retries=0", "--banner", "--url", url), url)
+            }
+            "nikto" -> {
+                val url = validateLabUrl(target)
+                NetHunterTaskSpec("nethunter_nikto_lab", "Nikto bounded lab web-server check",
+                    listOf("nikto", "-host", url, "-nointeractive", "-maxtime", "2m", "-Tuning", "123b"), url)
+            }
+            "yara" -> {
+                val rules = validateDownloadFile(rulesPath, setOf("yar", "yara"))
+                val file = validateDownloadFile(target, null)
+                NetHunterTaskSpec("nethunter_yara_rules_scan", "YARA rules scan of one local file",
+                    listOf("yara", "-a", "30", "-p", "1", "-z", "52428800", rules, file),
+                    "rules=$rules; target=$file; 30-second timeout; 50 MB max file")
+            }
+            "apktool" -> {
+                val apk = validateDownloadFile(apkPath, setOf("apk"))
+                val name = safeBaseName(apk)
+                NetHunterTaskSpec("nethunter_apktool_local_apk", "Apktool local APK decode",
+                    listOf("apktool", "d", apk, "-o", "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), apk)
+            }
+            "jadx" -> {
+                val apk = validateDownloadFile(apkPath, setOf("apk"))
+                val name = safeBaseName(apk)
+                NetHunterTaskSpec("nethunter_jadx_local_apk", "JADX local APK source analysis",
+                    listOf("jadx", "-d", "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk), apk)
+            }
+            else -> error("केवल sqlmap, nikto, yara, apktool या jadx NetHunter profile स्वीकार हैं।")
+        }
+    }
+
+    private fun validateLabUrl(raw: String): String {
+        val value = raw.trim()
+        require(value.length in 10..240) { "Lab URL 10 से 240 characters का होना चाहिए।" }
+        val uri = URI(value)
+        require(uri.scheme?.lowercase(Locale.ROOT) in setOf("http", "https")) { "केवल http/https lab URL स्वीकार है।" }
+        require(uri.userInfo.isNullOrBlank() && uri.rawFragment.isNullOrBlank()) { "Lab URL में credentials या fragment स्वीकार नहीं हैं।" }
+        val host = uri.host?.lowercase(Locale.ROOT) ?: error("Lab URL में valid host नहीं है।")
+        require(isPrivateOrLoopbackIpv4(host)) { "केवल localhost या private RFC1918 IPv4 lab target स्वीकार है; public/domain target blocked है।" }
+        require(uri.port == -1 || uri.port in setOf(80, 443, 3000, 5000, 8000, 8080, 8443, 8888)) { "Lab port allowlist में नहीं है।" }
+        return uri.toASCIIString()
+    }
+
+    private fun isPrivateOrLoopbackIpv4(host: String): Boolean {
+        if (host == "localhost" || host == "127.0.0.1") return true
+        val parts = host.split(".")
+        if (parts.size != 4) return false
+        val octets = parts.map { it.toIntOrNull() ?: return false }
+        if (octets.any { it !in 0..255 } || parts.zip(octets).any { (s, n) -> s != n.toString() }) return false
+        val (a, b) = octets
+        return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
+    }
+
+    private fun validateDownloadFile(raw: String, extensions: Set<String>?): String {
+        val value = raw.trim()
+        require(value.startsWith(DOWNLOAD_ROOT) && value.length <= 220) { "File path केवल /sdcard/Download/ के अंदर स्वीकार है।" }
+        require(!value.contains("..") && !value.contains('\\') && value.matches(Regex("/sdcard/Download/[A-Za-z0-9._/-]+"))) {
+            "File path में unsafe characters या traversal स्वीकार नहीं है।"
+        }
+        val leaf = value.substringAfterLast('/')
+        require(leaf.isNotBlank() && leaf != "." && leaf != "..") { "File name invalid है।" }
+        if (extensions != null) {
+            val extension = leaf.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            require(extension in extensions) { "File extension ${extensions.joinToString("/")} होना चाहिए।" }
+        }
+        return value
+    }
+
+    private fun safeBaseName(path: String): String = path.substringAfterLast('/').substringBeforeLast('.').take(80).ifBlank { "local-app" }
+}
