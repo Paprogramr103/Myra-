@@ -263,7 +263,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_voice_reliability_status",
-            description = "Read MYRA background reliability indicators: microphone and notification permissions, offline wake-word and Gemini Live foreground service states, call monitor state, GPS monitor last-reported state and last-fix age, and Android battery-optimization exemption. Read-only; does not start recording, change voice settings, or modify AudioEngine.",
+            description = "Read MYRA background reliability indicators: microphone/notification permissions, wake service state, actual Vosk worker and AudioRecord capture flags, CPU wake-lock flag, Gemini Live foreground-service wrapper state, call monitor, GPS monitor state/fix age, and battery-optimization exemption. Reports Android's boot-time microphone-service restriction and does not claim these flags prove screen-off success or Gemini WebSocket connectivity. Read-only; does not start recording or modify AudioEngine.",
             commandType = AppCommand.GET_VOICE_RELIABILITY_STATUS,
         ),
         ToolDefinition(
