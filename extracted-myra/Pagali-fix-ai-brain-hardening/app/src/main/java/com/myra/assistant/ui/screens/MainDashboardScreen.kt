@@ -251,7 +251,8 @@ fun MainDashboardScreen(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                val compact = maxHeight < 620.dp
+                val availableStageHeight = maxHeight
+                val compact = availableStageHeight < 620.dp
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,7 +278,7 @@ fun MainDashboardScreen(
                         MyraAvatar3D(
                             orbState = uiState.orbState,
                             amplitude = uiState.amplitude,
-                            avatarHeight = maxHeight,
+                            avatarHeight = availableStageHeight,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("myra_orb"),
