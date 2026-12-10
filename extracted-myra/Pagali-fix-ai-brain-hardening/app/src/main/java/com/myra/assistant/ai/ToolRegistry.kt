@@ -52,6 +52,23 @@ object ToolRegistry {
             commandType = AppCommand.SOCIAL_LIKE_POST,
         ),
         ToolDefinition(
+            name = "scroll_visible_social_feed",
+            description = "Scroll the currently foreground Instagram or Facebook screen up or down by a bounded number of steps (1 to 3). Requires MYRA Accessibility Service and the intended social screen already open. Login/verification gates and screens without a unique scrollable area are refused. This does not like, follow, message, or publish anything.",
+            commandType = AppCommand.SOCIAL_SCROLL_FEED,
+            parameters = mapOf(
+                "direction" to ("STRING" to "up or down"),
+                "steps" to ("STRING" to "Number of scroll steps, 1 to 3; default 1"),
+            ),
+            requiredParams = listOf("direction"),
+        ),
+        ToolDefinition(
+            name = "prepare_social_post",
+            description = "Place the exact user-provided caption into one unique visible Instagram/Facebook post composer that the user has already opened. Requires MYRA Accessibility Service and an already-open composer. It never taps Share/Post/Publish; the user reviews and publishes manually. Refuses login gates, multiple editable fields, or ambiguous screens.",
+            commandType = AppCommand.SOCIAL_PREPARE_POST,
+            parameters = mapOf("caption" to ("STRING" to "Exact user-provided post caption, maximum 2000 characters")),
+            requiredParams = listOf("caption"),
+        ),
+        ToolDefinition(
             name = "send_social_message",
             description = "Stage a direct message for the exact currently open Instagram/Facebook conversation. Require the exact visible recipient name, read the exact message aloud, wait for one explicit yes/no confirmation, then recheck foreground app, recipient, composer text and one unique Send control. Send at most once. Report success only if the exact message newly appears in the visible conversation. Stop on login, password, OTP, verification, ambiguous recipient or screen change. Do not use for public posts or comments.",
             commandType = AppCommand.SOCIAL_SEND_MESSAGE,
@@ -600,6 +617,17 @@ object ToolRegistry {
             "search_nearby" -> if (args.optString("query").length > 100) {
                 return "Nearby search query must be 100 characters or fewer."
             }
+            "scroll_visible_social_feed" -> {
+                if (args.optString("direction").lowercase() !in setOf("up", "down")) {
+                    return "direction must be up or down."
+                }
+                if (args.has("steps") && args.optString("steps").toIntOrNull()?.let { it in 1..3 } != true) {
+                    return "steps must be from 1 to 3."
+                }
+            }
+            "prepare_social_post" -> if (args.optString("caption").isBlank() || args.optString("caption").length > 2_000) {
+                return "caption must contain 1 to 2000 characters."
+            }
             "send_social_message" -> {
                 if (args.optString("target").length > 80 || args.optString("message").length > 2000) {
                     return "Social message recipient or message is too long."
@@ -721,6 +749,8 @@ object ToolRegistry {
             "control_media" -> AppCommand(AppCommand.MEDIA_CONTROL, mapOf("action" to args.getString("action").lowercase()))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "like_visible_social_post" -> AppCommand(AppCommand.SOCIAL_LIKE_POST)
+            "scroll_visible_social_feed" -> AppCommand(AppCommand.SOCIAL_SCROLL_FEED, mapOf("direction" to args.getString("direction").lowercase(), "steps" to args.optString("steps", "1")))
+            "prepare_social_post" -> AppCommand(AppCommand.SOCIAL_PREPARE_POST, mapOf("caption" to args.getString("caption")))
             "send_social_message" -> AppCommand(AppCommand.SOCIAL_SEND_MESSAGE, mapOf("target" to args.getString("target"), "message" to args.getString("message")))
             "read_visible_social_screen" -> AppCommand(AppCommand.SOCIAL_READ_SCREEN)
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
