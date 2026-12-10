@@ -79,6 +79,7 @@ class NetHunterAllowlistedWorkflowTest {
         val task = NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/sample.apk", userConfirmedExactScope = true).getOrThrow()
         assertTrue(task.arguments.any { it.contains("OUTPUT_VERIFIED_DIR") })
         assertTrue(task.arguments.any { it.contains("OUTPUT_ALREADY_EXISTS") })
+        assertTrue(task.arguments.any { it.contains("OUTPUT_PARENT_SYMLINK_BLOCKED") })
         assertTrue(task.arguments.contains("/sdcard/Download/MyraAnalysis/sample-jadx"))
         assertTrue(task.arguments.contains("209715200"))
         assertTrue(task.arguments.any { it.contains("OUTPUT_VERIFIED_DIR") })
