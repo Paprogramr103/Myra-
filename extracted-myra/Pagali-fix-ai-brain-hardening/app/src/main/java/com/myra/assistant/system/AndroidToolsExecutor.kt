@@ -988,7 +988,10 @@ class AndroidToolsExecutor(
                 resultSummary = "Handed off fixed ${task.arguments.joinToString(" ")} local-only profile; output not verified.",
             )
             ToolExecutionResult(true, "Termux को ${task.title.lowercase()} अनुरोध दिया गया। Result callback pending है; कुछ देर बाद get_last_nethunter_task_result से output और exit code पढ़ें। allow-external-apps=true आवश्यक है।")
-        }.getOrElse { ToolExecutionResult(false, "Termux handoff असफल: ${it.message ?: "unknown error"}") }
+        }.getOrElse {
+            clearPendingExternalTask(task.id)
+            ToolExecutionResult(false, "Termux handoff असफल: ${it.message ?: "unknown error"}")
+        }
     }
 
     private suspend fun runTermuxClamAvDownloadsScan(confirmed: Boolean): ToolExecutionResult {
@@ -1025,7 +1028,10 @@ class AndroidToolsExecutor(
                 true,
                 "Read-only ClamAV scan request Termux को दिया गया: /sdcard/Download, अधिकतम 2000 files, 50 MB प्रति file और 200 MB total scan limit। पहले Termux में 'termux-setup-storage' पूरा होना चाहिए। कोई file delete/quarantine/modify नहीं होगी। Result callback pending है; get_last_nethunter_task_result से transcript और exit code पढ़ें।",
             )
-        }.getOrElse { ToolExecutionResult(false, "ClamAV scan handoff असफल: ${it.message ?: "unknown error"}") }
+        }.getOrElse {
+            clearPendingExternalTask(task.id)
+            ToolExecutionResult(false, "ClamAV scan handoff असफल: ${it.message ?: "unknown error"}")
+        }
     }
 
     private suspend fun runTermuxToolVersionCheck(profile: String): ToolExecutionResult {
@@ -1059,7 +1065,10 @@ class AndroidToolsExecutor(
                 resultSummary = "Handed off fixed local version check for ${task.id}; waiting for Termux result callback.",
             )
             ToolExecutionResult(true, "Termux को ${task.title} अनुरोध दिया गया। Result callback pending है; कुछ देर बाद get_last_nethunter_task_result से AVAILABLE/MISSING या version output और exit code पढ़ें। कोई target या user file access नहीं हुई। allow-external-apps=true आवश्यक है।")
-        }.getOrElse { ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}") }
+        }.getOrElse {
+            clearPendingExternalTask(task.id)
+            ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}")
+        }
     }
 
 
@@ -1072,6 +1081,26 @@ class AndroidToolsExecutor(
         val major = parts[0]
         val minor = parts[1]
         return major > 0 || minor >= 109
+    }
+
+    private fun clearPendingExternalTask(taskId: String) {
+        val prefs = context.getSharedPreferences(
+            com.myra.assistant.service.TermuxCommandResultService.PREFS_NAME,
+            android.content.Context.MODE_PRIVATE,
+        )
+        if (prefs.getString("pending_task_id", "").orEmpty() == taskId &&
+            !prefs.getBoolean("result_received", false)
+        ) {
+            prefs.edit()
+                .putBoolean("result_received", true)
+                .putString("pending_task_id", "")
+                .putLong("started_at", 0L)
+                .putString("errmsg", "Android could not hand the task off to Termux.")
+                .putInt("exit_code", -1)
+                .putInt("err_code", 1)
+                .putLong("received_at", System.currentTimeMillis())
+                .apply()
+        }
     }
 
     private fun pendingExternalTaskMessage(): String? {
@@ -1158,7 +1187,10 @@ class AndroidToolsExecutor(
                 true,
                 "${task.title} का command NetHunter Rootless को दिया गया। Target: ${task.targetScope}. Result callback pending है; command completion, exit code और stdout/stderr बाद में get_last_nethunter_task_result से पढ़ें। पहले termux-preflight और NetHunter preflight चलाकर missing packages/storage देखें। Rootless proot है; Android root/custom kernel/native Wi-Fi injection नहीं देता।",
             )
-        }.getOrElse { ToolExecutionResult(false, "NetHunter command handoff असफल: ${it.message ?: "unknown error"}") }
+        }.getOrElse {
+            clearPendingExternalTask(task.id)
+            ToolExecutionResult(false, "NetHunter command handoff असफल: ${it.message ?: "unknown error"}")
+        }
     }
 
 
@@ -1276,7 +1308,10 @@ class AndroidToolsExecutor(
                 true,
                 "Confirmed private range ${task.targetScope} के लिए fixed Nmap top-20 TCP check Termux को दिया गया। केवल common 20 ports, slow timing, और limited retry profile है; कोई exploit/script/version scan नहीं। Result callback pending है; get_last_nethunter_task_result से output और exit code पढ़ें। allow-external-apps=true आवश्यक है।",
             )
-        }.getOrElse { ToolExecutionResult(false, "Nmap handoff असफल: ${it.message ?: "unknown error"}; scan completion confirm नहीं है।") }
+        }.getOrElse {
+            clearPendingExternalTask(task.id)
+            ToolExecutionResult(false, "Nmap handoff असफल: ${it.message ?: "unknown error"}; scan completion confirm नहीं है।")
+        }
     }
 
     private suspend fun runTermuxAllowlistedTask(
@@ -1330,6 +1365,7 @@ class AndroidToolsExecutor(
                 "MYRA ने केवल allowlisted Nmap host-discovery request Termux को दिया है: ${task.targetScope}। Termux में 'allow-external-apps=true' भी चालू होना चाहिए। Result callback pending है; get_last_nethunter_task_result से transcript और exit code पढ़ें।",
             )
         }.getOrElse {
+            clearPendingExternalTask(task.id)
             ToolExecutionResult(false, "Termux handoff असफल रहा: ${it.message ?: "Android ने service start नहीं होने दी"}। कोई scan completion confirm नहीं है।")
         }
     }
