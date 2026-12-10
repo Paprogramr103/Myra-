@@ -88,6 +88,19 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `requires explicit confirmation for ClamAV Downloads scan`() {
+        val unconfirmed = JSONObject().put("confirmed", false)
+        assertNotNull(ToolRegistry.validationError("run_termux_clamav_downloads_scan", unconfirmed))
+        assertNull(ToolRegistry.toAppCommand("run_termux_clamav_downloads_scan", unconfirmed))
+
+        val confirmed = JSONObject().put("confirmed", true)
+        assertNull(ToolRegistry.validationError("run_termux_clamav_downloads_scan", confirmed))
+        val command = ToolRegistry.toAppCommand("run_termux_clamav_downloads_scan", confirmed)
+        assertEquals(AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN, command?.type)
+        assertEquals("true", command?.params?.get("confirmed"))
+    }
+
+    @Test
     fun `requires exact confirmation for bounded Termux top port scan`() {
         val missing = JSONObject().put("cidr", "192.168.43.0/24")
         assertNotNull(ToolRegistry.validationError("run_termux_authorized_top_port_scan", missing))
