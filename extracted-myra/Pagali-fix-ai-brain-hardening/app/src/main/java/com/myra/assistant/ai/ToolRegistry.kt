@@ -210,9 +210,9 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "run_termux_local_network_diagnostics",
-            description = "Use a fixed Termux ip utility profile to read only this phone's interface addresses or local route table. Allowed profiles: interfaces, routes. No target device is contacted and no packets are sent by this diagnostic. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
+            description = "Use a fixed Termux ip utility profile to read only this phone's interface addresses, local route table, or interface counters. Allowed profiles: interfaces, routes, link-stats. No target device is contacted and no packets are sent by these local diagnostics. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
             commandType = AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS,
-            parameters = mapOf("profile" to ("STRING" to "One of: interfaces, routes")),
+            parameters = mapOf("profile" to ("STRING" to "One of: interfaces, routes, link-stats")),
             requiredParams = listOf("profile"),
         ),
         ToolDefinition(
