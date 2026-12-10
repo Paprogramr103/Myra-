@@ -228,7 +228,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "run_termux_authorized_top_port_scan",
-            description = "After the user explicitly confirms the exact private RFC1918 CIDR, hand off a fixed Nmap TCP connect check of only the top 20 common ports. Only /24 through /30 private ranges are accepted. No version detection, NSE scripts, exploit checks, arbitrary ports, public targets, or custom shell input. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
+            description = "After the user explicitly confirms the exact private RFC1918 CIDR, hand off a fixed Nmap TCP connect check of only the top 20 common ports. Only /24 through /30 private ranges are accepted. No version detection, NSE scripts, exploit checks, arbitrary ports, public targets, or custom shell input. Requires Termux 0.109 or newer, RUN_COMMAND permission, and allow-external-apps=true.",
             commandType = AppCommand.RUN_TERMUX_AUTHORIZED_PORT_SCAN,
             parameters = mapOf(
                 "cidr" to ("STRING" to "Exact authorized private IPv4 CIDR, for example 192.168.43.0/24"),
@@ -287,7 +287,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_local_network_status",
-            description = "Read Android's current network type, validation state, local IP addresses, default gateway, DNS, and this device's Wi-Fi SSID/MAC only when Android exposes them. On Android API 36+, read Wi-Fi tethering interface state through the public TetheringManager callback; connected hotspot client inventory remains unavailable. Read-only; does not enumerate other devices, scan, probe or connect.",
+            description = "Read Android's current network type, validation state, local IP addresses, a suggested private Wi-Fi CIDR when safely derivable, default gateway, DNS, and this device's Wi-Fi SSID/MAC only when Android exposes them. A suggested CIDR is informational only and is never scanned without separate explicit confirmation. On Android API 36+, read Wi-Fi tethering interface state through the public TetheringManager callback; connected hotspot client inventory remains unavailable. Read-only; does not enumerate other devices, scan, probe or connect.",
             commandType = AppCommand.GET_LOCAL_NETWORK_STATUS,
         ),
         ToolDefinition(
