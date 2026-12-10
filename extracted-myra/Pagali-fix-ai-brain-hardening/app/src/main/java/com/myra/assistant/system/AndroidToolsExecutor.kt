@@ -1385,6 +1385,28 @@ class AndroidToolsExecutor(
         val powerSave = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
         val screenInteractive = runCatching { powerManager?.isInteractive == true }.getOrDefault(false)
         val accessibilityEnabled = com.myra.assistant.service.AccessibilityHelperService.isEnabled(context)
+        val accessibilityConnected = com.myra.assistant.service.AccessibilityHelperService.instance != null
+        val keyguardLocked = runCatching {
+            context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        }.getOrDefault(false)
+        val locationManager = context.getSystemService(android.location.LocationManager::class.java)
+        val locationEnabled = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 28) locationManager?.isLocationEnabled == true
+            else locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true ||
+                locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true
+        }.getOrDefault(false)
+        val locationPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val smsDraftHandlerAvailable = runCatching {
+            context.packageManager.resolveActivity(
+                Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+            ) != null
+        }.getOrDefault(false)
         val callPermission = androidx.core.content.ContextCompat.checkSelfPermission(
             context, android.Manifest.permission.READ_PHONE_STATE,
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -1414,6 +1436,7 @@ class AndroidToolsExecutor(
             "MYRA background voice and monitoring reliability (read-only)",
             "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}; Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
             "Screen interactive now: ${if (screenInteractive) "yes" else "no"}",
+            "Keyguard/device locked now: ${if (keyguardLocked) "yes" else "no"}",
             "Android Doze/device-idle now: ${if (deviceIdle) "active" else "not active"}",
             "Battery Saver now: ${if (powerSave) "ON" else "OFF"}",
             "Microphone permission: ${if (microphoneGranted) "granted" else "missing"}",
@@ -1431,9 +1454,15 @@ class AndroidToolsExecutor(
             "GPS last location update active flag: ${if (gpsHasActiveFix) "active" else "inactive"}",
             "GPS last fix age: $gpsFixAge",
             "Battery optimization exemption: ${if (batteryExempt) "enabled" else "not exempted / not confirmed"}",
-            "Accessibility service: ${if (accessibilityEnabled) "enabled" else "disabled"}",
+            "Accessibility service setting: ${if (accessibilityEnabled) "enabled" else "disabled"}",
+            "Accessibility service connected in process: ${if (accessibilityConnected) "yes" else "no / not observable"}",
+            "Location permission: ${if (locationPermission) "granted" else "missing"}",
+            "System Location switch: ${if (locationEnabled) "ON" else "OFF / not observable"}",
+            "SOS SMS-draft handler: ${if (smsDraftHandlerAvailable) "available" else "no compatible SMS app handler found"}",
+            "SOS readiness: MYRA can only prepare an SMS draft after a saved Prime Contact is available; user review and manual Send remain mandatory.",
             "Phone-state permission: ${if (callPermission) "granted" else "missing"}",
-            "Screen-off UI automation: Android does not guarantee Accessibility taps/scrolls while the display is off or device is locked; visible foreground screen is required for verified WhatsApp/YouTube/Facebook/Instagram actions.",
+            "Screen-off UI automation: blocked/unverified whenever display is off or Keyguard is locked; visible unlocked foreground screen and connected Accessibility service are required for WhatsApp/YouTube/Facebook/Instagram actions.",
+            "Screen-off voice: worker/audio/wake-lock flags are sampled now; they do not prove wake-word detection or Gemini Live response while locked. Android/OEM battery policy, microphone FGS rules and Doze can still interrupt it.",
             "SOS delivery: confirmation screen opens a prepared SMS draft; the user must review and press Send. No automatic SMS is sent, including when screen is off.",
             "AudioEngine and voice configuration: not modified by this diagnostic.",
             "Service flags are process/device status indicators, not proof of successful microphone, call, GPS, or screen-off operation.",
