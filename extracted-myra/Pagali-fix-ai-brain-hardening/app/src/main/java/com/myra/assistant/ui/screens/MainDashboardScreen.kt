@@ -277,6 +277,7 @@ fun MainDashboardScreen(
                         MyraAvatar3D(
                             orbState = uiState.orbState,
                             amplitude = uiState.amplitude,
+                            avatarHeight = maxHeight,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("myra_orb"),
