@@ -119,6 +119,7 @@ class WakeWordService : Service() {
         val language = selectedWakeModelLanguage(Locale.getDefault().language)
         _statusNote.value = "Loading offline ${language.uppercase(Locale.ROOT)} MYRA model..."
         updateNotification("Loading offline ${language.uppercase(Locale.ROOT)} wake-word model...")
+        isWorkerActive = true
         workerThread = thread(name = "MYRA-Offline-WakeWord", isDaemon = true) {
             runKeywordSpotter()
         }
@@ -182,6 +183,7 @@ class WakeWordService : Service() {
             }
             audioRecord = recorder
             recorder.startRecording()
+            isAudioCaptureActive = recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
             nextListenerRetryDelayMs = LISTENER_RETRY_DELAY_MS
             _statusNote.value = if (language == "hi") {
                 "Hindi offline wake listening active — कहें ‘हे मायरा’ या ‘सुनो मायरा’."
@@ -240,6 +242,8 @@ class WakeWordService : Service() {
                 runCatching { recorder.release() }
             }
             audioRecord = null
+            isAudioCaptureActive = false
+            isWorkerActive = false
             releaseCpuWakeLock()
             workerThread = null
             // Recover from transient AudioRecord/OEM microphone interruptions.
@@ -384,6 +388,7 @@ class WakeWordService : Service() {
                 setReferenceCounted(false)
                 acquire()
             }
+            isCpuWakeLockHeld = cpuWakeLock?.isHeld == true
         }
     }
 
@@ -392,6 +397,7 @@ class WakeWordService : Service() {
             if (lock.isHeld) runCatching { lock.release() }
         }
         cpuWakeLock = null
+        isCpuWakeLockHeld = false
     }
 
     private fun stopListening() {
@@ -544,6 +550,18 @@ class WakeWordService : Service() {
 
         @Volatile
         var isRunning: Boolean = false
+            private set
+
+        @Volatile
+        var isWorkerActive: Boolean = false
+            private set
+
+        @Volatile
+        var isAudioCaptureActive: Boolean = false
+            private set
+
+        @Volatile
+        var isCpuWakeLockHeld: Boolean = false
             private set
 
         private val _statusNote = kotlinx.coroutines.flow.MutableStateFlow(
