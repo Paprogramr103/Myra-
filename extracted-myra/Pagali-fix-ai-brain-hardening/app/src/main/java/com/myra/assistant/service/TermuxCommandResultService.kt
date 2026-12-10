@@ -16,6 +16,12 @@ class TermuxCommandResultService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val result = intent?.getBundleExtra(EXTRA_RESULT_BUNDLE)
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val incomingExecutionId = intent?.getIntExtra(EXTRA_EXECUTION_ID, 0) ?: 0
+        val expectedExecutionId = prefs.getInt("pending_execution_id", 0)
+        if (incomingExecutionId != 0 && expectedExecutionId != 0 && incomingExecutionId != expectedExecutionId) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (result == null) {
             prefs.edit()
                 .putBoolean("result_received", false)
@@ -27,7 +33,7 @@ class TermuxCommandResultService : Service() {
         }
         prefs.edit()
             .putBoolean("result_received", true)
-            .putInt("execution_id", intent.getIntExtra(EXTRA_EXECUTION_ID, 0))
+            .putInt("execution_id", incomingExecutionId)
             .putString("task_id", intent.getStringExtra(EXTRA_TASK_ID).orEmpty().take(100))
             .putString("stdout", result.getString("stdout").orEmpty().take(MAX_STDOUT_CHARS))
             .putString("stderr", result.getString("stderr").orEmpty().take(MAX_STDERR_CHARS))
