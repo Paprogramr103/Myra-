@@ -55,6 +55,7 @@ class MyraDatabaseMigrationTest {
                 ),
             )
             assertEquals(1, database.securityFindingDao().observeRecent().first().size)
+            assertEquals("migration-network-check", database.securityFindingDao().getRecent(10).single().findingKey)
         } finally {
             database.close()
             context.deleteDatabase(name)
