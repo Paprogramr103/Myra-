@@ -216,6 +216,13 @@ object ToolRegistry {
             requiredParams = listOf("profile"),
         ),
         ToolDefinition(
+            name = "run_termux_tool_version_check",
+            description = "Run one fixed version-only check for an installed Termux security or static-analysis utility: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, or jadx-version. This checks the local binary version only; it accepts no target, file path, shell, or arbitrary arguments. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
+            commandType = AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK,
+            parameters = mapOf("profile" to ("STRING" to "One of: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, jadx-version")),
+            requiredParams = listOf("profile"),
+        ),
+        ToolDefinition(
             name = "get_security_finding_history",
             description = "Read the most recent MYRA Security Monitor findings saved locally. Returns at most 20 entries and does not run a new scan.",
             commandType = AppCommand.GET_SECURITY_FINDING_HISTORY,
@@ -583,6 +590,12 @@ object ToolRegistry {
                 }
                 if (args.getString("cidr").length > 18) return "Network CIDR is too long."
             }
+            "run_termux_tool_version_check" -> {
+                if (args.optString("profile").trim().lowercase() !in setOf(
+                    "nmap-version", "sqlmap-version", "nikto-version", "yara-version",
+                    "clamav-version", "apktool-version", "jadx-version",
+                )) return "Unknown Termux tool version profile."
+            }
             "lookup_contact" -> if (args.optString("target").length > 80) return "Contact name or number is too long."
             "search_nearby" -> if (args.optString("query").length > 100) {
                 return "Nearby search query must be 100 characters or fewer."
@@ -741,6 +754,7 @@ object ToolRegistry {
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
             "get_security_finding_history" -> AppCommand(AppCommand.GET_SECURITY_FINDING_HISTORY)
+            "run_termux_tool_version_check" -> AppCommand(AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_local_network_diagnostics" -> AppCommand(AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_authorized_host_discovery" -> AppCommand(
                 AppCommand.RUN_TERMUX_ALLOWLISTED_TASK,
