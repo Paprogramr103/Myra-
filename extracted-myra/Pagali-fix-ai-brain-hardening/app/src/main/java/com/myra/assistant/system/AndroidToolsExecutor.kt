@@ -238,6 +238,7 @@ class AndroidToolsExecutor(
             AppCommand.GET_SECURITY_FINDING_HISTORY -> getSecurityFindingHistory()
             AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS -> runTermuxLocalDiagnostics(command.params["profile"].orEmpty())
             AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK -> runTermuxToolVersionCheck(command.params["profile"].orEmpty())
+            AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN -> runTermuxClamAvDownloadsScan(command.params["confirmed"] == "true")
             AppCommand.RUN_TERMUX_ALLOWLISTED_TASK -> runTermuxAllowlistedTask(
                 command.params["cidr"].orEmpty(),
                 command.params["confirmed"] == "true",
@@ -980,6 +981,37 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(true, "Termux को केवल local-device ${task.title.lowercase()} अनुरोध दिया गया। allow-external-apps=true आवश्यक है। Terminal में output देखें; MYRA ने परिणाम verify नहीं किया है।")
         }.getOrElse { ToolExecutionResult(false, "Termux handoff असफल: ${it.message ?: "unknown error"}") }
+    }
+
+    private suspend fun runTermuxClamAvDownloadsScan(confirmed: Boolean): ToolExecutionResult {
+        val task = com.myra.assistant.security.TermuxAllowlistedWorkflow
+            .createClamAvDownloadsScan(confirmed)
+            .getOrElse { return ToolExecutionResult(false, it.message ?: "ClamAV scan confirmation missing.") }
+        val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
+        if (!installed) return ToolExecutionResult(false, "Termux स्थापित नहीं है; कोई file scan नहीं चलाई गई।")
+        if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई file scan नहीं चलाई गई।")
+        }
+        return runCatching {
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+            }
+            context.startService(intent)
+            myraRepo.recordActionOutcome(
+                commandType = "TERMUX_CLAMAV_DOWNLOADS_SCAN",
+                parameterNames = "confirmed",
+                success = true,
+                resultSummary = "Handed off bounded read-only ClamAV scan for /sdcard/Download; output not verified.",
+            )
+            ToolExecutionResult(
+                true,
+                "Read-only ClamAV scan request Termux को दिया गया: /sdcard/Download, अधिकतम 2000 files, 50 MB प्रति file और 200 MB total scan limit। पहले Termux में 'termux-setup-storage' पूरा होना चाहिए। कोई file delete/quarantine/modify नहीं होगी। Terminal output देखें; MYRA ने result verify नहीं किया।",
+            )
+        }.getOrElse { ToolExecutionResult(false, "ClamAV scan handoff असफल: ${it.message ?: "unknown error"}") }
     }
 
     private suspend fun runTermuxToolVersionCheck(profile: String): ToolExecutionResult {
