@@ -200,6 +200,7 @@ class AndroidToolsExecutor(
             AppCommand.GET_LOCAL_NETWORK_STATUS -> getLocalNetworkStatus()
             AppCommand.GET_VOICE_RELIABILITY_STATUS -> getVoiceReliabilityStatus()
             AppCommand.RUN_SECURITY_MONITOR -> runSecurityMonitor()
+            AppCommand.GET_SECURITY_FINDING_HISTORY -> getSecurityFindingHistory()
             AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -901,6 +902,21 @@ class AndroidToolsExecutor(
                 ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
             }
         }
+    }
+
+    private suspend fun getSecurityFindingHistory(): ToolExecutionResult {
+        val findings = myraRepo.getRecentSecurityFindings(20)
+        if (findings.isEmpty()) {
+            return ToolExecutionResult(true, "Security Finding History अभी खाली है। पहले run_security_monitor चलाकर MYRA की read-only जाँच करें।")
+        }
+        val lines = findings.mapIndexed { index, finding ->
+            val seen = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(finding.lastSeenAt))
+            "${index + 1}. [${finding.severity}] ${finding.title} — status: ${finding.status}; last seen: $seen. ${finding.detail}"
+        }
+        return ToolExecutionResult(
+            true,
+            (listOf("MYRA Security Finding History (latest ${findings.size})") + lines).joinToString("\\n"),
+        )
     }
 
     private suspend fun runSecurityMonitor(): ToolExecutionResult {
