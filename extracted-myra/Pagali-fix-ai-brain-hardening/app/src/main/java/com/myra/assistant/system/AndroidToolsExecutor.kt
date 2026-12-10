@@ -202,6 +202,7 @@ class AndroidToolsExecutor(
             AppCommand.RUN_SECURITY_MONITOR -> runSecurityMonitor()
             AppCommand.GET_SECURITY_FINDING_HISTORY -> getSecurityFindingHistory()
             AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS -> runTermuxLocalDiagnostics(command.params["profile"].orEmpty())
+            AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK -> runTermuxToolVersionCheck(command.params["profile"].orEmpty())
             AppCommand.RUN_TERMUX_ALLOWLISTED_TASK -> runTermuxAllowlistedTask(
                 command.params["cidr"].orEmpty(),
                 command.params["confirmed"] == "true",
@@ -935,6 +936,34 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(true, "Termux को केवल local-device ${task.title.lowercase()} अनुरोध दिया गया। allow-external-apps=true आवश्यक है। Terminal में output देखें; MYRA ने परिणाम verify नहीं किया है।")
         }.getOrElse { ToolExecutionResult(false, "Termux handoff असफल: ${it.message ?: "unknown error"}") }
+    }
+
+    private suspend fun runTermuxToolVersionCheck(profile: String): ToolExecutionResult {
+        val task = com.myra.assistant.security.TermuxAllowlistedWorkflow
+            .createToolVersionCheck(profile)
+            .getOrElse { return ToolExecutionResult(false, it.message ?: "यह Termux tool profile allowlisted नहीं है।") }
+        val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
+        if (!installed) return ToolExecutionResult(false, "Termux स्थापित नहीं है; कोई कमांड नहीं चलाई गई।")
+        if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
+        }
+        return runCatching {
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+            }
+            context.startService(intent)
+            myraRepo.recordActionOutcome(
+                commandType = "TERMUX_TOOL_VERSION_CHECK",
+                parameterNames = "profile",
+                success = true,
+                resultSummary = "Handed off fixed local version check for ${task.id}; terminal output not verified.",
+            )
+            ToolExecutionResult(true, "Termux को केवल स्थानीय ${task.title.lowercase()} अनुरोध दिया गया। कोई target या file access नहीं हुई। allow-external-apps=true आवश्यक है; terminal में version output देखें। MYRA ने output verify नहीं किया।")
+        }.getOrElse { ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}") }
     }
 
     private suspend fun runTermuxAllowlistedTask(
