@@ -25,6 +25,8 @@ class NetHunterAllowlistedWorkflowTest {
         val task = NetHunterAllowlistedWorkflow.createTask("yara", target = "/sdcard/Download/sample.apk", rulesPath = "/sdcard/Download/myra-rules.yar", userConfirmedExactScope = true).getOrThrow()
         assertTrue(task.arguments.contains("/sdcard/Download/myra-rules.yar"))
         assertTrue(task.arguments.contains("/sdcard/Download/sample.apk"))
+        assertTrue(task.arguments.contains("52428800"))
+        assertTrue(task.arguments.any { it.contains("TARGET_TOO_LARGE") })
         assertTrue(NetHunterAllowlistedWorkflow.createTask("yara", target = "/sdcard/Download/../private.apk", rulesPath = "/sdcard/Download/rules.yar", userConfirmedExactScope = true).isFailure)
     }
 
@@ -47,6 +49,8 @@ class NetHunterAllowlistedWorkflowTest {
         assertTrue(task.arguments.any { it.contains("OUTPUT_VERIFIED_DIR") })
         assertTrue(task.arguments.any { it.contains("OUTPUT_ALREADY_EXISTS") })
         assertTrue(task.arguments.contains("/sdcard/Download/MyraAnalysis/sample-jadx"))
+        assertTrue(task.arguments.contains("209715200"))
+        assertTrue(task.arguments.any { it.contains("OUTPUT_VERIFIED_DIR") })
     }
 
 }
