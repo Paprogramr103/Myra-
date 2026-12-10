@@ -4,10 +4,15 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.NetworkCapabilities
+import android.net.TetheringInterface
+import android.net.TetheringManager
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 
 /**
  * Read-only snapshot of the network Android has already assigned to this device.
@@ -16,7 +21,7 @@ import java.net.InetAddress
  * tables, open sockets, probe ports, or start a scan. Wi-Fi SSID and hardware
  * addresses are omitted to avoid exposing unnecessary identifiers.
  */
-class NetworkEnvironmentInspector(context: Context) {
+class NetworkEnvironmentInspector(private val context: Context) {
     private val connectivity = context.applicationContext
         .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
@@ -84,11 +89,9 @@ class NetworkEnvironmentInspector(context: Context) {
             lines += "Link details: not exposed by Android."
         }
 
-        // Android 15 does not expose a reliable public hotspot state/client
-        // inventory API to an ordinary third-party app. Do not use hidden APIs.
-        lines += "Hotspot/tethering status: not reliably exposed by Android's supported public API to this app."
-        lines += "Connected hotspot client list: not exposed by the supported public API for this app."
-        lines += "Hotspot client count: unavailable; MYRA will not guess from ARP/neighbour caches."
+        lines += inspectWifiHotspotStatus()
+        lines += "Connected hotspot client list: unavailable through the supported public API for this app."
+        lines += "Hotspot client count: unavailable; MYRA will not guess from ARP/neighbour caches or scan peers."
 
         // Make the privacy and no-contact guarantees visible in every generated report.
         lines += "Only this device's current Wi-Fi connection identity is reported when Android exposes it."
@@ -99,6 +102,50 @@ class NetworkEnvironmentInspector(context: Context) {
         lines += "Other-device connection: not attempted."
         return lines.joinToString("\n")
     }
+
+    private fun inspectWifiHotspotStatus(): String {
+        if (android.os.Build.VERSION.SDK_INT < 36) {
+            return "Wi-Fi hotspot status: unavailable on this Android version through the supported public API; no hidden API or root workaround used."
+        }
+        return runCatching {
+            val manager = android.os.Build.VERSION.SDK_INT.let {
+                // TetheringManager's public event callback was added in API 36.
+                connectivity?.let { _ -> contextTetheringManager() }
+            } ?: return@runCatching "Wi-Fi hotspot status: Android TetheringManager service unavailable."
+            val latch = CountDownLatch(1)
+            var wifiInterfaces: List<String>? = null
+            val callback = object : TetheringManager.TetheringEventCallback {
+                override fun onTetheredInterfacesChanged(interfaces: MutableSet<TetheringInterface>) {
+                    wifiInterfaces = interfaces
+                        .filter { it.type == TetheringManager.TETHERING_WIFI }
+                        .map { it.interfaceName }
+                        .distinct()
+                    latch.countDown()
+                }
+            }
+            manager.registerTetheringEventCallback(Executor { command -> command.run() }, callback)
+            try {
+                if (!latch.await(500, TimeUnit.MILLISECONDS)) {
+                    "Wi-Fi hotspot status: Android did not return a tethering state in time."
+                } else {
+                    val active = wifiInterfaces.orEmpty()
+                    if (active.isEmpty()) {
+                        "Wi-Fi hotspot status: Android reports no active Wi-Fi tethering interface."
+                    } else {
+                        "Wi-Fi hotspot status: active (Android reports ${active.size} Wi-Fi tethering interface(s): ${active.joinToString()})."
+                    }
+                }
+            } finally {
+                runCatching { manager.unregisterTetheringEventCallback(callback) }
+            }
+        }.getOrElse {
+            "Wi-Fi hotspot status: unavailable from Android public API (${it.javaClass.simpleName}); no hidden API or peer scan used."
+        }
+    }
+
+    @androidx.annotation.RequiresApi(36)
+    private fun contextTetheringManager(): TetheringManager? =
+        context.getSystemService(TetheringManager::class.java)
 
     private fun describeTransport(capabilities: NetworkCapabilities): String {
         val transports = buildList {
