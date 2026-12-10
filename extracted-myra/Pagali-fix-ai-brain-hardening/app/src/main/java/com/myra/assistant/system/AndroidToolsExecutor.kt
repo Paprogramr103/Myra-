@@ -240,6 +240,7 @@ class AndroidToolsExecutor(
             AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK -> runTermuxToolVersionCheck(command.params["profile"].orEmpty())
             AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN -> runTermuxClamAvDownloadsScan(command.params["confirmed"] == "true")
             AppCommand.RUN_NETHUNTER_LAB_TOOL -> runNetHunterLabTool(command)
+            AppCommand.GET_LAST_NETHUNTER_RESULT -> getLastNetHunterResult()
             AppCommand.RUN_TERMUX_ALLOWLISTED_TASK -> runTermuxAllowlistedTask(
                 command.params["cidr"].orEmpty(),
                 command.params["confirmed"] == "true",
@@ -966,12 +967,23 @@ class AndroidToolsExecutor(
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
         }
         return runCatching {
+            val executionId = (android.os.SystemClock.uptimeMillis() and 0x7fffffff).toInt()
+            val resultIntent = Intent(context, com.myra.assistant.service.TermuxCommandResultService::class.java).apply {
+                putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
+                putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_TASK_ID, task.id)
+            }
+            val pendingFlags = android.app.PendingIntent.FLAG_ONE_SHOT or
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
+            val resultPendingIntent = android.app.PendingIntent.getService(context, executionId, resultIntent, pendingFlags)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA confirmed allowlisted local/lab task. Target: ${task.targetScope}")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
@@ -1074,9 +1086,38 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(
                 true,
-                "${task.title} का command NetHunter CLI को दिया गया। Target: ${task.targetScope}. Termux में NetHunter Rootless (nethunter command), required tool package, shared-storage access और allow-external-apps=true पहले से configured होना चाहिए। यह handoff है—MYRA ने Kali output या scan completion verify नहीं किया। Rootless proot है; Android root/custom kernel/native Wi-Fi injection नहीं देता।",
+                "${task.title} का command NetHunter CLI को दिया गया। Target: ${task.targetScope}. Termux में NetHunter Rootless (nethunter command), required tool package, shared-storage access और allow-external-apps=true पहले से configured होना चाहिए। यह handoff है—Termux completion result pending है; result लौटने पर get_last_nethunter_task_result से exit code और transcript पढ़ा जा सकता है। Rootless proot है; Android root/custom kernel/native Wi-Fi injection नहीं देता।",
             )
         }.getOrElse { ToolExecutionResult(false, "NetHunter command handoff असफल: ${it.message ?: "unknown error"}") }
+    }
+
+
+    private fun getLastNetHunterResult(): ToolExecutionResult {
+        val prefs = context.getSharedPreferences(
+            com.myra.assistant.service.TermuxCommandResultService.PREFS_NAME,
+            android.content.Context.MODE_PRIVATE,
+        )
+        if (!prefs.getBoolean("result_received", false)) {
+            return ToolExecutionResult(false, "अभी कोई NetHunter result Termux से वापस नहीं आया। पहले NetHunter task चलाएँ और Termux command session पूरा होने दें; MYRA कोई command दोबारा नहीं चलाएगा।")
+        }
+        val output = prefs.getString("stdout", "").orEmpty().take(7000)
+        val error = prefs.getString("stderr", "").orEmpty().take(2500)
+        val exitCode = prefs.getInt("exit_code", -1)
+        val errCode = prefs.getInt("err_code", -1)
+        val errMsg = prefs.getString("errmsg", "").orEmpty().take(1200)
+        val taskId = prefs.getString("task_id", "unknown").orEmpty()
+        val receivedAt = prefs.getLong("received_at", 0L)
+        val status = if (errCode == -1 && exitCode == 0) "completed with exit code 0" else "returned with exit=$exitCode, Termux bridge err=$errCode"
+        return ToolExecutionResult(true, buildString {
+            appendLine("Latest NetHunter task: $taskId")
+            appendLine("Status: $status")
+            appendLine("Result received: ${if (receivedAt > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(receivedAt)) else "unknown"}")
+            if (errMsg.isNotBlank()) appendLine("Termux error: $errMsg")
+            if (output.isNotBlank()) appendLine("Transcript/stdout:\n$output")
+            if (error.isNotBlank()) appendLine("stderr:\n$error")
+            if (output.isBlank() && error.isBlank()) appendLine("No output text was returned.")
+            append("Result is a captured CLI transcript; MYRA does not independently validate security findings.")
+        })
     }
 
     private suspend fun runTermuxAuthorizedPortScan(
