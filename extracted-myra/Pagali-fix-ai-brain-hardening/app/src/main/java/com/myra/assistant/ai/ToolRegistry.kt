@@ -272,7 +272,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_last_nethunter_task_result",
-            description = "Read the latest captured NetHunter CLI execution transcript, exit code and Termux bridge error from local MYRA storage. Reports whether the command actually returned a result; it does not start or repeat a scan.",
+            description = "Read the latest captured Termux or NetHunter task result, including stdout/stderr transcript, process exit code, bridge error, missing-tool preflight report, and APK analyzer output-directory verification. Reports pending/no-callback distinctly; it never starts or repeats a task.",
             commandType = AppCommand.GET_LAST_NETHUNTER_RESULT,
         ),
         ToolDefinition(
