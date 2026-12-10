@@ -108,17 +108,16 @@ class NetworkEnvironmentInspector(private val context: Context) {
             return "Wi-Fi hotspot status: unavailable on this Android version through the supported public API; no hidden API or root workaround used."
         }
         return runCatching {
-            val manager = android.os.Build.VERSION.SDK_INT.let {
-                // TetheringManager's public event callback was added in API 36.
-                connectivity?.let { _ -> contextTetheringManager() }
-            } ?: return@runCatching "Wi-Fi hotspot status: Android TetheringManager service unavailable."
+            // TetheringManager's public event callback was added in API 36.
+            val manager = contextTetheringManager()
+                ?: return@runCatching "Wi-Fi hotspot status: Android TetheringManager service unavailable."
             val latch = CountDownLatch(1)
             var wifiInterfaces: List<String>? = null
             val callback = object : TetheringManager.TetheringEventCallback {
                 override fun onTetheredInterfacesChanged(interfaces: MutableSet<TetheringInterface>) {
                     wifiInterfaces = interfaces
-                        .filter { it.type == TetheringManager.TETHERING_WIFI }
-                        .map { it.interfaceName }
+                        .filter { it.getType() == TetheringManager.TETHERING_WIFI }
+                        .map { it.getInterface() }
                         .distinct()
                     latch.countDown()
                 }
