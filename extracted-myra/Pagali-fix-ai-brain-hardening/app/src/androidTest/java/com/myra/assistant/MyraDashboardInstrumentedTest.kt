@@ -3,7 +3,6 @@ package com.myra.assistant
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.ui.screens.MainDashboardScreen
@@ -15,8 +14,7 @@ import org.junit.runner.RunWith
 
 /**
  * SceneView/Filament renders through Android graphics APIs and is not supported by
- * the Robolectric JVM renderer. Keep this dashboard rendering check on Android so
- * the full-body 3D avatar is exercised on a real Android runtime.
+ * the Robolectric JVM renderer. Keep this dashboard rendering check on Android.
  */
 @RunWith(AndroidJUnit4::class)
 class MyraDashboardInstrumentedTest {
@@ -25,7 +23,7 @@ class MyraDashboardInstrumentedTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun mainDashboardRendersAvatarWaveformMicAndTextInput() {
+    fun mainDashboardRendersOrbWaveformMicAndTextInput() {
         composeRule.setContent {
             MyraTheme {
                 MainDashboardScreen(
