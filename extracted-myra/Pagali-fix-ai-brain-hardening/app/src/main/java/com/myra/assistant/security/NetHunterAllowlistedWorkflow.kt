@@ -38,20 +38,20 @@ object NetHunterAllowlistedWorkflow {
                 val rules = validateDownloadFile(rulesPath, setOf("yar", "yara"))
                 val file = validateDownloadFile(target, null)
                 NetHunterTaskSpec("nethunter_yara_rules_scan", "YARA rules scan of one local file",
-                    verifiedToolArguments("yara", listOf("-a", "30", "-p", "1", "-z", "52428800", rules, file)),
+                    verifiedToolArguments("yara", listOf("-a", "30", "-p", "1", rules, file), targetFile = file, maxTargetBytes = 50L * 1024L * 1024L),
                     "rules=$rules; target=$file; 30-second timeout; 50 MB max file")
             }
             "apktool" -> {
                 val apk = validateDownloadFile(apkPath, setOf("apk"))
                 val name = safeBaseName(apk)
                 NetHunterTaskSpec("nethunter_apktool_local_apk", "Apktool local APK decode",
-                    verifiedToolArguments("apktool", listOf("d", apk, "-o", "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), apk)
+                    verifiedToolArguments("apktool", listOf("d", apk, "-o", "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool", apk, 200L * 1024L * 1024L), apk)
             }
             "jadx" -> {
                 val apk = validateDownloadFile(apkPath, setOf("apk"))
                 val name = safeBaseName(apk)
                 NetHunterTaskSpec("nethunter_jadx_local_apk", "JADX local APK source analysis",
-                    verifiedToolArguments("jadx", listOf("-d", "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk), "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx"), apk)
+                    verifiedToolArguments("jadx", listOf("-d", "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk), "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk, 200L * 1024L * 1024L), apk)
             }
             else -> error("केवल preflight, sqlmap, nikto, yara, apktool या jadx NetHunter profile स्वीकार हैं।")
         }
@@ -62,15 +62,23 @@ object NetHunterAllowlistedWorkflow {
      * for APK analyzers, verifies the expected output directory after a zero exit.
      * All user-controlled values remain separate argv entries, never shell source.
      */
-    private fun verifiedToolArguments(tool: String, arguments: List<String>, expectedOutputDirectory: String = ""): List<String> {
-        val script = "tool=\"\$1\"; expected=\"\$2\"; shift 2; " +
-            "if ! command -v \"\$tool\" >/dev/null 2>&1; then echo \"MISSING_TOOL:\$tool\"; exit 127; fi; " +
-            "if [ -n "\$expected" ]; then parent="\${expected%/*}"; if [ ! -d "\$parent" ] && ! mkdir -p "\$parent"; then echo "OUTPUT_PARENT_NOT_WRITABLE:\$parent"; exit 5; fi; if [ ! -w "\$parent" ]; then echo "OUTPUT_PARENT_NOT_WRITABLE:\$parent"; exit 5; fi; fi; " +
-            "if [ -n "\$expected" ] && [ -e "\$expected" ]; then echo "OUTPUT_ALREADY_EXISTS:\$expected"; exit 3; fi; " +
-            "\"\$tool\" \"\$@\"; rc=\$?; if [ \\"\$rc\\" -ne 0 ]; then echo \"TOOL_EXIT:\$rc\"; exit \\"\$rc\\"; fi; " +
-            "if [ -n \"\$expected\" ]; then if [ -d \"\$expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:\$expected\"; else echo \"OUTPUT_MISSING_DIR:\$expected\"; exit 4; fi; fi; " +
-            "echo \"TOOL_EXECUTION_VERIFIED:\$tool\"; exit 0"
-        return listOf("sh", "-c", script, "myra-verified-runner", tool, expectedOutputDirectory) + arguments
+    private fun verifiedToolArguments(
+        tool: String,
+        arguments: List<String>,
+        expectedOutputDirectory: String = "",
+        targetFile: String = "",
+        maxTargetBytes: Long = 0L,
+    ): List<String> {
+        val script = "tool=\"\\$1\"; expected=\"\\$2\"; target_file=\"\\$3\"; max_bytes=\"\\$4\"; shift 4; " +
+            "if ! command -v \"\\$tool\" >/dev/null 2>&1; then echo \"MISSING_TOOL:\\$tool\"; exit 127; fi; " +
+            "if [ -n \"\\$target_file\" ]; then if [ ! -f \"\\$target_file\" ]; then echo \"TARGET_FILE_MISSING:\\$target_file\"; exit 6; fi; " +
+            "if [ \"\\$max_bytes\" -gt 0 ]; then size=\$(wc -c < \"\\$target_file\"); if [ \"\\$size\" -gt \"\\$max_bytes\" ]; then echo \"TARGET_TOO_LARGE:\\$size bytes; max \\$max_bytes\"; exit 7; fi; fi; fi; " +
+            "if [ -n \"\\$expected\" ]; then parent=\"\\${expected%/*}\"; if [ ! -d \"\\$parent\" ] && ! mkdir -p \"\\$parent\"; then echo \"OUTPUT_PARENT_NOT_WRITABLE:\\$parent\"; exit 5; fi; if [ ! -w \"\\$parent\" ]; then echo \"OUTPUT_PARENT_NOT_WRITABLE:\\$parent\"; exit 5; fi; fi; " +
+            "if [ -n \"\\$expected\" ] && [ -e \"\\$expected\" ]; then echo \"OUTPUT_ALREADY_EXISTS:\\$expected\"; exit 3; fi; " +
+            "\"\\$tool\" \"\\$@\"; rc=\\$?; if [ \\"\\$rc\\" -ne 0 ]; then echo \"TOOL_EXIT:\\$rc\"; exit \\"\\$rc\\"; fi; " +
+            "if [ -n \"\\$expected\" ]; then if [ -d \"\\$expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:\\$expected\"; else echo \"OUTPUT_MISSING_DIR:\\$expected\"; exit 4; fi; fi; " +
+            "echo \"TOOL_EXECUTION_VERIFIED:\\$tool\"; exit 0"
+        return listOf("sh", "-c", script, "myra-verified-runner", tool, expectedOutputDirectory, targetFile, maxTargetBytes.toString()) + arguments
     }
 
     private fun validateLabUrl(raw: String): String {
