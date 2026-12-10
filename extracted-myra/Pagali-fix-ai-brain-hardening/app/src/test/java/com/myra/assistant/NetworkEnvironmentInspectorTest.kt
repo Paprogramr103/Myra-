@@ -18,8 +18,10 @@ class NetworkEnvironmentInspectorTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val report = NetworkEnvironmentInspector(context).inspect()
 
-        assertTrue(report.contains("Wi-Fi SSID: intentionally omitted."))
-        assertTrue(report.contains("Device MAC address: intentionally omitted."))
+        assertTrue(report.contains("Wi-Fi SSID:"))
+        assertTrue(report.contains("Device Wi-Fi MAC:"))
+        assertTrue(report.contains("Only this device's current Wi-Fi connection identity"))
+        assertTrue(report.contains("Other devices' SSIDs and MAC addresses are not enumerated."))
         assertTrue(report.contains("Other-device discovery: not performed."))
         assertTrue(report.contains("Other-device scan: not performed."))
         assertTrue(report.contains("Other-device probe: not performed."))
