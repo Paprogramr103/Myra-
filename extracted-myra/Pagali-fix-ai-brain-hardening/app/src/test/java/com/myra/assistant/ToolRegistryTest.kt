@@ -76,6 +76,19 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `maps fixed Termux tool version diagnostics and rejects arbitrary profiles`() {
+        val valid = JSONObject().put("profile", "sqlmap-version")
+        assertNull(ToolRegistry.validationError("run_termux_tool_version_check", valid))
+        val command = ToolRegistry.toAppCommand("run_termux_tool_version_check", valid)
+        assertEquals(AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK, command?.type)
+        assertEquals("sqlmap-version", command?.params?.get("profile"))
+
+        val invalid = JSONObject().put("profile", "sqlmap https://example.com")
+        assertNotNull(ToolRegistry.validationError("run_termux_tool_version_check", invalid))
+        assertNull(ToolRegistry.toAppCommand("run_termux_tool_version_check", invalid))
+    }
+
+    @Test
     fun `maps read only local network status without arguments`() {
         assertNull(ToolRegistry.validationError("get_local_network_status", JSONObject()))
         assertEquals(
