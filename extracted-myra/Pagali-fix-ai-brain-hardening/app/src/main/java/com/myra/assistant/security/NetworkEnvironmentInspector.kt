@@ -1,0 +1,92 @@
+package com.myra.assistant.security
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.NetworkCapabilities
+import java.net.Inet4Address
+import java.net.InetAddress
+
+/**
+ * Read-only snapshot of the network Android has already assigned to this device.
+ *
+ * This class deliberately does not enumerate peer devices, inspect ARP/neighbour
+ * tables, open sockets, probe ports, or start a scan. Wi-Fi SSID and hardware
+ * addresses are omitted to avoid exposing unnecessary identifiers.
+ */
+class NetworkEnvironmentInspector(context: Context) {
+    private val connectivity = context.applicationContext
+        .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
+    fun inspect(): String {
+        val manager = connectivity
+            ?: return "Android network service is unavailable. No network scan was attempted."
+
+        val network = manager.activeNetwork
+            ?: return "No active network connection is reported by Android. No scan was attempted."
+
+        val capabilities = manager.getNetworkCapabilities(network)
+        val links = manager.getLinkProperties(network)
+
+        val transport = capabilities?.let(::describeTransport) ?: "Unknown"
+        val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val internet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+
+        val lines = mutableListOf(
+            "Current device network status (read-only)",
+            "Transport: $transport",
+            "Internet capability: ${if (internet) "available" else "not reported"}",
+            "Android validation: ${if (validated) "validated" else "not validated"}",
+        )
+
+        links?.let { properties ->
+            properties.interfaceName?.takeIf { it.isNotBlank() }?.let {
+                lines += "Interface: $it"
+            }
+
+            val localAddresses = properties.linkAddresses
+                .mapNotNull { address ->
+                    address.address?.takeIf { it !is Inet4Address || !it.isLoopbackAddress }
+                        ?.hostAddress?.substringBefore('%')
+                }
+                .distinct()
+                .take(MAX_ADDRESSES)
+            lines += "Local addresses: ${localAddresses.takeIf { it.isNotEmpty() }?.joinToString() ?: "not exposed by Android"}"
+
+            val defaultGateways = properties.routes
+                .filter { it.destination?.prefixLength == 0 }
+                .mapNotNull { route -> route.gateway?.takeUnless { it.isAnyLocalAddress }?.hostAddress?.substringBefore('%') }
+                .distinct()
+                .take(MAX_ADDRESSES)
+            lines += "Default gateway: ${defaultGateways.takeIf { it.isNotEmpty() }?.joinToString() ?: "not exposed by Android"}"
+
+            val dnsServers = properties.dnsServers
+                .map(InetAddress::getHostAddress)
+                .map { it.substringBefore('%') }
+                .distinct()
+                .take(MAX_ADDRESSES)
+            lines += "DNS servers: ${dnsServers.takeIf { it.isNotEmpty() }?.joinToString() ?: "not exposed by Android"}"
+        } ?: run {
+            lines += "Link details: not exposed by Android."
+        }
+
+        lines += "Peer devices: not enumerated."
+        lines += "Security scan: not run. No other device was contacted."
+        return lines.joinToString("\n")
+    }
+
+    private fun describeTransport(capabilities: NetworkCapabilities): String {
+        val transports = buildList {
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add("Wi-Fi")
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add("Cellular")
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add("Ethernet")
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add("VPN")
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) add("Bluetooth")
+        }
+        return transports.takeIf { it.isNotEmpty() }?.joinToString(" + ") ?: "Other/unknown"
+    }
+
+    private companion object {
+        const val MAX_ADDRESSES = 8
+    }
+}
