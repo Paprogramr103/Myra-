@@ -102,3 +102,17 @@ data class ActionAuditEntity(
     val resultSummary: String,
     val timestamp: Long = System.currentTimeMillis(),
 )
+
+
+@Entity(tableName = "security_findings", indices = [androidx.room.Index(value = ["status", "lastSeenAt"])])
+data class SecurityFindingEntity(
+    @PrimaryKey val findingKey: String,
+    val category: String,
+    val severity: String,
+    val title: String,
+    val detail: String,
+    val source: String,
+    val status: String = "OPEN",
+    val firstSeenAt: Long = System.currentTimeMillis(),
+    val lastSeenAt: Long = System.currentTimeMillis(),
+)
