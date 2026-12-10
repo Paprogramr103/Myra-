@@ -251,7 +251,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_local_network_status",
-            description = "Read the current Android network connection type, validation state, interface name, local IP addresses, default gateway and DNS servers. Read-only; does not enumerate hotspot clients, scan, probe or connect to other devices. Does not reveal Wi-Fi SSID or MAC addresses.",
+            description = "Read Android's current network type, validation state, local IP addresses, default gateway, DNS, and this device's Wi-Fi SSID/MAC only when Android exposes them. On Android API 36+, read Wi-Fi tethering interface state through the public TetheringManager callback; connected hotspot client inventory remains unavailable. Read-only; does not enumerate other devices, scan, probe or connect.",
             commandType = AppCommand.GET_LOCAL_NETWORK_STATUS,
         ),
         ToolDefinition(
