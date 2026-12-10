@@ -7,7 +7,9 @@ import org.junit.Test
 class NetHunterAllowlistedWorkflowTest {
     @Test fun sqlmapAllowsOnlyConfirmedPrivateLabUrlAndSafeBannerProfile() {
         val task = NetHunterAllowlistedWorkflow.createTask("sqlmap", target = "http://192.168.1.20:8080/item?id=1", userConfirmedExactScope = true).getOrThrow()
-        assertEquals("sqlmap", task.arguments.first())
+        assertEquals("sh", task.arguments.first())
+        assertTrue(task.arguments.contains("sqlmap"))
+        assertTrue(task.arguments.any { it.contains("MISSING_TOOL") })
         assertTrue(task.arguments.contains("--banner"))
         assertFalse(task.arguments.any { it.contains("dump", true) || it.contains("os-shell") })
         assertTrue(NetHunterAllowlistedWorkflow.createTask("sqlmap", target = "https://example.com", userConfirmedExactScope = true).isFailure)
@@ -38,6 +40,13 @@ class NetHunterAllowlistedWorkflowTest {
         assertTrue(task.arguments.contains("sh"))
         assertTrue(task.arguments.any { it.contains("command -v") })
         assertTrue(task.arguments.none { it.contains("rm ") || it.contains("apt install") })
+    }
+
+    @Test fun apkAnalysisVerifiesOutputDirectoryAndDoesNotOverwriteExistingResults() {
+        val task = NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/sample.apk", userConfirmedExactScope = true).getOrThrow()
+        assertTrue(task.arguments.any { it.contains("OUTPUT_VERIFIED_DIR") })
+        assertTrue(task.arguments.any { it.contains("OUTPUT_ALREADY_EXISTS") })
+        assertTrue(task.arguments.contains("/sdcard/Download/MyraAnalysis/sample-jadx"))
     }
 
 }
