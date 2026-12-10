@@ -42,6 +42,28 @@ class TermuxAllowlistedWorkflowTest {
         assertFalse(result.isSuccess)
     }
     @Test
+    fun securityToolVersionProfilesAreFixedAndNeverAcceptTargetsOrCommands() {
+        val profiles = listOf(
+            "nmap-version" to "/data/data/com.termux/files/usr/bin/nmap",
+            "sqlmap-version" to "/data/data/com.termux/files/usr/bin/sqlmap",
+            "nikto-version" to "/data/data/com.termux/files/usr/bin/nikto",
+            "yara-version" to "/data/data/com.termux/files/usr/bin/yara",
+            "clamav-version" to "/data/data/com.termux/files/usr/bin/clamscan",
+            "apktool-version" to "/data/data/com.termux/files/usr/bin/apktool",
+            "jadx-version" to "/data/data/com.termux/files/usr/bin/jadx",
+        )
+        profiles.forEach { (profile, expectedPath) ->
+            val task = TermuxAllowlistedWorkflow.createToolVersionCheck(profile).getOrThrow()
+            assertEquals(expectedPath, task.commandPath)
+            assertTrue(task.arguments.isNotEmpty())
+            assertTrue(task.arguments.all { it.startsWith("-") })
+            assertTrue(task.targetScope.contains("no target or file", ignoreCase = true))
+        }
+        assertTrue(TermuxAllowlistedWorkflow.createToolVersionCheck("sqlmap https://example.com").isFailure)
+        assertTrue(TermuxAllowlistedWorkflow.createToolVersionCheck("shell").isFailure)
+    }
+
+    @Test
     fun localDiagnosticsExposeOnlyFixedReadOnlyProfiles() {
         val interfaces = TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("interfaces").getOrThrow()
         assertEquals("/data/data/com.termux/files/usr/bin/ip", interfaces.commandPath)
