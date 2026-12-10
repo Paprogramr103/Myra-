@@ -20,10 +20,10 @@ class NetworkEnvironmentInspector(context: Context) {
 
     fun inspect(): String {
         val manager = connectivity
-            ?: return "Android network service is unavailable. No network scan was attempted."
+            ?: return "Android network service is unavailable. No network scan, probe, or connection to another device was attempted."
 
         val network = manager.activeNetwork
-            ?: return "No active network connection is reported by Android. No scan was attempted."
+            ?: return "No active network connection is reported by Android. No network scan, probe, or connection to another device was attempted."
 
         val capabilities = manager.getNetworkCapabilities(network)
         val links = manager.getLinkProperties(network)
@@ -70,8 +70,13 @@ class NetworkEnvironmentInspector(context: Context) {
             lines += "Link details: not exposed by Android."
         }
 
-        lines += "Peer devices: not enumerated."
-        lines += "Security scan: not run. No other device was contacted."
+        // Make the privacy and no-contact guarantees visible in every generated report.
+        lines += "Wi-Fi SSID: intentionally omitted."
+        lines += "Device MAC address: intentionally omitted."
+        lines += "Other-device discovery: not performed."
+        lines += "Other-device scan: not performed."
+        lines += "Other-device probe: not performed."
+        lines += "Other-device connection: not attempted."
         return lines.joinToString("\n")
     }
 
