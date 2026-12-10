@@ -1224,13 +1224,18 @@ class AndroidToolsExecutor(
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई scan नहीं चलाई गई।")
         }
+        pendingExternalTaskMessage()?.let { return ToolExecutionResult(false, it) }
         return runCatching {
+            val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
-                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA confirmed bounded private-network top-20 TCP check")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
@@ -1241,7 +1246,7 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(
                 true,
-                "Confirmed private range ${task.targetScope} के लिए fixed Nmap top-20 TCP check Termux को दिया गया। केवल common 20 ports, slow timing, और limited retry profile है; कोई exploit/script/version scan नहीं। allow-external-apps=true आवश्यक है। Terminal output देखें; MYRA ने result verify नहीं किया।",
+                "Confirmed private range ${task.targetScope} के लिए fixed Nmap top-20 TCP check Termux को दिया गया। केवल common 20 ports, slow timing, और limited retry profile है; कोई exploit/script/version scan नहीं। Result callback pending है; get_last_nethunter_task_result से output और exit code पढ़ें। allow-external-apps=true आवश्यक है।",
             )
         }.getOrElse { ToolExecutionResult(false, "Nmap handoff असफल: ${it.message ?: "unknown error"}; scan completion confirm नहीं है।") }
     }
@@ -1271,13 +1276,18 @@ class AndroidToolsExecutor(
             )
         }
 
+        pendingExternalTaskMessage()?.let { return ToolExecutionResult(false, it) }
         return runCatching {
+            val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = android.content.Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
-                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA confirmed bounded private-network host discovery")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
@@ -1288,7 +1298,7 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(
                 true,
-                "MYRA ने केवल allowlisted Nmap host-discovery request Termux को दिया है: ${task.targetScope}। Termux में 'allow-external-apps=true' भी चालू होना चाहिए। Terminal में परिणाम देखें; MYRA ने execution result अभी verify नहीं किया है।",
+                "MYRA ने केवल allowlisted Nmap host-discovery request Termux को दिया है: ${task.targetScope}। Termux में 'allow-external-apps=true' भी चालू होना चाहिए। Result callback pending है; get_last_nethunter_task_result से transcript और exit code पढ़ें।",
             )
         }.getOrElse {
             ToolExecutionResult(false, "Termux handoff असफल रहा: ${it.message ?: "Android ने service start नहीं होने दी"}। कोई scan completion confirm नहीं है।")
