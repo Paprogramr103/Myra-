@@ -1146,17 +1146,23 @@ class AndroidToolsExecutor(
             else -> "process status unknown (no valid exit code)"
         }
         val preflightLines = (output + "\n" + error).lineSequence()
-            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
+            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
             .take(20).toList()
         val verification = when {
+            output.contains("MISSING_TOOL:") ->
+                "Missing Kali/NetHunter executable: " + output.lineSequence().firstOrNull { it.contains("MISSING_TOOL:") }.orEmpty()
+            output.contains("OUTPUT_ALREADY_EXISTS:") ->
+                "Analysis output folder already exists; MYRA refused to overwrite it. Rename or archive the previous result before retrying."
+            output.contains("OUTPUT_MISSING_DIR:") ->
+                "The analyzer exited without creating its expected output directory; treat this run as failed."
             taskId.contains("preflight") && preflightLines.isNotEmpty() ->
                 "Availability report: " + preflightLines.joinToString("; ")
+            exitCode == 0 && (taskId.contains("apktool") || taskId.contains("jadx")) && output.contains("OUTPUT_VERIFIED_DIR:") ->
+                "APK analysis command completed and its output directory was confirmed present: " + output.lineSequence().first { it.contains("OUTPUT_VERIFIED_DIR:") }
             exitCode == 0 && taskId.contains("yara") && output.isBlank() ->
                 "YARA process exited 0 with no matching-rule lines; this usually means no rule matched, not that the file is certified safe."
             exitCode == 0 && taskId.contains("sqlmap") && !output.contains("banner", ignoreCase = true) ->
                 "SQLMap exited 0, but no recognizable banner text was found; inspect the transcript before interpreting it."
-            exitCode == 0 && (taskId.contains("apktool") || taskId.contains("jadx")) ->
-                "Analyzer process exited 0. Artifact contents/output directory have not been independently opened or verified by MYRA."
             exitCode == 0 -> "Command returned exit code 0. Review stdout/stderr; this is not independent validation of findings."
             else -> "Command did not report successful completion. Check missing-package, permission, path, and tool errors below."
         }
