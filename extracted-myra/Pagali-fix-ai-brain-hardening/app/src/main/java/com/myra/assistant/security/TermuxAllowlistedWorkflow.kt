@@ -15,7 +15,26 @@ data class TermuxTaskSpec(
 
 object TermuxAllowlistedWorkflow {
     private const val TERMUX_NMAP = "/data/data/com.termux/files/usr/bin/nmap"
+    private const val TERMUX_IP = "/data/data/com.termux/files/usr/bin/ip"
     private const val TERMUX_HOME = "/data/data/com.termux/files/home"
+
+
+    fun createLocalNetworkDiagnostics(profile: String): Result<TermuxTaskSpec> = runCatching {
+        val normalized = profile.trim().lowercase()
+        val args = when (normalized) {
+            "interfaces" -> listOf("-brief", "address")
+            "routes" -> listOf("route", "show")
+            else -> error("केवल interfaces या routes allowlisted Termux profile स्वीकार हैं।")
+        }
+        TermuxTaskSpec(
+            id = "termux_local_${normalized}",
+            title = if (normalized == "interfaces") "Read local interface addresses" else "Read local route table",
+            commandPath = TERMUX_IP,
+            arguments = args,
+            workingDirectory = TERMUX_HOME,
+            targetScope = "local device only",
+        )
+    }
 
     fun createPrivateNetworkHostDiscovery(
         cidr: String,
