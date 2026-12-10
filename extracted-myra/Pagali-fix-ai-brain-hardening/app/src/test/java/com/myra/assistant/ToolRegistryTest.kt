@@ -545,4 +545,31 @@ class ToolRegistryTest {
         assertNotNull(ToolRegistry.validationError("automate_app_screen", JSONObject().put("action", "open_settings").put("target_app", "x".repeat(81))))
     }
 
+    @Test
+    fun mapsTermuxHostDiscoveryOnlyWithExplicitlyConfirmedScope() {
+        val args = JSONObject()
+            .put("cidr", "192.168.43.0/24")
+            .put("confirmed", true)
+        assertNull(ToolRegistry.validationError("run_termux_authorized_host_discovery", args))
+        val command = ToolRegistry.toAppCommand("run_termux_authorized_host_discovery", args)
+        assertEquals(AppCommand.RUN_TERMUX_ALLOWLISTED_TASK, command?.type)
+        assertEquals("192.168.43.0/24", command?.params?.get("cidr"))
+        assertEquals("true", command?.params?.get("confirmed"))
+    }
+
+    @Test
+    fun rejectsTermuxHostDiscoveryWithoutExactScopeConfirmation() {
+        val args = JSONObject()
+            .put("cidr", "192.168.43.0/24")
+            .put("confirmed", false)
+        assertNotNull(ToolRegistry.validationError("run_termux_authorized_host_discovery", args))
+    }
+
+    @Test
+    fun mapsSecurityFindingHistoryReadTool() {
+        assertNull(ToolRegistry.validationError("get_security_finding_history", JSONObject()))
+        val command = ToolRegistry.toAppCommand("get_security_finding_history", JSONObject())
+        assertEquals(AppCommand.GET_SECURITY_FINDING_HISTORY, command?.type)
+    }
+
 }
