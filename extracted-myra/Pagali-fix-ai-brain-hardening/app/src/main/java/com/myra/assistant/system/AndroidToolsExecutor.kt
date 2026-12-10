@@ -1004,6 +1004,9 @@ class AndroidToolsExecutor(
     private suspend fun runSecurityMonitor(): ToolExecutionResult {
         val packageInfo = context.applicationInfo
         val isDebuggable = (packageInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val backupAllowed = (packageInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0
+        val testOnly = (packageInfo.flags and android.content.pm.ApplicationInfo.FLAG_TEST_ONLY) != 0
+        val targetSdk = packageInfo.targetSdkVersion
         val permissionChecks = listOf(
             "MICROPHONE" to android.Manifest.permission.RECORD_AUDIO,
             "CONTACTS" to android.Manifest.permission.READ_CONTACTS,
@@ -1030,6 +1033,26 @@ class AndroidToolsExecutor(
                 severity = "INFO",
                 title = "MYRA is running a debuggable build",
                 detail = "This build permits Android debugging features. Use a release-signed non-debuggable APK for normal distribution.",
+                source = "Android ApplicationInfo",
+            )
+        }
+        if (backupAllowed) {
+            myraRepo.recordSecurityFinding(
+                findingKey = "MYRA_BACKUP_POLICY",
+                category = "APP",
+                severity = "LOW",
+                title = "MYRA app backup is enabled",
+                detail = "Android ApplicationInfo reports allowBackup enabled. Review backup/data-extraction rules and ensure sensitive local data remains encrypted and excluded where required.",
+                source = "Android ApplicationInfo",
+            )
+        }
+        if (testOnly) {
+            myraRepo.recordSecurityFinding(
+                findingKey = "MYRA_TEST_ONLY_PACKAGE",
+                category = "APP",
+                severity = "INFO",
+                title = "MYRA package is marked test-only",
+                detail = "This package is marked for test installation and may not be suitable for normal distribution.",
                 source = "Android ApplicationInfo",
             )
         }
@@ -1060,6 +1083,9 @@ class AndroidToolsExecutor(
             "MYRA Security Monitor (read-only)",
             "Scope: MYRA app package and Android active-network metadata only.",
             "Build debuggable: ${if (isDebuggable) "yes" else "no"}",
+            "Package test-only: ${if (testOnly) "yes" else "no"}",
+            "Android target SDK: $targetSdk",
+            "App backup policy: ${if (backupAllowed) "enabled (review backup/data-extraction rules)" else "disabled by package flag"}",
             "Checked runtime permissions granted: ${grantedPermissions.takeIf { it.isNotEmpty() }?.joinToString() ?: "none"}",
             networkReport,
             "Findings saved to encrypted local Security Finding History.",
