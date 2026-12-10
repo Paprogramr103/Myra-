@@ -246,7 +246,12 @@ class AndroidToolsExecutor(
                 message = "Opening Camera & Barcode Scanner.",
                 navigateRoute = "scanner",
             )
-            AppCommand.SEND_SOS_ALERT -> sendSosAlert()
+            AppCommand.SEND_SOS_ALERT -> ToolExecutionResult(
+                success = true,
+                message = "SOS की जानकारी तैयार है। आगे बढ़ने से पहले प्राप्तकर्ता और SMS का उद्देश्य जाँचें। Confirm दबाने पर SMS ऐप में draft खुलेगा; Cancel करने पर कोई संदेश नहीं बनेगा।",
+                navigateRoute = "sos",
+            )
+            AppCommand.CONFIRM_SOS_ALERT -> sendSosAlert()
             AppCommand.CREATE_CALENDAR_EVENT -> createCalendarEvent(
                 command.params["title"].orEmpty(),
                 command.params["start_time"].orEmpty(),
