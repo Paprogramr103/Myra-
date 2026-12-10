@@ -1147,11 +1147,15 @@ class AndroidToolsExecutor(
             else -> "process status unknown (no valid exit code)"
         }
         val preflightLines = (output + "\n" + error).lineSequence()
-            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
+            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("TARGET_FILE_MISSING:") || it.startsWith("TARGET_TOO_LARGE:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
             .take(20).toList()
         val verification = when {
             output.contains("MISSING_TOOL:") ->
                 "Missing Kali/NetHunter executable: " + output.lineSequence().firstOrNull { it.contains("MISSING_TOOL:") }.orEmpty()
+            output.contains("TARGET_FILE_MISSING:") ->
+                "The selected local file does not exist or is not readable by NetHunter Rootless."
+            output.contains("TARGET_TOO_LARGE:") ->
+                "The selected file exceeds the fixed safe size limit: " + output.lineSequence().firstOrNull { it.contains("TARGET_TOO_LARGE:") }.orEmpty()
             output.contains("OUTPUT_PARENT_NOT_WRITABLE:") ->
                 "APK analysis output parent is not writable in shared Downloads; run termux-setup-storage and confirm storage permission."
             output.contains("OUTPUT_ALREADY_EXISTS:") ->
@@ -1162,7 +1166,7 @@ class AndroidToolsExecutor(
                 "Availability report: " + preflightLines.joinToString("; ")
             exitCode == 0 && (taskId.contains("apktool") || taskId.contains("jadx")) && output.contains("OUTPUT_VERIFIED_DIR:") ->
                 "APK analysis command completed and its output directory was confirmed present: " + output.lineSequence().first { it.contains("OUTPUT_VERIFIED_DIR:") }
-            exitCode == 0 && taskId.contains("yara") && output.isBlank() ->
+            exitCode == 0 && taskId.contains("yara") && output.lineSequence().all { it.isBlank() || it == "TOOL_EXECUTION_VERIFIED:yara" } ->
                 "YARA process exited 0 with no matching-rule lines; this usually means no rule matched, not that the file is certified safe."
             exitCode == 0 && taskId.contains("sqlmap") && !output.contains("banner", ignoreCase = true) ->
                 "SQLMap exited 0, but no recognizable banner text was found; inspect the transcript before interpreting it."
