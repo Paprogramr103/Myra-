@@ -1058,17 +1058,35 @@ class AndroidToolsExecutor(
         }.getOrDefault(false)
         val wakeRunning = com.myra.assistant.service.WakeWordService.isRunning
         val liveRunning = com.myra.assistant.service.MyraLiveAudioService.isRunning
+        val callMonitorRunning = com.myra.assistant.service.CallMonitorService.isRunning
         val wakeStatus = com.myra.assistant.service.WakeWordService.statusNote.value
+        val gpsPrefs = context.getSharedPreferences(
+            com.myra.assistant.service.MyraGpsMonitoringService.PREFS,
+            android.content.Context.MODE_PRIVATE,
+        )
+        val gpsMonitorReportedRunning = gpsPrefs.getBoolean(
+            com.myra.assistant.service.MyraGpsMonitoringService.KEY_SERVICE_RUNNING,
+            false,
+        )
+        val lastGpsFixAt = gpsPrefs.getLong(com.myra.assistant.service.MyraGpsMonitoringService.KEY_TIME, 0L)
+        val gpsFixAge = if (lastGpsFixAt > 0L) {
+            ((System.currentTimeMillis() - lastGpsFixAt).coerceAtLeast(0L) / 1000L).toString() + " seconds ago"
+        } else {
+            "no location fix recorded"
+        }
         val report = listOf(
-            "MYRA voice reliability status (read-only)",
+            "MYRA background voice and monitoring reliability (read-only)",
             "Microphone permission: ${if (microphoneGranted) "granted" else "missing"}",
             "Notification permission: ${if (notificationsGranted) "granted" else "missing"}",
             "Offline wake-word service: ${if (wakeRunning) "running" else "not running"}",
             "Wake-word service note: ${wakeStatus.take(240)}",
             "Gemini Live foreground service: ${if (liveRunning) "running" else "not running"}",
+            "Call monitor service: ${if (callMonitorRunning) "running" else "not running"}",
+            "GPS monitor last reported service state: ${if (gpsMonitorReportedRunning) "running" else "not running"}",
+            "GPS last fix age: $gpsFixAge",
             "Battery optimization exemption: ${if (batteryExempt) "enabled" else "not exempted / not confirmed"}",
             "AudioEngine and voice configuration: not modified by this diagnostic.",
-            "This report does not prove microphone capture, wake-word recognition, or screen-off response on this device.",
+            "Service flags are process/device status indicators, not proof of successful microphone, call, GPS, or screen-off operation.",
         ).joinToString("\n")
         return ToolExecutionResult(true, report)
     }
