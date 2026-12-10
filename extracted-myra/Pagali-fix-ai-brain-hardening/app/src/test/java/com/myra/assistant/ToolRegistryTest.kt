@@ -76,6 +76,15 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `maps read only local network status without arguments`() {
+        assertNull(ToolRegistry.validationError("get_local_network_status", JSONObject()))
+        assertEquals(
+            AppCommand.GET_LOCAL_NETWORK_STATUS,
+            ToolRegistry.toAppCommand("get_local_network_status", JSONObject())?.type,
+        )
+    }
+
+    @Test
     fun `requires exact user confirmation and maps authorized network scope validation`() {
         val missing = JSONObject().put("cidr", "192.168.43.0/24")
         assertNotNull(ToolRegistry.validationError("validate_authorized_network_scope", missing))
