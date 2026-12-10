@@ -27,7 +27,8 @@ class MyraRepository(private val database: MyraDatabase) {
     private val memoryDao = database.userMemoryDao()
     private val emotionalMemoryDao = database.emotionalMemoryDao()
     private val pendingMemoryDao = database.pendingMemoryDao()
-    private val actionAuditDao = database.actionAuditDao()\n    private val securityFindingDao = database.securityFindingDao()
+    private val actionAuditDao = database.actionAuditDao()
+    private val securityFindingDao = database.securityFindingDao()
     private val missionDao = database.missionDao()
 
     val chatMessages: Flow<List<ChatMessage>> = chatDao.observeMessages().map { list ->
