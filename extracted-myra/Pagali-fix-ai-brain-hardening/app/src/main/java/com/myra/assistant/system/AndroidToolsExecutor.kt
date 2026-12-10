@@ -1151,6 +1151,8 @@ class AndroidToolsExecutor(
         }
         val output = prefs.getString("stdout", "").orEmpty().take(7000)
         val error = prefs.getString("stderr", "").orEmpty().take(2500)
+        val outputOriginalLength = prefs.getInt("stdout_original_length", output.length)
+        val errorOriginalLength = prefs.getInt("stderr_original_length", error.length)
         val exitCode = prefs.getInt("exit_code", -1)
         val errCode = prefs.getInt("err_code", -1)
         val errMsg = prefs.getString("errmsg", "").orEmpty().take(1200)
@@ -1163,7 +1165,7 @@ class AndroidToolsExecutor(
             else -> "process status unknown (no valid exit code)"
         }
         val preflightLines = (output + "\n" + error).lineSequence()
-            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("TARGET_FILE_MISSING:") || it.startsWith("TARGET_TOO_LARGE:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
+            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("TARGET_FILE_MISSING:") || it.startsWith("TARGET_TOO_LARGE:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") || it.startsWith("TARGET_SYMLINK_BLOCKED:") || it.startsWith("RULES_FILE_MISSING_OR_SYMLINK:") || it.startsWith("RULES_FILE_TOO_LARGE:") }
             .take(20).toList()
         val verification = when {
             output.contains("MISSING_TOOL:") ->
@@ -1172,6 +1174,12 @@ class AndroidToolsExecutor(
                 "The selected local file does not exist or is not readable by NetHunter Rootless."
             output.contains("TARGET_TOO_LARGE:") ->
                 "The selected file exceeds the fixed safe size limit: " + output.lineSequence().firstOrNull { it.contains("TARGET_TOO_LARGE:") }.orEmpty()
+            output.contains("TARGET_SYMLINK_BLOCKED:") ->
+                "The selected target is a symbolic link; MYRA refuses to follow it."
+            output.contains("RULES_FILE_MISSING_OR_SYMLINK:") ->
+                "The selected YARA rules file is missing or is a symbolic link."
+            output.contains("RULES_FILE_TOO_LARGE:") ->
+                "The selected YARA rules file exceeds the 5 MB limit."
             output.contains("OUTPUT_PARENT_NOT_WRITABLE:") ->
                 "APK analysis output parent is not writable in shared Downloads; run termux-setup-storage and confirm storage permission."
             output.contains("OUTPUT_ALREADY_EXISTS:") ->
@@ -1197,6 +1205,8 @@ class AndroidToolsExecutor(
             if (errMsg.isNotBlank()) appendLine("Termux error: $errMsg")
             if (output.isNotBlank()) appendLine("stdout/transcript:\n$output")
             if (error.isNotBlank()) appendLine("stderr:\n$error")
+            if (outputOriginalLength > output.length) appendLine("stdout truncated: stored ${output.length} of $outputOriginalLength characters.")
+            if (errorOriginalLength > error.length) appendLine("stderr truncated: stored ${error.length} of $errorOriginalLength characters.")
             if (output.isBlank() && error.isBlank()) appendLine("No output text was returned.")
             append("Captured process metadata only; MYRA does not certify security findings or independently verify generated APK-analysis artifacts.")
         })
