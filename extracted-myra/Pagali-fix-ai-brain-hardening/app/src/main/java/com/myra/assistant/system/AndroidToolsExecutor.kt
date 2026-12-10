@@ -239,6 +239,7 @@ class AndroidToolsExecutor(
             AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS -> runTermuxLocalDiagnostics(command.params["profile"].orEmpty())
             AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK -> runTermuxToolVersionCheck(command.params["profile"].orEmpty())
             AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN -> runTermuxClamAvDownloadsScan(command.params["confirmed"] == "true")
+            AppCommand.RUN_NETHUNTER_LAB_TOOL -> runNetHunterLabTool(command)
             AppCommand.RUN_TERMUX_ALLOWLISTED_TASK -> runTermuxAllowlistedTask(
                 command.params["cidr"].orEmpty(),
                 command.params["confirmed"] == "true",
@@ -1040,6 +1041,42 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(true, "Termux को केवल स्थानीय ${task.title.lowercase()} अनुरोध दिया गया। कोई target या file access नहीं हुई। allow-external-apps=true आवश्यक है; terminal में version output देखें। MYRA ने output verify नहीं किया।")
         }.getOrElse { ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}") }
+    }
+
+
+    private suspend fun runNetHunterLabTool(command: AppCommand): ToolExecutionResult {
+        val task = com.myra.assistant.security.NetHunterAllowlistedWorkflow.createTask(
+            tool = command.params["tool"].orEmpty(),
+            target = command.params["target"].orEmpty(),
+            rulesPath = command.params["rules_path"].orEmpty(),
+            apkPath = command.params["apk_path"].orEmpty(),
+            userConfirmedExactScope = command.params["confirmed"] == "true",
+        ).getOrElse { return ToolExecutionResult(false, it.message ?: "NetHunter task validation failed.") }
+        val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
+        if (!installed) return ToolExecutionResult(false, "Termux नहीं मिला; NetHunter command नहीं चलाई गई।")
+        if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(false, "Termux RUN_COMMAND permission नहीं मिली; कोई Kali command नहीं चलाई गई।")
+        }
+        return runCatching {
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+            }
+            context.startService(intent)
+            myraRepo.recordActionOutcome(
+                commandType = "NETHUNTER_ALLOWLISTED_LAB_TOOL",
+                parameterNames = "tool,target,rules_path,apk_path,confirmed",
+                success = true,
+                resultSummary = "Handed off ${task.id} to NetHunter CLI for ${task.targetScope}; output/completion not verified by MYRA.",
+            )
+            ToolExecutionResult(
+                true,
+                "${task.title} का command NetHunter CLI को दिया गया। Target: ${task.targetScope}. Termux में NetHunter Rootless (nethunter command), required tool package, shared-storage access और allow-external-apps=true पहले से configured होना चाहिए। यह handoff है—MYRA ने Kali output या scan completion verify नहीं किया। Rootless proot है; Android root/custom kernel/native Wi-Fi injection नहीं देता।",
+            )
+        }.getOrElse { ToolExecutionResult(false, "NetHunter command handoff असफल: ${it.message ?: "unknown error"}") }
     }
 
     private suspend fun runTermuxAuthorizedPortScan(
