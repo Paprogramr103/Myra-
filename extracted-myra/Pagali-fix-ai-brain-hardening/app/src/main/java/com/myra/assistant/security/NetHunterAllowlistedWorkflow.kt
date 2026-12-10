@@ -27,34 +27,49 @@ object NetHunterAllowlistedWorkflow {
             "sqlmap" -> {
                 val url = validateLabUrl(target)
                 NetHunterTaskSpec("nethunter_sqlmap_lab", "SQLMap low-impact lab banner check",
-                    listOf("sqlmap", "--batch", "--risk=1", "--level=1", "--threads=1", "--timeout=5", "--retries=0", "--banner", "--url", url), url)
+                    verifiedToolArguments("sqlmap", listOf("--batch", "--risk=1", "--level=1", "--threads=1", "--timeout=5", "--retries=0", "--banner", "--url", url)), url)
             }
             "nikto" -> {
                 val url = validateLabUrl(target)
                 NetHunterTaskSpec("nethunter_nikto_lab", "Nikto bounded lab web-server check",
-                    listOf("nikto", "-host", url, "-nointeractive", "-maxtime", "2m", "-Tuning", "123b"), url)
+                    verifiedToolArguments("nikto", listOf("-host", url, "-nointeractive", "-maxtime", "2m", "-Tuning", "123b")), url)
             }
             "yara" -> {
                 val rules = validateDownloadFile(rulesPath, setOf("yar", "yara"))
                 val file = validateDownloadFile(target, null)
                 NetHunterTaskSpec("nethunter_yara_rules_scan", "YARA rules scan of one local file",
-                    listOf("yara", "-a", "30", "-p", "1", "-z", "52428800", rules, file),
+                    verifiedToolArguments("yara", listOf("-a", "30", "-p", "1", "-z", "52428800", rules, file)),
                     "rules=$rules; target=$file; 30-second timeout; 50 MB max file")
             }
             "apktool" -> {
                 val apk = validateDownloadFile(apkPath, setOf("apk"))
                 val name = safeBaseName(apk)
                 NetHunterTaskSpec("nethunter_apktool_local_apk", "Apktool local APK decode",
-                    listOf("apktool", "d", apk, "-o", "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), apk)
+                    verifiedToolArguments("apktool", listOf("d", apk, "-o", "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), "$DOWNLOAD_ROOT/MyraAnalysis/$name-apktool"), apk)
             }
             "jadx" -> {
                 val apk = validateDownloadFile(apkPath, setOf("apk"))
                 val name = safeBaseName(apk)
                 NetHunterTaskSpec("nethunter_jadx_local_apk", "JADX local APK source analysis",
-                    listOf("jadx", "-d", "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk), apk)
+                    verifiedToolArguments("jadx", listOf("-d", "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk), "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx"), apk)
             }
             else -> error("केवल sqlmap, nikto, yara, apktool या jadx NetHunter profile स्वीकार हैं।")
         }
+    }
+
+    /**
+     * Static shell wrapper: checks the exact allowlisted binary before execution and,
+     * for APK analyzers, verifies the expected output directory after a zero exit.
+     * All user-controlled values remain separate argv entries, never shell source.
+     */
+    private fun verifiedToolArguments(tool: String, arguments: List<String>, expectedOutputDirectory: String = ""): List<String> {
+        val script = "tool=\"\\$1\"; expected=\"\\$2\"; shift 2; " +
+            "if ! command -v \"\\$tool\" >/dev/null 2>&1; then echo \"MISSING_TOOL:\\$tool\"; exit 127; fi; " +
+            "if [ -n \"\\$expected\" ] && [ -e \"\\$expected\" ]; then echo \"OUTPUT_ALREADY_EXISTS:\\$expected\"; exit 3; fi; " +
+            "\"\\$tool\" \"\\$@\"; rc=\\$?; if [ \\"\\$rc\\" -ne 0 ]; then echo \"TOOL_EXIT:\\$rc\"; exit \\"\\$rc\\"; fi; " +
+            "if [ -n \"\\$expected\" ]; then if [ -d \"\\$expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:\\$expected\"; else echo \"OUTPUT_MISSING_DIR:\\$expected\"; exit 4; fi; fi; " +
+            "echo \"TOOL_EXECUTION_VERIFIED:\\$tool\"; exit 0"
+        return listOf("sh", "-c", script, "myra-verified-runner", tool, expectedOutputDirectory) + arguments
     }
 
     private fun validateLabUrl(raw: String): String {
