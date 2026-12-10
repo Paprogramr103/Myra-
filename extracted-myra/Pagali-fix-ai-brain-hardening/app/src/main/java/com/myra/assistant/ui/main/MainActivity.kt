@@ -416,6 +416,8 @@ class MainActivity : ComponentActivity() {
                             onOpenAppSettings = { viewModel.openAppDetailsSettings() },
                             onClearParking = { viewModel.clearParkingSpot() },
                             onClearLogs = { viewModel.clearDiagnosticLogs() },
+                            onUpdateSecurityFindingStatus = { key, status -> viewModel.updateSecurityFindingStatus(key, status) },
+                            onDeleteSecurityFinding = { key -> viewModel.deleteSecurityFinding(key) },
                         )
                     }
 
