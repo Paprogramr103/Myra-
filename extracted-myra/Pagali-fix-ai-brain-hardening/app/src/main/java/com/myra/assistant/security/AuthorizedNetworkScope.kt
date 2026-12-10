@@ -22,6 +22,9 @@ data class AuthorizedNetworkScope private constructor(
             val parts = cidr.trim().split("/")
             require(parts.size == 2) { "Enter an IPv4 CIDR scope such as 192.168.1.0/24." }
             val ip = parseIpv4(parts[0])
+            require(parts[1].matches(Regex("(0|[1-9][0-9]?)"))) {
+                "CIDR prefix must contain decimal digits only."
+            }
             val prefix = parts[1].toIntOrNull()
                 ?: throw IllegalArgumentException("CIDR prefix must be a number.")
             require(prefix in 24..30) { "Only IPv4 private scopes from /24 through /30 are supported (maximum 254 hosts)." }
@@ -49,6 +52,9 @@ data class AuthorizedNetworkScope private constructor(
             val octets = value.split(".")
             require(octets.size == 4) { "A valid IPv4 address is required." }
             return octets.fold(0L) { result, octet ->
+                require(octet.matches(Regex("(0|[1-9][0-9]{0,2})"))) {
+                    "IPv4 octets must contain decimal digits only, without signs or leading zeroes."
+                }
                 val number = octet.toIntOrNull()
                     ?: throw IllegalArgumentException("Invalid IPv4 octet.")
                 require(number in 0..255 && (octet == "0" || !octet.startsWith("0"))) {
