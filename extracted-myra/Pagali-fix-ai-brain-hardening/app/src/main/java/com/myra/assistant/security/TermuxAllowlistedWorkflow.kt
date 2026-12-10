@@ -24,11 +24,16 @@ object TermuxAllowlistedWorkflow {
         val args = when (normalized) {
             "interfaces" -> listOf("-brief", "address")
             "routes" -> listOf("route", "show")
-            else -> error("केवल interfaces या routes allowlisted Termux profile स्वीकार हैं।")
+            "link-stats" -> listOf("-s", "link")
+            else -> error("केवल interfaces, routes या link-stats allowlisted Termux profile स्वीकार हैं।")
         }
         TermuxTaskSpec(
             id = "termux_local_${normalized}",
-            title = if (normalized == "interfaces") "Read local interface addresses" else "Read local route table",
+            title = when (normalized) {
+                "interfaces" -> "Read local interface addresses"
+                "routes" -> "Read local route table"
+                else -> "Read local interface counters"
+            },
             commandPath = TERMUX_IP,
             arguments = args,
             workingDirectory = TERMUX_HOME,
