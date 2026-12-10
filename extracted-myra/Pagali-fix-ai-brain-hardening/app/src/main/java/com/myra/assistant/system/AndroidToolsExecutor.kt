@@ -966,21 +966,15 @@ class AndroidToolsExecutor(
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
         }
+        pendingExternalTaskMessage()?.let { return ToolExecutionResult(false, it) }
         return runCatching {
-            val executionId = com.myra.assistant.service.TermuxCommandResultService.nextExecutionId()
-            val resultIntent = Intent(context, com.myra.assistant.service.TermuxCommandResultService::class.java).apply {
-                putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
-                putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_TASK_ID, task.id)
-            }
-            val pendingFlags = android.app.PendingIntent.FLAG_ONE_SHOT or
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
-            val resultPendingIntent = android.app.PendingIntent.getService(context, executionId, resultIntent, pendingFlags)
+            val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
-                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
                 putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
                 putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA confirmed allowlisted local/lab task. Target: ${task.targetScope}")
@@ -992,7 +986,7 @@ class AndroidToolsExecutor(
                 success = true,
                 resultSummary = "Handed off fixed ${task.arguments.joinToString(" ")} local-only profile; output not verified.",
             )
-            ToolExecutionResult(true, "Termux को केवल local-device ${task.title.lowercase()} अनुरोध दिया गया। allow-external-apps=true आवश्यक है। Terminal में output देखें; MYRA ने परिणाम verify नहीं किया है।")
+            ToolExecutionResult(true, "Termux को ${task.title.lowercase()} अनुरोध दिया गया। Result callback pending है; कुछ देर बाद get_last_nethunter_task_result से output और exit code पढ़ें। allow-external-apps=true आवश्यक है।")
         }.getOrElse { ToolExecutionResult(false, "Termux handoff असफल: ${it.message ?: "unknown error"}") }
     }
 
@@ -1005,13 +999,18 @@ class AndroidToolsExecutor(
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई file scan नहीं चलाई गई।")
         }
+        pendingExternalTaskMessage()?.let { return ToolExecutionResult(false, it) }
         return runCatching {
+            val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
-                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA bounded read-only Downloads scan")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
@@ -1022,7 +1021,7 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(
                 true,
-                "Read-only ClamAV scan request Termux को दिया गया: /sdcard/Download, अधिकतम 2000 files, 50 MB प्रति file और 200 MB total scan limit। पहले Termux में 'termux-setup-storage' पूरा होना चाहिए। कोई file delete/quarantine/modify नहीं होगी। Terminal output देखें; MYRA ने result verify नहीं किया।",
+                "Read-only ClamAV scan request Termux को दिया गया: /sdcard/Download, अधिकतम 2000 files, 50 MB प्रति file और 200 MB total scan limit। पहले Termux में 'termux-setup-storage' पूरा होना चाहिए। कोई file delete/quarantine/modify नहीं होगी। Result callback pending है; get_last_nethunter_task_result से transcript और exit code पढ़ें।",
             )
         }.getOrElse { ToolExecutionResult(false, "ClamAV scan handoff असफल: ${it.message ?: "unknown error"}") }
     }
@@ -1036,6 +1035,7 @@ class AndroidToolsExecutor(
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
         }
+        pendingExternalTaskMessage()?.let { return ToolExecutionResult(false, it) }
         return runCatching {
             val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
@@ -1043,7 +1043,7 @@ class AndroidToolsExecutor(
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
-                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
                 putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
                 putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA fixed local tool availability/version check")
@@ -1059,6 +1059,21 @@ class AndroidToolsExecutor(
         }.getOrElse { ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}") }
     }
 
+
+    private fun pendingExternalTaskMessage(): String? {
+        val prefs = context.getSharedPreferences(
+            com.myra.assistant.service.TermuxCommandResultService.PREFS_NAME,
+            android.content.Context.MODE_PRIVATE,
+        )
+        if (prefs.getBoolean("result_received", false)) return null
+        val taskId = prefs.getString("pending_task_id", "").orEmpty()
+        val startedAt = prefs.getLong("started_at", 0L)
+        if (taskId.isBlank() || startedAt <= 0L) return null
+        val ageMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L)
+        if (ageMs >= 30L * 60L * 1000L) return null
+        val ageSeconds = ageMs / 1000L
+        return "पिछला Termux/NetHunter task अभी pending है: $taskId (${ageSeconds}s)। दोबारा command चलाने से पहले get_last_nethunter_task_result से उसका result लें; MYRA duplicate task नहीं चलाएगा।"
+    }
 
     private fun createTermuxResultPendingIntent(taskId: String): android.app.PendingIntent {
         val service = com.myra.assistant.service.TermuxCommandResultService::class.java
@@ -1094,6 +1109,7 @@ class AndroidToolsExecutor(
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND permission नहीं मिली; कोई Kali command नहीं चलाई गई।")
         }
+        pendingExternalTaskMessage()?.let { return ToolExecutionResult(false, it) }
         return runCatching {
             val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
@@ -1101,7 +1117,7 @@ class AndroidToolsExecutor(
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
-                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
                 putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
                 putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA allowlisted NetHunter Rootless task; confirmed target/file")
