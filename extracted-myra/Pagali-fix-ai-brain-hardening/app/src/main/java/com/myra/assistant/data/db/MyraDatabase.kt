@@ -33,6 +33,7 @@ abstract class MyraDatabase : RoomDatabase() {
     abstract fun emotionalMemoryDao(): EmotionalMemoryDao
     abstract fun pendingMemoryDao(): PendingMemoryDao
     abstract fun actionAuditDao(): ActionAuditDao
+    abstract fun securityFindingDao(): SecurityFindingDao
     abstract fun missionDao(): MissionDao
 
     companion object {
