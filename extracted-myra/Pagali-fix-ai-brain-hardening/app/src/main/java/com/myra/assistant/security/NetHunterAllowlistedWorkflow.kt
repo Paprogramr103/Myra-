@@ -63,12 +63,12 @@ object NetHunterAllowlistedWorkflow {
      * All user-controlled values remain separate argv entries, never shell source.
      */
     private fun verifiedToolArguments(tool: String, arguments: List<String>, expectedOutputDirectory: String = ""): List<String> {
-        val script = "tool=\"\\$1\"; expected=\"\\$2\"; shift 2; " +
-            "if ! command -v \"\\$tool\" >/dev/null 2>&1; then echo \"MISSING_TOOL:\\$tool\"; exit 127; fi; " +
-            "if [ -n \"\\$expected\" ] && [ -e \"\\$expected\" ]; then echo \"OUTPUT_ALREADY_EXISTS:\\$expected\"; exit 3; fi; " +
-            "\"\\$tool\" \"\\$@\"; rc=\\$?; if [ \\"\\$rc\\" -ne 0 ]; then echo \"TOOL_EXIT:\\$rc\"; exit \\"\\$rc\\"; fi; " +
-            "if [ -n \"\\$expected\" ]; then if [ -d \"\\$expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:\\$expected\"; else echo \"OUTPUT_MISSING_DIR:\\$expected\"; exit 4; fi; fi; " +
-            "echo \"TOOL_EXECUTION_VERIFIED:\\$tool\"; exit 0"
+        val script = "tool=\"\$1\"; expected=\"\$2\"; shift 2; " +
+            "if ! command -v \"\$tool\" >/dev/null 2>&1; then echo \"MISSING_TOOL:\$tool\"; exit 127; fi; " +
+            "if [ -n \"\$expected\" ] && [ -e \"\$expected\" ]; then echo \"OUTPUT_ALREADY_EXISTS:\$expected\"; exit 3; fi; " +
+            "\"\$tool\" \"\$@\"; rc=\$?; if [ \\"\$rc\\" -ne 0 ]; then echo \"TOOL_EXIT:\$rc\"; exit \\"\$rc\\"; fi; " +
+            "if [ -n \"\$expected\" ]; then if [ -d \"\$expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:\$expected\"; else echo \"OUTPUT_MISSING_DIR:\$expected\"; exit 4; fi; fi; " +
+            "echo \"TOOL_EXECUTION_VERIFIED:\$tool\"; exit 0"
         return listOf("sh", "-c", script, "myra-verified-runner", tool, expectedOutputDirectory) + arguments
     }
 
