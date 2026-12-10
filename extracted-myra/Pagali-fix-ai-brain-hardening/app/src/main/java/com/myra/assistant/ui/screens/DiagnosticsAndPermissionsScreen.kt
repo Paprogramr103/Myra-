@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.myra.assistant.data.db.DiagnosticLogEntity
 import com.myra.assistant.data.db.ParkingSpotEntity
+import com.myra.assistant.data.db.SecurityFindingEntity
 import com.myra.assistant.model.NotificationSummary
 import com.myra.assistant.ui.theme.MyraAmber
 import com.myra.assistant.ui.theme.MyraBorderSubtle
@@ -53,6 +54,7 @@ import java.util.Date
 fun DiagnosticsAndPermissionsScreen(
     uiState: MainUiState,
     logs: List<DiagnosticLogEntity>,
+    securityFindings: List<SecurityFindingEntity>,
     parkingSpot: ParkingSpotEntity?,
     recentNotifications: List<NotificationSummary>,
     wakeWordStatusNote: String,
@@ -216,6 +218,46 @@ fun DiagnosticsAndPermissionsScreen(
                                     Text(log.message, style = MaterialTheme.typography.bodySmall, color = MyraTextPrimary)
                                     ThinDivider()
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MyraSurface),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().border(1.dp, MyraBorderSubtle, RoundedCornerShape(18.dp)),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+                        SectionHeading("SECURITY FINDING HISTORY", "${securityFindings.size} saved findings · newest first")
+                        Spacer(Modifier.height(8.dp))
+                        if (securityFindings.isEmpty()) {
+                            Text(
+                                "अभी कोई Security Finding सेव नहीं है। जाँच चलने पर निष्कर्ष यहाँ दिखाई देंगे।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MyraTextSecondary,
+                            )
+                        } else {
+                            securityFindings.take(50).forEach { finding ->
+                                val severityColor = when (finding.severity) {
+                                    "CRITICAL", "HIGH" -> MyraRed
+                                    "MEDIUM" -> MyraAmber
+                                    else -> MyraCyan
+                                }
+                                Text(
+                                    "${finding.severity} · ${finding.status} · ${finding.category}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = severityColor,
+                                )
+                                Text(finding.title, style = MaterialTheme.typography.bodyMedium, color = MyraTextPrimary)
+                                Text(finding.detail, style = MaterialTheme.typography.bodySmall, color = MyraTextSecondary)
+                                Text(
+                                    "Source: ${finding.source} · ${SimpleDateFormat("dd MMM HH:mm", currentLocale).format(Date(finding.lastSeenAt))}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MyraTextSecondary,
+                                )
+                                ThinDivider()
                             }
                         }
                     }
