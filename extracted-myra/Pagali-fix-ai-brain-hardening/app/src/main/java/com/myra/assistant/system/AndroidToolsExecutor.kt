@@ -963,6 +963,8 @@ class AndroidToolsExecutor(
             .getOrElse { return ToolExecutionResult(false, it.message ?: "यह Termux profile allowlisted नहीं है।") }
         val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
         if (!installed) return ToolExecutionResult(false, "Termux स्थापित नहीं है; कोई कमांड नहीं चलाई गई।")
+        if (!isTermuxRunCommandVersionSupported()) return ToolExecutionResult(false, "इस Termux version में RUN_COMMAND result callback समर्थित नहीं है। Termux 0.109 या नया version अपडेट करें; कोई कमांड नहीं चलाई गई।")
+        if (!isTermuxRunCommandVersionSupported()) return ToolExecutionResult(false, "इस Termux version में RUN_COMMAND result callback समर्थित नहीं है। Termux 0.109 या नया version अपडेट करें; कोई task नहीं चलाया गया।")
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
         }
@@ -996,6 +998,7 @@ class AndroidToolsExecutor(
             .getOrElse { return ToolExecutionResult(false, it.message ?: "ClamAV scan confirmation missing.") }
         val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
         if (!installed) return ToolExecutionResult(false, "Termux स्थापित नहीं है; कोई file scan नहीं चलाई गई।")
+        if (!isTermuxRunCommandVersionSupported()) return ToolExecutionResult(false, "इस Termux version में RUN_COMMAND result callback समर्थित नहीं है। Termux 0.109 या नया version अपडेट करें; कोई scan नहीं चलाई गई।")
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई file scan नहीं चलाई गई।")
         }
@@ -1060,6 +1063,17 @@ class AndroidToolsExecutor(
     }
 
 
+    private fun isTermuxRunCommandVersionSupported(): Boolean {
+        val versionName = runCatching {
+            context.packageManager.getPackageInfo("com.termux", 0).versionName.orEmpty()
+        }.getOrDefault("")
+        val parts = versionName.substringBefore('-').split('.').mapNotNull { it.toIntOrNull() }
+        if (parts.size < 2) return false
+        val major = parts[0]
+        val minor = parts[1]
+        return major > 0 || minor >= 109
+    }
+
     private fun pendingExternalTaskMessage(): String? {
         val prefs = context.getSharedPreferences(
             com.myra.assistant.service.TermuxCommandResultService.PREFS_NAME,
@@ -1116,6 +1130,7 @@ class AndroidToolsExecutor(
         ).getOrElse { return ToolExecutionResult(false, it.message ?: "NetHunter task validation failed.") }
         val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
         if (!installed) return ToolExecutionResult(false, "Termux नहीं मिला; NetHunter command नहीं चलाई गई।")
+        if (!isTermuxRunCommandVersionSupported()) return ToolExecutionResult(false, "इस Termux version में RUN_COMMAND result callback समर्थित नहीं है। Termux 0.109 या नया version अपडेट करें; कोई Kali command नहीं चलाई गई।")
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND permission नहीं मिली; कोई Kali command नहीं चलाई गई।")
         }
@@ -1231,6 +1246,7 @@ class AndroidToolsExecutor(
             .getOrElse { return ToolExecutionResult(false, it.message ?: "यह private network scope स्वीकार नहीं हुआ।") }
         val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
         if (!installed) return ToolExecutionResult(false, "Termux स्थापित नहीं है; कोई port scan नहीं चलाई गई।")
+        if (!isTermuxRunCommandVersionSupported()) return ToolExecutionResult(false, "इस Termux version में RUN_COMMAND result callback समर्थित नहीं है। Termux 0.109 या नया version अपडेट करें; कोई scan नहीं चलाई गई।")
         if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई scan नहीं चलाई गई।")
         }
@@ -1277,6 +1293,7 @@ class AndroidToolsExecutor(
         if (!termuxInstalled) {
             return ToolExecutionResult(false, "Termux ऐप नहीं मिला। पहले आधिकारिक Termux ऐप स्थापित करें; MYRA ने कोई कमांड नहीं चलाई।")
         }
+        if (!isTermuxRunCommandVersionSupported()) return ToolExecutionResult(false, "इस Termux version में RUN_COMMAND result callback समर्थित नहीं है। Termux 0.109 या नया version अपडेट करें; कोई scan नहीं चलाई गई।")
 
         val permission = "com.termux.permission.RUN_COMMAND"
         if (context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
