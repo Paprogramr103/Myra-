@@ -68,6 +68,29 @@ object TermuxAllowlistedWorkflow {
         )
     }
 
+    /**
+     * Bounded TCP connect scan of the top 20 ports on a confirmed private RFC1918 range.
+     * No version detection, scripts, exploit checks, or arbitrary port list is accepted.
+     */
+    fun createPrivateNetworkTopPortScan(
+        cidr: String,
+        userConfirmedExactScope: Boolean,
+    ): Result<TermuxTaskSpec> = runCatching {
+        val scope = AuthorizedNetworkScope.create(cidr, userConfirmedExactScope).getOrThrow()
+        TermuxTaskSpec(
+            id = "nmap_private_top20_tcp",
+            title = "Authorized private-network top-20 TCP port check",
+            commandPath = TERMUX_NMAP,
+            arguments = listOf(
+                "-sT", "-n", "--top-ports", "20", "--max-retries", "1",
+                "--host-timeout", "30s", "-T2",
+                "${scope.networkAddress}/${scope.prefixLength}",
+            ),
+            workingDirectory = TERMUX_HOME,
+            targetScope = "${scope.networkAddress}/${scope.prefixLength}",
+        )
+    }
+
     fun createPrivateNetworkHostDiscovery(
         cidr: String,
         userConfirmedExactScope: Boolean,
