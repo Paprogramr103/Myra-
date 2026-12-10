@@ -1128,9 +1128,10 @@ class AndroidToolsExecutor(
         )
         if (!prefs.getBoolean("result_received", false)) {
             val pendingTask = prefs.getString("pending_task_id", "unknown").orEmpty()
+            val bridgeError = prefs.getString("errmsg", "").orEmpty().take(800)
             val startedAt = prefs.getLong("started_at", 0L)
             val age = if (startedAt > 0L) ((System.currentTimeMillis() - startedAt).coerceAtLeast(0L) / 1000L) else -1L
-            return ToolExecutionResult(false, "अभी Termux result callback नहीं आया। Pending task: $pendingTask; wait: ${if (age >= 0L) "$age seconds" else "unknown"}। Termux session पूरा होने दें; MYRA command को अपने-आप repeat नहीं करेगा। अगर callback नहीं आता, Termux में allow-external-apps=true और RUN_COMMAND permission जाँचें।")
+            return ToolExecutionResult(false, "अभी Termux result callback नहीं आया। Pending task: $pendingTask; wait: ${if (age >= 0L) "$age seconds" else "unknown"}। ${if (bridgeError.isNotBlank()) "Bridge: $bridgeError। " else ""}Termux session पूरा होने दें; MYRA command को अपने-आप repeat नहीं करेगा। अगर callback नहीं आता, Termux में allow-external-apps=true और RUN_COMMAND permission जाँचें।")
         }
         val output = prefs.getString("stdout", "").orEmpty().take(7000)
         val error = prefs.getString("stderr", "").orEmpty().take(2500)
@@ -1146,11 +1147,13 @@ class AndroidToolsExecutor(
             else -> "process status unknown (no valid exit code)"
         }
         val preflightLines = (output + "\n" + error).lineSequence()
-            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
+            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
             .take(20).toList()
         val verification = when {
             output.contains("MISSING_TOOL:") ->
                 "Missing Kali/NetHunter executable: " + output.lineSequence().firstOrNull { it.contains("MISSING_TOOL:") }.orEmpty()
+            output.contains("OUTPUT_PARENT_NOT_WRITABLE:") ->
+                "APK analysis output parent is not writable in shared Downloads; run termux-setup-storage and confirm storage permission."
             output.contains("OUTPUT_ALREADY_EXISTS:") ->
                 "Analysis output folder already exists; MYRA refused to overwrite it. Rename or archive the previous result before retrying."
             output.contains("OUTPUT_MISSING_DIR:") ->
