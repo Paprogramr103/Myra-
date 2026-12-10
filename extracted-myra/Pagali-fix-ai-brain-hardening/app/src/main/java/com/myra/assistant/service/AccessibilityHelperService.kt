@@ -1194,6 +1194,57 @@ class AccessibilityHelperService : AccessibilityService() {
         return lines.joinToString("\n").take(6_000).ifBlank { null }
     }
 
+    /** Scrolls only the currently foreground Instagram/Facebook screen once. */
+    fun scrollVisibleSocialFeed(direction: String): Boolean {
+        if (direction !in setOf("up", "down")) return false
+        val root = rootInActiveWindow ?: return false
+        val packageName = root.packageName?.toString()
+        if (packageName !in SOCIAL_MEDIA_PACKAGES || hasSocialAuthenticationGate(root)) return false
+        val scrollable = findScrollableNode(root) ?: return false
+        if (!scrollable.isVisibleToUser || rootInActiveWindow?.packageName?.toString() != packageName) return false
+        val action = if (direction == "down") {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        } else {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        }
+        return scrollable.performAction(action)
+    }
+
+    /**
+     * Stages exact user-provided caption text in one unique visible social composer.
+     * It never clicks Share/Post/Publish; the user must review and publish manually.
+     */
+    fun prepareVisibleSocialPost(caption: String): Boolean {
+        val clean = caption.trim()
+        if (clean.isBlank() || clean.length > 2_000) return false
+        val root = rootInActiveWindow ?: return false
+        val packageName = root.packageName?.toString()
+        if (packageName !in SOCIAL_MEDIA_PACKAGES || hasSocialAuthenticationGate(root)) return false
+        val editable = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || editable.size > 1 || !node.isVisibleToUser) return
+            if (node.isEditable && node.isEnabled && !node.isPassword) editable += node
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        if (editable.size != 1 || rootInActiveWindow?.packageName?.toString() != packageName) return false
+        val field = editable.single()
+        if (!field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) return false
+        val changed = field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, clean) },
+        )
+        if (!changed) return false
+        return runCatching {
+            field.refresh()
+            field.isVisibleToUser && field.text?.toString() == clean &&
+                rootInActiveWindow?.packageName?.toString() == packageName
+        }.getOrDefault(false)
+    }
+
     /**
      * Performs only a narrowly allow-listed Like action on the current social app screen.
      * It requires one unambiguous visible Like control and refuses login/verification gates.
