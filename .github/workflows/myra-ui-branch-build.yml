@@ -4,7 +4,9 @@ name: MYRA UI branch build
 # Re-run full verification after database migration recovery hardening.
 
 on:
-  # Deliberately manual: run the single final build only after all agreed features are complete.
+  # One-time final build on this feature branch; manual dispatch remains available afterwards.
+  push:
+    branches: [feature/myra-full-body-3d-avatar]
   workflow_dispatch:
     inputs:
       run_final_device_verification:
@@ -184,7 +186,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -224,7 +226,7 @@ jobs:
             cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Build optimized arm64 APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -239,7 +241,7 @@ jobs:
           find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%s %p\\n' | sort -n || true
 
       - name: Upload final optimized arm64 APK and checksum
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-final-arm64-apk
