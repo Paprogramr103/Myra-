@@ -84,9 +84,8 @@ class ToolRegistryTest {
         val unconfirmed = JSONObject()
             .put("cidr", "192.168.43.0/24")
             .put("confirmed", false)
-        val unconfirmedCommand = ToolRegistry.toAppCommand("validate_authorized_network_scope", unconfirmed)
-        assertEquals(AppCommand.VALIDATE_NETWORK_SCOPE, unconfirmedCommand?.type)
-        assertEquals("false", unconfirmedCommand?.params?.get("confirmed"))
+        assertNotNull(ToolRegistry.validationError("validate_authorized_network_scope", unconfirmed))
+        assertNull(ToolRegistry.toAppCommand("validate_authorized_network_scope", unconfirmed))
 
         val confirmed = JSONObject()
             .put("cidr", "192.168.43.0/24")
