@@ -44,6 +44,17 @@ class MyraDatabaseMigrationTest {
                 ),
             )
             assertEquals(1, database.actionAuditDao().observeRecent().first().size)
+            database.securityFindingDao().upsert(
+                com.myra.assistant.data.db.SecurityFindingEntity(
+                    findingKey = "migration-network-check",
+                    category = "NETWORK",
+                    severity = "INFO",
+                    title = "Migration check",
+                    detail = "Security finding table is available.",
+                    source = "migration-test",
+                ),
+            )
+            assertEquals(1, database.securityFindingDao().observeRecent().first().size)
         } finally {
             database.close()
             context.deleteDatabase(name)
