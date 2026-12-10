@@ -20,7 +20,7 @@ object NetHunterAllowlistedWorkflow {
                 "NetHunter Rootless tool and storage preflight",
                 listOf(
                     "sh", "-c",
-                    "for t in sqlmap nikto yara apktool jadx; do if command -v \"\$t\" >/dev/null 2>&1; then printf 'AVAILABLE %s: ' \"\$t\"; command -v \"\$t\"; else printf 'MISSING %s\\n' \"\$t\"; fi; done; if test -d /sdcard/Download && test -r /sdcard/Download; then echo 'DOWNLOADS_READABLE yes'; else echo 'DOWNLOADS_READABLE no'; fi; if test -w /sdcard/Download; then echo 'DOWNLOADS_WRITABLE yes'; else echo 'DOWNLOADS_WRITABLE no'; fi; if test -d /sdcard/Download/MyraAnalysis && test -w /sdcard/Download/MyraAnalysis; then echo 'ANALYSIS_OUTPUT_WRITABLE yes'; else echo 'ANALYSIS_OUTPUT_WRITABLE no_or_not_created'; fi"
+                    "for t in sqlmap nikto yara apktool jadx timeout; do if command -v \"\$t\" >/dev/null 2>&1; then printf 'AVAILABLE %s: ' \"\$t\"; command -v \"\$t\"; else printf 'MISSING %s\\n' \"\$t\"; fi; done; if test -d /sdcard/Download && test -r /sdcard/Download; then echo 'DOWNLOADS_READABLE yes'; else echo 'DOWNLOADS_READABLE no'; fi; if test -w /sdcard/Download; then echo 'DOWNLOADS_WRITABLE yes'; else echo 'DOWNLOADS_WRITABLE no'; fi; if test -d /sdcard/Download/MyraAnalysis && test -w /sdcard/Download/MyraAnalysis; then echo 'ANALYSIS_OUTPUT_WRITABLE yes'; else echo 'ANALYSIS_OUTPUT_WRITABLE no_or_not_created'; fi"
                 ),
                 "Kali Rootless command availability and shared Downloads access only"
             )
@@ -82,7 +82,8 @@ object NetHunterAllowlistedWorkflow {
             "if [ \"${dollar}extra_max_bytes\" -gt 0 ]; then extra_size=\$(wc -c < \"${dollar}extra_file\"); if [ \"${dollar}extra_size\" -gt \"${dollar}extra_max_bytes\" ]; then echo \"RULES_FILE_TOO_LARGE:${dollar}extra_size bytes; max ${dollar}extra_max_bytes\"; exit 10; fi; fi; fi; " +
             "if [ -n \"${dollar}expected\" ]; then parent=\"${dollar}{expected%/*}\"; if [ ! -d \"${dollar}parent\" ] && ! mkdir -p \"${dollar}parent\"; then echo \"OUTPUT_PARENT_NOT_WRITABLE:${dollar}parent\"; exit 5; fi; if [ ! -w \"${dollar}parent\" ]; then echo \"OUTPUT_PARENT_NOT_WRITABLE:${dollar}parent\"; exit 5; fi; fi; " +
             "if [ -n \"${dollar}expected\" ] && [ -e \"${dollar}expected\" ]; then echo \"OUTPUT_ALREADY_EXISTS:${dollar}expected\"; exit 3; fi; " +
-            "\"${dollar}tool\" \"${dollar}@\"; rc=${dollar}?; if [ \"${dollar}rc\" -ne 0 ]; then echo \"TOOL_EXIT:${dollar}rc\"; exit \"${dollar}rc\"; fi; " +
+            "if ! command -v timeout >/dev/null 2>&1; then echo MISSING_TOOL:timeout; exit 127; fi; " +
+            "if [ -n \"${dollar}expected\" ]; then timeout 10m \"${dollar}tool\" \"${dollar}@\"; else timeout 5m \"${dollar}tool\" \"${dollar}@\"; fi; rc=${dollar}?; if [ \"${dollar}rc\" -ne 0 ]; then echo \"TOOL_EXIT:${dollar}rc\"; exit \"${dollar}rc\"; fi; " +
             "if [ -n \"${dollar}expected\" ]; then if [ -d \"${dollar}expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:${dollar}expected\"; else echo \"OUTPUT_MISSING_DIR:${dollar}expected\"; exit 4; fi; fi; " +
             "echo \"TOOL_EXECUTION_VERIFIED:${dollar}tool\"; exit 0"
         return listOf(
