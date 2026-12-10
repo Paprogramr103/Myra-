@@ -1200,7 +1200,18 @@ class AccessibilityHelperService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val packageName = root.packageName?.toString()
         if (packageName !in SOCIAL_MEDIA_PACKAGES || hasSocialAuthenticationGate(root)) return false
-        val scrollable = findScrollableNode(root) ?: return false
+        val scrollables = mutableListOf<AccessibilityNodeInfo>()
+        fun collectScrollable(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser || scrollables.size > 1) return
+            if (node.isScrollable) scrollables += node
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collectScrollable(child, depth + 1)
+            }
+        }
+        collectScrollable(root, 0)
+        if (scrollables.size != 1) return false
+        val scrollable = scrollables.single()
         if (!scrollable.isVisibleToUser || rootInActiveWindow?.packageName?.toString() != packageName) return false
         val action = if (direction == "down") {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
