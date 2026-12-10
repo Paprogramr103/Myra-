@@ -194,6 +194,11 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "run_security_monitor",
+            description = "Run a read-only security posture check of MYRA itself and the current Android network validation state. Records findings in local encrypted history. Does not inspect other installed apps, scan/probe peers, connect to devices, or perform malware analysis.",
+            commandType = AppCommand.RUN_SECURITY_MONITOR,
+        ),
+        ToolDefinition(
             name = "get_voice_reliability_status",
             description = "Read MYRA voice runtime readiness: microphone and notification permissions, wake-word foreground service state, Gemini Live foreground service state, and Android battery-optimization exemption. Read-only; does not start recording, change voice settings, or modify AudioEngine.",
             commandType = AppCommand.GET_VOICE_RELIABILITY_STATUS,
@@ -712,6 +717,7 @@ object ToolRegistry {
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "get_local_network_status" -> AppCommand(AppCommand.GET_LOCAL_NETWORK_STATUS)
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
+            "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
             "validate_authorized_network_scope" -> AppCommand(AppCommand.VALIDATE_NETWORK_SCOPE, mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()))
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS, mapOf("query" to args.optString("query").take(120)))
