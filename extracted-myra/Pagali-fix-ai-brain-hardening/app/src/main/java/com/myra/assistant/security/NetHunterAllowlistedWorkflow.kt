@@ -20,7 +20,7 @@ object NetHunterAllowlistedWorkflow {
                 "NetHunter Rootless tool and storage preflight",
                 listOf(
                     "sh", "-c",
-                    "for t in sqlmap nikto yara apktool jadx; do if command -v \"\$t\" >/dev/null 2>&1; then printf 'AVAILABLE %s: ' \"\$t\"; command -v \"\$t\"; else printf 'MISSING %s\\n' \"\$t\"; fi; done; if test -d /sdcard/Download && test -r /sdcard/Download; then echo 'DOWNLOADS_READABLE yes'; else echo 'DOWNLOADS_READABLE no'; fi; if test -d /sdcard/Download/MyraAnalysis && test -w /sdcard/Download/MyraAnalysis; then echo 'ANALYSIS_OUTPUT_WRITABLE yes'; else echo 'ANALYSIS_OUTPUT_WRITABLE no_or_not_created'; fi"
+                    "for t in sqlmap nikto yara apktool jadx; do if command -v \"\$t\" >/dev/null 2>&1; then printf 'AVAILABLE %s: ' \"\$t\"; command -v \"\$t\"; else printf 'MISSING %s\\n' \"\$t\"; fi; done; if test -d /sdcard/Download && test -r /sdcard/Download; then echo 'DOWNLOADS_READABLE yes'; else echo 'DOWNLOADS_READABLE no'; fi; if test -w /sdcard/Download; then echo 'DOWNLOADS_WRITABLE yes'; else echo 'DOWNLOADS_WRITABLE no'; fi; if test -d /sdcard/Download/MyraAnalysis && test -w /sdcard/Download/MyraAnalysis; then echo 'ANALYSIS_OUTPUT_WRITABLE yes'; else echo 'ANALYSIS_OUTPUT_WRITABLE no_or_not_created'; fi"
                 ),
                 "Kali Rootless command availability and shared Downloads access only"
             )
@@ -65,7 +65,8 @@ object NetHunterAllowlistedWorkflow {
     private fun verifiedToolArguments(tool: String, arguments: List<String>, expectedOutputDirectory: String = ""): List<String> {
         val script = "tool=\"\$1\"; expected=\"\$2\"; shift 2; " +
             "if ! command -v \"\$tool\" >/dev/null 2>&1; then echo \"MISSING_TOOL:\$tool\"; exit 127; fi; " +
-            "if [ -n \"\$expected\" ] && [ -e \"\$expected\" ]; then echo \"OUTPUT_ALREADY_EXISTS:\$expected\"; exit 3; fi; " +
+            "if [ -n "\$expected" ]; then parent="\${expected%/*}"; if [ ! -d "\$parent" ] && ! mkdir -p "\$parent"; then echo "OUTPUT_PARENT_NOT_WRITABLE:\$parent"; exit 5; fi; if [ ! -w "\$parent" ]; then echo "OUTPUT_PARENT_NOT_WRITABLE:\$parent"; exit 5; fi; fi; " +
+            "if [ -n "\$expected" ] && [ -e "\$expected" ]; then echo "OUTPUT_ALREADY_EXISTS:\$expected"; exit 3; fi; " +
             "\"\$tool\" \"\$@\"; rc=\$?; if [ \\"\$rc\\" -ne 0 ]; then echo \"TOOL_EXIT:\$rc\"; exit \\"\$rc\\"; fi; " +
             "if [ -n \"\$expected\" ]; then if [ -d \"\$expected\" ]; then echo \"OUTPUT_VERIFIED_DIR:\$expected\"; else echo \"OUTPUT_MISSING_DIR:\$expected\"; exit 4; fi; fi; " +
             "echo \"TOOL_EXECUTION_VERIFIED:\$tool\"; exit 0"
