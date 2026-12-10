@@ -85,6 +85,15 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `maps read only security monitor without arguments`() {
+        assertNull(ToolRegistry.validationError("run_security_monitor", JSONObject()))
+        assertEquals(
+            AppCommand.RUN_SECURITY_MONITOR,
+            ToolRegistry.toAppCommand("run_security_monitor", JSONObject())?.type,
+        )
+    }
+
+    @Test
     fun `maps read only voice reliability status without arguments`() {
         assertNull(ToolRegistry.validationError("get_voice_reliability_status", JSONObject()))
         assertEquals(
