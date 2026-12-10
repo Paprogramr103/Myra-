@@ -10,7 +10,7 @@ data class NetHunterTaskSpec(val id: String, val title: String, val arguments: L
 
 /** Fixed Kali CLI profiles via NetHunter Rootless (proot); not Android root or custom-kernel access. */
 object NetHunterAllowlistedWorkflow {
-    private const val DOWNLOAD_ROOT = "/sdcard/Download/"
+    private const val DOWNLOAD_ROOT = "/sdcard/Download"
 
     fun createTask(tool: String, target: String = "", rulesPath: String = "", apkPath: String = "", userConfirmedExactScope: Boolean): Result<NetHunterTaskSpec> = runCatching {
         require(userConfirmedExactScope) { "इस NetHunter task के लिए exact target/file की स्पष्ट पुष्टि आवश्यक है।" }
