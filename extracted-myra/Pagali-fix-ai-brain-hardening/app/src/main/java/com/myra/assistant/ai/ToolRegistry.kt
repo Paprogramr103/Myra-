@@ -194,6 +194,11 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "get_voice_reliability_status",
+            description = "Read MYRA voice runtime readiness: microphone and notification permissions, wake-word foreground service state, Gemini Live foreground service state, and Android battery-optimization exemption. Read-only; does not start recording, change voice settings, or modify AudioEngine.",
+            commandType = AppCommand.GET_VOICE_RELIABILITY_STATUS,
+        ),
+        ToolDefinition(
             name = "get_local_network_status",
             description = "Read the current Android network connection type, validation state, interface name, local IP addresses, default gateway and DNS servers. Read-only; does not enumerate hotspot clients, scan, probe or connect to other devices. Does not reveal Wi-Fi SSID or MAC addresses.",
             commandType = AppCommand.GET_LOCAL_NETWORK_STATUS,
@@ -706,6 +711,7 @@ object ToolRegistry {
             "search_nearby" -> AppCommand(AppCommand.SEARCH_NEARBY, mapOf("query" to args.getString("query").trim()))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "get_local_network_status" -> AppCommand(AppCommand.GET_LOCAL_NETWORK_STATUS)
+            "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "validate_authorized_network_scope" -> AppCommand(AppCommand.VALIDATE_NETWORK_SCOPE, mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()))
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS, mapOf("query" to args.optString("query").take(120)))
