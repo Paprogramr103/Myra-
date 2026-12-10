@@ -1,0 +1,34 @@
+package com.myra.assistant
+
+import com.myra.assistant.security.NetHunterAllowlistedWorkflow
+import org.junit.Assert.*
+import org.junit.Test
+
+class NetHunterAllowlistedWorkflowTest {
+    @Test fun sqlmapAllowsOnlyConfirmedPrivateLabUrlAndSafeBannerProfile() {
+        val task = NetHunterAllowlistedWorkflow.createTask("sqlmap", target = "http://192.168.1.20:8080/item?id=1", userConfirmedExactScope = true).getOrThrow()
+        assertEquals("sqlmap", task.arguments.first())
+        assertTrue(task.arguments.contains("--banner"))
+        assertFalse(task.arguments.any { it.contains("dump", true) || it.contains("os-shell") })
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("sqlmap", target = "https://example.com", userConfirmedExactScope = true).isFailure)
+    }
+
+    @Test fun niktoRequiresPrivateLabAndConfirmation() {
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("nikto", target = "http://10.0.0.5:8080", userConfirmedExactScope = true).isSuccess)
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("nikto", target = "http://8.8.8.8", userConfirmedExactScope = true).isFailure)
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("nikto", target = "http://192.168.1.2", userConfirmedExactScope = false).isFailure)
+    }
+
+    @Test fun yaraRequiresLocalRulesAndLocalTargetFile() {
+        val task = NetHunterAllowlistedWorkflow.createTask("yara", target = "/sdcard/Download/sample.apk", rulesPath = "/sdcard/Download/myra-rules.yar", userConfirmedExactScope = true).getOrThrow()
+        assertTrue(task.arguments.contains("/sdcard/Download/myra-rules.yar"))
+        assertTrue(task.arguments.contains("/sdcard/Download/sample.apk"))
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("yara", target = "/sdcard/Download/../private.apk", rulesPath = "/sdcard/Download/rules.yar", userConfirmedExactScope = true).isFailure)
+    }
+
+    @Test fun apktoolAndJadxOnlyAcceptLocalApk() {
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("apktool", apkPath = "/sdcard/Download/demo.apk", userConfirmedExactScope = true).isSuccess)
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/demo.zip", userConfirmedExactScope = true).isFailure)
+        assertTrue(NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/demo.apk", userConfirmedExactScope = false).isFailure)
+    }
+}
