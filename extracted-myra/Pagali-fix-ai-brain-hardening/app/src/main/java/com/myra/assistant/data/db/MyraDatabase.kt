@@ -17,7 +17,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserMemoryEntity::class,
         EmotionalMemoryEntity::class,
         PendingMemoryEntity::class,
-        ActionAuditEntity::class,\n        SecurityFindingEntity::class,
+        ActionAuditEntity::class,
+        SecurityFindingEntity::class,
         MissionEntity::class,
     ],
     version = 6,
@@ -94,7 +95,8 @@ abstract class MyraDatabase : RoomDatabase() {
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
-            MIGRATION_4_5,\n            MIGRATION_5_6,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
         )
 
         @Volatile
