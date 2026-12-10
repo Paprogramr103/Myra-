@@ -135,6 +135,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val pendingMemories = myraRepo.pendingMemories
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val recentActionAudit = myraRepo.recentActionAudit
+    val securityFindings = myraRepo.securityFindings
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val diagnosticLogs: StateFlow<List<DiagnosticLogEntity>> = myraRepo.diagnosticLogs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
