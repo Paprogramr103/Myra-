@@ -223,7 +223,7 @@ interface SecurityFindingDao {
     suspend fun getByKey(findingKey: String): SecurityFindingEntity?
 
     @Query("SELECT * FROM security_findings ORDER BY lastSeenAt DESC LIMIT :limit")
-    suspend fun getRecent(limit: Int): List<SecurityFindingEntity>?
+    suspend fun getRecent(limit: Int): List<SecurityFindingEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(finding: SecurityFindingEntity)
