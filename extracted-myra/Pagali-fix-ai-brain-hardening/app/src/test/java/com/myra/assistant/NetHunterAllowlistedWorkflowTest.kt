@@ -41,6 +41,8 @@ class NetHunterAllowlistedWorkflowTest {
         assertEquals("/data/data/com.termux/files/usr/bin/nethunter", task.commandPath)
         assertTrue(task.arguments.contains("sh"))
         assertTrue(task.arguments.any { it.contains("command -v") })
+        assertTrue(task.arguments.any { it.contains("timeout") })
+        assertTrue(task.arguments.any { it.contains("DOWNLOADS_READABLE") })
         assertTrue(task.arguments.none { it.contains("rm ") || it.contains("apt install") })
     }
 
