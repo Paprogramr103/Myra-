@@ -17,10 +17,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserMemoryEntity::class,
         EmotionalMemoryEntity::class,
         PendingMemoryEntity::class,
-        ActionAuditEntity::class,
+        ActionAuditEntity::class,\n        SecurityFindingEntity::class,
         MissionEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class MyraDatabase : RoomDatabase() {
@@ -81,11 +81,20 @@ abstract class MyraDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS security_findings (findingKey TEXT NOT NULL PRIMARY KEY, category TEXT NOT NULL, severity TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL, firstSeenAt INTEGER NOT NULL, lastSeenAt INTEGER NOT NULL)"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_security_findings_status_lastSeenAt ON security_findings(status, lastSeenAt)")
+            }
+        }
+
         internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
-            MIGRATION_4_5,
+            MIGRATION_4_5,\n            MIGRATION_5_6,
         )
 
         @Volatile
