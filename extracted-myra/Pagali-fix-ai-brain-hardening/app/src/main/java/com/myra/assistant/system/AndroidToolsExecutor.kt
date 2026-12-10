@@ -199,6 +199,7 @@ class AndroidToolsExecutor(
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.GET_LOCAL_NETWORK_STATUS -> getLocalNetworkStatus()
             AppCommand.GET_VOICE_RELIABILITY_STATUS -> getVoiceReliabilityStatus()
+            AppCommand.RUN_SECURITY_MONITOR -> runSecurityMonitor()
             AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -900,6 +901,75 @@ class AndroidToolsExecutor(
                 ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
             }
         }
+    }
+
+    private suspend fun runSecurityMonitor(): ToolExecutionResult {
+        val packageInfo = context.applicationInfo
+        val isDebuggable = (packageInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val permissionChecks = listOf(
+            "MICROPHONE" to android.Manifest.permission.RECORD_AUDIO,
+            "CONTACTS" to android.Manifest.permission.READ_CONTACTS,
+            "PHONE_CALL" to android.Manifest.permission.CALL_PHONE,
+            "SMS" to android.Manifest.permission.SEND_SMS,
+            "LOCATION" to android.Manifest.permission.ACCESS_FINE_LOCATION,
+            "PHONE_STATE" to android.Manifest.permission.READ_PHONE_STATE,
+        )
+        val grantedPermissions = permissionChecks.mapNotNull { (label, permission) ->
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    permission,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) label else null
+        }
+        val networkReport = runCatching {
+            com.myra.assistant.security.NetworkEnvironmentInspector(context).inspect()
+        }.getOrElse { "Network validation details unavailable from Android." }
+
+        if (isDebuggable) {
+            myraRepo.recordSecurityFinding(
+                findingKey = "MYRA_DEBUGGABLE_BUILD",
+                category = "APP",
+                severity = "INFO",
+                title = "MYRA is running a debuggable build",
+                detail = "This build permits Android debugging features. Use a release-signed non-debuggable APK for normal distribution.",
+                source = "Android ApplicationInfo",
+            )
+        }
+        myraRepo.recordSecurityFinding(
+            findingKey = "MYRA_PERMISSION_POSTURE",
+            category = "APP",
+            severity = "INFO",
+            title = "MYRA runtime permission inventory",
+            detail = if (grantedPermissions.isEmpty()) {
+                "No checked sensitive runtime permissions are currently granted."
+            } else {
+                "Currently granted checked permissions: ${grantedPermissions.joinToString()}."
+            },
+            source = "Android runtime permission manager",
+        )
+        if (networkReport.contains("Android validation: not validated")) {
+            myraRepo.recordSecurityFinding(
+                findingKey = "CURRENT_NETWORK_NOT_VALIDATED",
+                category = "NETWORK",
+                severity = "INFO",
+                title = "Android has not validated the current network",
+                detail = "Android did not report validated internet access for the active network. This can occur on captive portals or offline local networks; it is not proof of an attack.",
+                source = "Android ConnectivityManager",
+            )
+        }
+
+        val report = listOf(
+            "MYRA Security Monitor (read-only)",
+            "Scope: MYRA app package and Android active-network metadata only.",
+            "Build debuggable: ${if (isDebuggable) "yes" else "no"}",
+            "Checked runtime permissions granted: ${grantedPermissions.takeIf { it.isNotEmpty() }?.joinToString() ?: "none"}",
+            networkReport,
+            "Findings saved to encrypted local Security Finding History.",
+            "Other installed apps: not inspected.",
+            "Malware/file scan: not run.",
+            "Other-device discovery, scan, probe, and connection: not performed.",
+        ).joinToString("\n")
+        return ToolExecutionResult(true, report)
     }
 
     private fun getVoiceReliabilityStatus(): ToolExecutionResult {
