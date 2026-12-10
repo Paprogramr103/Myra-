@@ -85,6 +85,15 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `maps read only voice reliability status without arguments`() {
+        assertNull(ToolRegistry.validationError("get_voice_reliability_status", JSONObject()))
+        assertEquals(
+            AppCommand.GET_VOICE_RELIABILITY_STATUS,
+            ToolRegistry.toAppCommand("get_voice_reliability_status", JSONObject())?.type,
+        )
+    }
+
+    @Test
     fun `requires exact user confirmation and maps authorized network scope validation`() {
         val missing = JSONObject().put("cidr", "192.168.43.0/24")
         assertNotNull(ToolRegistry.validationError("validate_authorized_network_scope", missing))
