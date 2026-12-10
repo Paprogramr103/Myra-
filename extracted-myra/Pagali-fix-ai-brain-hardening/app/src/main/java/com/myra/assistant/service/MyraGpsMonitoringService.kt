@@ -29,11 +29,16 @@ class MyraGpsMonitoringService : Service() {
             return START_NOT_STICKY
         }
         if (!hasLocationPermission()) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SERVICE_RUNNING, false).apply()
             stopSelf()
             return START_NOT_STICKY
         }
         createChannel()
         startForeground(NOTIFICATION_ID, notification("लोकेशन मॉनिटरिंग चालू है"))
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_SERVICE_RUNNING, true)
+            .putLong(KEY_SERVICE_STARTED_AT, System.currentTimeMillis())
+            .apply()
         startUpdates()
         return START_STICKY
     }
@@ -79,7 +84,10 @@ class MyraGpsMonitoringService : Service() {
     private fun stopUpdates() {
         callback?.let { fused.removeLocationUpdates(it) }
         callback = null
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_ACTIVE, false)
+            .putBoolean(KEY_SERVICE_RUNNING, false)
+            .apply()
     }
 
     private fun createChannel() {
@@ -116,6 +124,8 @@ class MyraGpsMonitoringService : Service() {
         const val KEY_BEARING = "bearing"
         const val KEY_TIME = "fix_time"
         const val KEY_ACTIVE = "active"
+        const val KEY_SERVICE_RUNNING = "service_running"
+        const val KEY_SERVICE_STARTED_AT = "service_started_at"
         private const val CHANNEL_ID = "myra_gps_monitor"
         private const val NOTIFICATION_ID = 7314
     }
