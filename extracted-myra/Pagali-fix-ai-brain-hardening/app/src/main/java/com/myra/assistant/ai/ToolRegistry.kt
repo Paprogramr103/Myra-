@@ -209,6 +209,13 @@ object ToolRegistry {
             requiredParams = listOf("cidr", "confirmed"),
         ),
         ToolDefinition(
+            name = "run_termux_local_network_diagnostics",
+            description = "Use a fixed Termux ip utility profile to read only this phone's interface addresses or local route table. Allowed profiles: interfaces, routes. No target device is contacted and no packets are sent by this diagnostic. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
+            commandType = AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS,
+            parameters = mapOf("profile" to ("STRING" to "One of: interfaces, routes")),
+            requiredParams = listOf("profile"),
+        ),
+        ToolDefinition(
             name = "get_security_finding_history",
             description = "Read the most recent MYRA Security Monitor findings saved locally. Returns at most 20 entries and does not run a new scan.",
             commandType = AppCommand.GET_SECURITY_FINDING_HISTORY,
@@ -734,6 +741,7 @@ object ToolRegistry {
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
             "get_security_finding_history" -> AppCommand(AppCommand.GET_SECURITY_FINDING_HISTORY)
+            "run_termux_local_network_diagnostics" -> AppCommand(AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_authorized_host_discovery" -> AppCommand(
                 AppCommand.RUN_TERMUX_ALLOWLISTED_TASK,
                 mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()),
