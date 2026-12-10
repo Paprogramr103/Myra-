@@ -1190,7 +1190,7 @@ class AndroidToolsExecutor(
             else -> "process status unknown (no valid exit code)"
         }
         val preflightLines = (output + "\n" + error).lineSequence()
-            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("TARGET_FILE_MISSING:") || it.startsWith("TARGET_TOO_LARGE:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") || it.startsWith("TARGET_SYMLINK_BLOCKED:") || it.startsWith("RULES_FILE_MISSING_OR_SYMLINK:") || it.startsWith("RULES_FILE_TOO_LARGE:") }
+            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("MISSING_TOOL:") || it.startsWith("TARGET_FILE_MISSING:") || it.startsWith("TARGET_TOO_LARGE:") || it.startsWith("OUTPUT_VERIFIED_DIR:") || it.startsWith("OUTPUT_MISSING_DIR:") || it.startsWith("OUTPUT_ALREADY_EXISTS:") || it.startsWith("OUTPUT_PARENT_NOT_WRITABLE:") || it.startsWith("OUTPUT_PARENT_SYMLINK_BLOCKED:") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("DOWNLOADS_WRITABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") || it.startsWith("TARGET_SYMLINK_BLOCKED:") || it.startsWith("RULES_FILE_MISSING_OR_SYMLINK:") || it.startsWith("RULES_FILE_TOO_LARGE:") }
             .take(20).toList()
         val verification = when {
             output.contains("MISSING_TOOL:") ->
@@ -1205,6 +1205,8 @@ class AndroidToolsExecutor(
                 "The selected YARA rules file is missing or is a symbolic link."
             output.contains("RULES_FILE_TOO_LARGE:") ->
                 "The selected YARA rules file exceeds the 5 MB limit."
+            output.contains("OUTPUT_PARENT_SYMLINK_BLOCKED:") ->
+                "APK analysis output folder is a symbolic link; MYRA refuses to write through it."
             output.contains("OUTPUT_PARENT_NOT_WRITABLE:") ->
                 "APK analysis output parent is not writable in shared Downloads; run termux-setup-storage and confirm storage permission."
             output.contains("OUTPUT_ALREADY_EXISTS:") ->
