@@ -4,7 +4,9 @@ name: MYRA UI branch build
 # Re-run full verification after database migration recovery hardening.
 
 on:
-  # Deliberately manual: final build only runs when explicitly started.
+  # One-time final build trigger, restricted to the explicit build commit.
+  push:
+    branches: [feature/myra-full-body-3d-avatar]
   workflow_dispatch:
     inputs:
       run_final_device_verification:
@@ -27,6 +29,7 @@ permissions:
 
 jobs:
   pc-companion-check:
+    if: ${{ github.event_name != 'push' || startsWith(github.event.head_commit.message, '[MYRA FINAL BUILD]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -43,6 +46,7 @@ jobs:
           python pc-companion/myra_pc_companion.py --help
 
   android-debug:
+    if: ${{ github.event_name != 'push' || startsWith(github.event.head_commit.message, '[MYRA FINAL BUILD]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -184,7 +188,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -224,7 +228,7 @@ jobs:
             cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Build optimized arm64 APK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -239,7 +243,7 @@ jobs:
           find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%s %p\\n' | sort -n || true
 
       - name: Upload final optimized arm64 APK and checksum
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-final-arm64-apk
