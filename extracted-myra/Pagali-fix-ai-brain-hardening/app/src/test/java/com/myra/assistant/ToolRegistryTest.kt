@@ -76,6 +76,28 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `requires exact user confirmation and maps authorized network scope validation`() {
+        val missing = JSONObject().put("cidr", "192.168.43.0/24")
+        assertNotNull(ToolRegistry.validationError("validate_authorized_network_scope", missing))
+        assertNull(ToolRegistry.toAppCommand("validate_authorized_network_scope", missing))
+
+        val unconfirmed = JSONObject()
+            .put("cidr", "192.168.43.0/24")
+            .put("confirmed", false)
+        val unconfirmedCommand = ToolRegistry.toAppCommand("validate_authorized_network_scope", unconfirmed)
+        assertEquals(AppCommand.VALIDATE_NETWORK_SCOPE, unconfirmedCommand?.type)
+        assertEquals("false", unconfirmedCommand?.params?.get("confirmed"))
+
+        val confirmed = JSONObject()
+            .put("cidr", "192.168.43.0/24")
+            .put("confirmed", true)
+        val confirmedCommand = ToolRegistry.toAppCommand("validate_authorized_network_scope", confirmed)
+        assertEquals(AppCommand.VALIDATE_NETWORK_SCOPE, confirmedCommand?.type)
+        assertEquals("192.168.43.0/24", confirmedCommand?.params?.get("cidr"))
+        assertEquals("true", confirmedCommand?.params?.get("confirmed"))
+    }
+
+    @Test
     fun `maps read-only missed call history tool`() {
         assertNull(ToolRegistry.validationError("read_missed_calls", JSONObject()))
         assertEquals(AppCommand.READ_MISSED_CALLS, ToolRegistry.toAppCommand("read_missed_calls", JSONObject())?.type)
