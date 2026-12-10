@@ -50,6 +50,18 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `every registered AI tool points to a declared native AppCommand type`() {
+        val nativeCommandTypes = AppCommand::class.java.fields
+            .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+            .mapNotNull { runCatching { it.get(null) as? String }.getOrNull() }
+            .toSet()
+        val invalid = ToolRegistry.definitions
+            .filter { it.commandType !in nativeCommandTypes }
+            .map { "${it.name} -> ${it.commandType}" }
+        assertTrue("Unmapped tool command types: ${invalid.joinToString()}", invalid.isEmpty())
+    }
+
+    @Test
     fun `rejects missing and malformed arguments before command mapping`() {
         assertNotNull(ToolRegistry.validationError("search_play_youtube", JSONObject()))
         assertNull(ToolRegistry.toAppCommand("search_play_youtube", JSONObject()))
