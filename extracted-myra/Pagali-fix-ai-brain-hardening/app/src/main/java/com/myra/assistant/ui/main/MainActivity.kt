@@ -208,6 +208,7 @@ class MainActivity : ComponentActivity() {
                 val emotionalMemories by viewModel.emotionalMemories.collectAsStateWithLifecycle()
                 val pendingMemories by viewModel.pendingMemories.collectAsStateWithLifecycle()
                 val recentActionAudit by viewModel.recentActionAudit.collectAsStateWithLifecycle()
+                val securityFindings by viewModel.securityFindings.collectAsStateWithLifecycle()
                 val otpAlert by viewModel.otpAlert.collectAsStateWithLifecycle()
                 val recentNotifications by viewModel.recentNotifications.collectAsStateWithLifecycle()
                 val wakeWordStatus by viewModel.wakeWordStatusNote.collectAsStateWithLifecycle()
@@ -394,6 +395,7 @@ class MainActivity : ComponentActivity() {
                         DiagnosticsAndPermissionsScreen(
                             uiState = uiState,
                             logs = diagnosticLogs,
+                            securityFindings = securityFindings,
                             parkingSpot = parkingSpot,
                             recentNotifications = recentNotifications,
                             wakeWordStatusNote = wakeWordStatus,
