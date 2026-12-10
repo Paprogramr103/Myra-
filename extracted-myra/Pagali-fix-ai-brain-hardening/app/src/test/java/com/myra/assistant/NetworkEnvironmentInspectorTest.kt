@@ -28,5 +28,6 @@ class NetworkEnvironmentInspectorTest {
         assertTrue(report.contains("Other-device connection: not attempted."))
         assertTrue(report.contains("Connected hotspot client list: not exposed"))
         assertTrue(report.contains("Hotspot client count: unavailable"))
+        assertTrue(report.contains("Wi-Fi hotspot status: unavailable on this Android version"))
     }
 }
