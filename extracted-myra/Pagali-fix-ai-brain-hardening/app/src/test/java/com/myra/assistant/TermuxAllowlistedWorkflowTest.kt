@@ -8,6 +8,21 @@ import org.junit.Test
 
 class TermuxAllowlistedWorkflowTest {
     @Test
+    fun createsBoundedTopTwentyTcpScanOnlyForConfirmedPrivateRange() {
+        val task = TermuxAllowlistedWorkflow
+            .createPrivateNetworkTopPortScan("192.168.43.0/24", true)
+            .getOrThrow()
+        assertEquals("/data/data/com.termux/files/usr/bin/nmap", task.commandPath)
+        assertEquals(
+            listOf("-sT", "-n", "--top-ports", "20", "--max-retries", "1", "--host-timeout", "30s", "-T2", "192.168.43.0/24"),
+            task.arguments,
+        )
+        assertTrue(TermuxAllowlistedWorkflow.createPrivateNetworkTopPortScan("8.8.8.0/24", true).isFailure)
+        assertTrue(TermuxAllowlistedWorkflow.createPrivateNetworkTopPortScan("192.168.43.0/24", false).isFailure)
+        assertTrue(TermuxAllowlistedWorkflow.createPrivateNetworkTopPortScan("192.168.43.0/16", true).isFailure)
+    }
+
+    @Test
     fun createsOnlyFixedNmapHostDiscoveryForConfirmedPrivateScope() {
         val task = TermuxAllowlistedWorkflow
             .createPrivateNetworkHostDiscovery("192.168.43.0/24", true)
