@@ -1287,6 +1287,13 @@ class AndroidToolsExecutor(
             android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
                 powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
         }.getOrDefault(false)
+        val deviceIdle = runCatching { android.os.Build.VERSION.SDK_INT >= 23 && powerManager?.isDeviceIdleMode == true }.getOrDefault(false)
+        val powerSave = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+        val screenInteractive = runCatching { powerManager?.isInteractive == true }.getOrDefault(false)
+        val accessibilityEnabled = com.myra.assistant.service.AccessibilityHelperService.isEnabled(context)
+        val callPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.READ_PHONE_STATE,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val wakeRunning = com.myra.assistant.service.WakeWordService.isRunning
         val liveRunning = com.myra.assistant.service.MyraLiveAudioService.isRunning
         val callMonitorRunning = com.myra.assistant.service.CallMonitorService.isRunning
@@ -1311,6 +1318,10 @@ class AndroidToolsExecutor(
         }
         val report = listOf(
             "MYRA background voice and monitoring reliability (read-only)",
+            "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}; Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            "Screen interactive now: ${if (screenInteractive) "yes" else "no"}",
+            "Android Doze/device-idle now: ${if (deviceIdle) "active" else "not active"}",
+            "Battery Saver now: ${if (powerSave) "ON" else "OFF"}",
             "Microphone permission: ${if (microphoneGranted) "granted" else "missing"}",
             "Notification permission: ${if (notificationsGranted) "granted" else "missing"}",
             "Offline wake-word service: ${if (wakeRunning) "running" else "not running"}",
@@ -1326,6 +1337,10 @@ class AndroidToolsExecutor(
             "GPS last location update active flag: ${if (gpsHasActiveFix) "active" else "inactive"}",
             "GPS last fix age: $gpsFixAge",
             "Battery optimization exemption: ${if (batteryExempt) "enabled" else "not exempted / not confirmed"}",
+            "Accessibility service: ${if (accessibilityEnabled) "enabled" else "disabled"}",
+            "Phone-state permission: ${if (callPermission) "granted" else "missing"}",
+            "Screen-off UI automation: Android does not guarantee Accessibility taps/scrolls while the display is off or device is locked; visible foreground screen is required for verified WhatsApp/YouTube/Facebook/Instagram actions.",
+            "SOS delivery: confirmation screen opens a prepared SMS draft; the user must review and press Send. No automatic SMS is sent, including when screen is off.",
             "AudioEngine and voice configuration: not modified by this diagnostic.",
             "Service flags are process/device status indicators, not proof of successful microphone, call, GPS, or screen-off operation.",
         ).joinToString("\n")
