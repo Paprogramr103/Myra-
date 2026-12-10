@@ -243,6 +243,13 @@ object ToolRegistry {
             requiredParams = listOf("profile"),
         ),
         ToolDefinition(
+            name = "run_termux_clamav_downloads_scan",
+            description = "After explicit user confirmation, hand off a fixed read-only ClamAV scan of /sdcard/Download. Bounded to 2000 files, 50 MB per file, and 200 MB total scan size. Requires Termux shared storage setup, ClamAV installed, RUN_COMMAND permission, and allow-external-apps=true. Does not delete, quarantine, or modify files; terminal output must be reviewed by the user.",
+            commandType = AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN,
+            parameters = mapOf("confirmed" to ("BOOLEAN" to "Must be true only after the user explicitly confirms scanning the shared Downloads folder")),
+            requiredParams = listOf("confirmed"),
+        ),
+        ToolDefinition(
             name = "run_termux_tool_version_check",
             description = "Run one fixed version-only check for an installed Termux security or static-analysis utility: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, or jadx-version. This checks the local binary version only; it accepts no target, file path, shell, or arbitrary arguments. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
             commandType = AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK,
@@ -617,6 +624,9 @@ object ToolRegistry {
                 }
                 if (args.getString("cidr").length > 18) return "Network CIDR is too long."
             }
+            "run_termux_clamav_downloads_scan" -> {
+                if (!args.getBoolean("confirmed")) return "Explicit confirmation is required before scanning the Downloads folder."
+            }
             "run_termux_tool_version_check" -> {
                 if (args.optString("profile").trim().lowercase() !in setOf(
                     "nmap-version", "sqlmap-version", "nikto-version", "yara-version",
@@ -794,6 +804,7 @@ object ToolRegistry {
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
             "get_security_finding_history" -> AppCommand(AppCommand.GET_SECURITY_FINDING_HISTORY)
+            "run_termux_clamav_downloads_scan" -> AppCommand(AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN, mapOf("confirmed" to args.getBoolean("confirmed").toString()))
             "run_termux_tool_version_check" -> AppCommand(AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_local_network_diagnostics" -> AppCommand(AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_authorized_host_discovery" -> AppCommand(
