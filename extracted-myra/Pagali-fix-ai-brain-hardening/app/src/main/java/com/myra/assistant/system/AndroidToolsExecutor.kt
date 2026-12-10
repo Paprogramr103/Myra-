@@ -968,7 +968,7 @@ class AndroidToolsExecutor(
         }
         return ToolExecutionResult(
             true,
-            (listOf("MYRA Security Finding History (latest ${findings.size})") + linesundefined
+            (listOf("MYRA Security Finding History (latest ${findings.size})") + lines).joinToString("\n"),
         )
     }
 
