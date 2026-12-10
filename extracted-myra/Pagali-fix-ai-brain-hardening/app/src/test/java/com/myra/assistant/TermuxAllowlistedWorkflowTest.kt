@@ -57,6 +57,18 @@ class TermuxAllowlistedWorkflowTest {
         assertFalse(result.isSuccess)
     }
     @Test
+    fun clamAvDownloadsScanRequiresConfirmationAndIsReadOnlyAndBounded() {
+        assertTrue(TermuxAllowlistedWorkflow.createClamAvDownloadsScan(false).isFailure)
+        val task = TermuxAllowlistedWorkflow.createClamAvDownloadsScan(true).getOrThrow()
+        assertEquals("/data/data/com.termux/files/usr/bin/clamscan", task.commandPath)
+        assertEquals(
+            listOf("--recursive", "--infected", "--no-summary", "--max-filesize=50M", "--max-scansize=200M", "--max-files=2000", "/sdcard/Download"),
+            task.arguments,
+        )
+        assertTrue(task.arguments.none { it.contains("delete", ignoreCase = true) || it.contains("quarantine", ignoreCase = true) })
+    }
+
+    @Test
     fun securityToolVersionProfilesAreFixedAndNeverAcceptTargetsOrCommands() {
         val profiles = listOf(
             "nmap-version" to "/data/data/com.termux/files/usr/bin/nmap",
