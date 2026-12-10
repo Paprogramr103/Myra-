@@ -67,6 +67,13 @@ class NetworkEnvironmentInspector(private val context: Context) {
                 .take(MAX_ADDRESSES)
             lines += "Local addresses: ${localAddresses.takeIf { it.isNotEmpty() }?.joinToString() ?: "not exposed by Android"}"
 
+            val suggestedScopes = if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                properties.linkAddresses.mapNotNull(::suggestPrivateIpv4Cidr).distinct().take(3)
+            } else {
+                emptyList()
+            }
+            lines += "Suggested private Wi-Fi CIDR (not scanned; explicit confirmation required): ${suggestedScopes.takeIf { it.isNotEmpty() }?.joinToString() ?: "unavailable or outside the supported private /24 to /30 range"}"
+
             val defaultGateways = properties.routes
                 .filter { it.destination?.prefixLength == 0 }
                 .mapNotNull { route -> route.gateway?.takeUnless { it.isAnyLocalAddress }?.hostAddress?.substringBefore('%') }
@@ -97,6 +104,25 @@ class NetworkEnvironmentInspector(private val context: Context) {
         lines += "Other-device probe: not performed."
         lines += "Other-device connection: not attempted."
         return lines.joinToString("\n")
+    }
+
+    private fun suggestPrivateIpv4Cidr(linkAddress: android.net.LinkAddress): String? {
+        val address = linkAddress.address as? Inet4Address ?: return null
+        val prefix = linkAddress.prefixLength
+        if (prefix !in 24..30) return null
+        val octets = address.address.map { it.toInt() and 0xff }
+        if (octets.size != 4) return null
+        val ip = octets.fold(0) { value, octet -> (value shl 8) or octet }
+        val mask = -1 shl (32 - prefix)
+        val network = ip and mask
+        val first = (network ushr 24) and 0xff
+        val second = (network ushr 16) and 0xff
+        val third = (network ushr 8) and 0xff
+        val fourth = network and 0xff
+        val isPrivate = first == 10 ||
+            (first == 172 && second in 16..31) ||
+            (first == 192 && second == 168)
+        return if (isPrivate) "$first.$second.$third.$fourth/$prefix" else null
     }
 
     private fun inspectWifiHotspotStatus(): String {
