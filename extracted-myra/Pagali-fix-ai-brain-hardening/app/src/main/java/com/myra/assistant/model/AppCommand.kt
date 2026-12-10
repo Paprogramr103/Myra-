@@ -33,6 +33,8 @@ data class AppCommand(
         const val SOCIAL_LIKE_POST = "SOCIAL_LIKE_POST"
         const val SOCIAL_READ_SCREEN = "SOCIAL_READ_SCREEN"
         const val SOCIAL_SEND_MESSAGE = "SOCIAL_SEND_MESSAGE"
+        const val SOCIAL_SCROLL_FEED = "SOCIAL_SCROLL_FEED"
+        const val SOCIAL_PREPARE_POST = "SOCIAL_PREPARE_POST"
         const val VOLUME_UP = "VOLUME_UP"
         const val VOLUME_DOWN = "VOLUME_DOWN"
         const val FLASHLIGHT_ON = "FLASHLIGHT_ON"
