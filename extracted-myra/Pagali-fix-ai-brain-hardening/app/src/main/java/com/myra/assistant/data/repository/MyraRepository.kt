@@ -363,6 +363,9 @@ class MyraRepository(private val database: MyraDatabase) {
         )
     }
 
+    suspend fun getRecentSecurityFindings(limit: Int = 20): List<SecurityFindingEntity> =
+        securityFindingDao.getRecent(limit.coerceIn(1, 100)).orEmpty()
+
     suspend fun updateSecurityFindingStatus(findingKey: String, status: String): Boolean {
         val normalized = status.uppercase()
         require(normalized in setOf("OPEN", "ACKNOWLEDGED", "RESOLVED", "IGNORED"))
