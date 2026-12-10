@@ -215,7 +215,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_voice_reliability_status",
-            description = "Read MYRA voice runtime readiness: microphone and notification permissions, wake-word foreground service state, Gemini Live foreground service state, and Android battery-optimization exemption. Read-only; does not start recording, change voice settings, or modify AudioEngine.",
+            description = "Read MYRA background reliability indicators: microphone and notification permissions, offline wake-word and Gemini Live foreground service states, call monitor state, GPS monitor last-reported state and last-fix age, and Android battery-optimization exemption. Read-only; does not start recording, change voice settings, or modify AudioEngine.",
             commandType = AppCommand.GET_VOICE_RELIABILITY_STATUS,
         ),
         ToolDefinition(
