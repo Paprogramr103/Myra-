@@ -161,6 +161,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var audioEngine: AudioEngine? = null
     private var geminiLive: GeminiLiveClient? = null
 
+    fun updateSecurityFindingStatus(findingKey: String, status: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { myraRepo.updateSecurityFindingStatus(findingKey, status) }
+                .onFailure { _toastMessages.emit("Security finding update failed: ${it.message ?: "unknown error"}") }
+        }
+    }
+
+    fun deleteSecurityFinding(findingKey: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { myraRepo.deleteSecurityFinding(findingKey) }
+                .onFailure { _toastMessages.emit("Security finding delete failed: ${it.message ?: "unknown error"}") }
+        }
+    }
+
     val isSecureStorageAvailable: Boolean get() = settingsRepo.isSecureStorageAvailable
 
     init {
