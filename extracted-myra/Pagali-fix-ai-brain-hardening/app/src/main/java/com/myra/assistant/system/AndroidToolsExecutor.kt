@@ -201,6 +201,10 @@ class AndroidToolsExecutor(
             AppCommand.GET_VOICE_RELIABILITY_STATUS -> getVoiceReliabilityStatus()
             AppCommand.RUN_SECURITY_MONITOR -> runSecurityMonitor()
             AppCommand.GET_SECURITY_FINDING_HISTORY -> getSecurityFindingHistory()
+            AppCommand.RUN_TERMUX_ALLOWLISTED_TASK -> runTermuxAllowlistedTask(
+                command.params["cidr"].orEmpty(),
+                command.params["confirmed"] == "true",
+            )
             AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -901,6 +905,58 @@ class AndroidToolsExecutor(
             }.getOrElse {
                 ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
             }
+        }
+    }
+
+    private suspend fun runTermuxAllowlistedTask(
+        cidr: String,
+        confirmed: Boolean,
+    ): ToolExecutionResult {
+        val task = com.myra.assistant.security.TermuxAllowlistedWorkflow
+            .createPrivateNetworkHostDiscovery(cidr, confirmed)
+            .getOrElse {
+                return ToolExecutionResult(false, it.message ?: "यह network scope allowlist में स्वीकार नहीं है।")
+            }
+
+        val termuxInstalled = runCatching {
+            context.packageManager.getPackageInfo("com.termux", 0)
+        }.isSuccess
+        if (!termuxInstalled) {
+            return ToolExecutionResult(false, "Termux ऐप नहीं मिला। पहले आधिकारिक Termux ऐप स्थापित करें; MYRA ने कोई कमांड नहीं चलाई।")
+        }
+
+        val permission = "com.termux.permission.RUN_COMMAND"
+        if (context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(
+                false,
+                "Termux command permission अभी नहीं मिली। Android App Info → MYRA → Permissions → Additional permissions में 'Run commands in Termux environment' अनुमति दें। MYRA ने कोई कमांड नहीं चलाई।",
+            )
+        }
+
+        return runCatching {
+            val intent = android.content.Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
+                putExtra("com.termux.RUN_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_DESCRIPTION", "User-confirmed private network host discovery for ${task.targetScope}.")
+            }
+            context.startService(intent)
+            myraRepo.recordActionOutcome(
+                commandType = "TERMUX_ALLOWLISTED_NMAP_DISCOVERY",
+                parameterNames = "cidr",
+                success = true,
+                resultSummary = "Handed off fixed Nmap -sn profile to Termux for ${task.targetScope}; execution result not yet verified.",
+            )
+            ToolExecutionResult(
+                true,
+                "MYRA ने केवल allowlisted Nmap host-discovery request Termux को दिया है: ${task.targetScope}। Termux में 'allow-external-apps=true' भी चालू होना चाहिए। Terminal में परिणाम देखें; MYRA ने execution result अभी verify नहीं किया है।",
+            )
+        }.getOrElse {
+            ToolExecutionResult(false, "Termux handoff असफल रहा: ${it.message ?: "Android ने service start नहीं होने दी"}। कोई scan completion confirm नहीं है।")
         }
     }
 
