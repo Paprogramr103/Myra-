@@ -252,17 +252,17 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "run_termux_tool_version_check",
-            description = "Run one fixed version-only check for an installed Termux security or static-analysis utility: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, or jadx-version. This checks the local binary version only; it accepts no target, file path, shell, or arbitrary arguments. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
+            description = "Run one fixed version-only check for an installed Termux security or static-analysis utility: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, or jadx-version, or termux-preflight. Preflight reports AVAILABLE/MISSING for Termux binaries and the NetHunter launcher; it accepts no target, file path, shell, or arbitrary arguments. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
             commandType = AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK,
-            parameters = mapOf("profile" to ("STRING" to "One of: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, jadx-version")),
+            parameters = mapOf("profile" to ("STRING" to "One of: termux-preflight, nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, jadx-version")),
             requiredParams = listOf("profile"),
         ),
         ToolDefinition(
             name = "run_nethunter_lab_tool",
-            description = "Run a fixed Kali/NetHunter CLI task through installed NetHunter Rootless userspace: SQLMap low-impact banner check or Nikto bounded check against a confirmed localhost/private RFC1918 lab URL; YARA scan using one local .yar/.yara rules file against one local Download file; or Apktool/JADX analysis of one local APK in Downloads. Requires Termux RUN_COMMAND permission, NetHunter Rootless installed, allow-external-apps=true, and explicit confirmation. No arbitrary shell, public target, database dump, exploit shell, or file deletion. Rootless uses proot and does not grant Android root or custom-kernel features.",
+            description = "Run a fixed Kali/NetHunter CLI task through installed NetHunter Rootless userspace: preflight report of installed Kali tools/storage, SQLMap low-impact banner check or Nikto bounded check against a confirmed localhost/private RFC1918 lab URL; YARA scan using one local .yar/.yara rules file against one local Download file; or Apktool/JADX analysis of one local APK in Downloads. Requires Termux RUN_COMMAND permission, NetHunter Rootless installed, allow-external-apps=true, and explicit confirmation. No arbitrary shell, public target, database dump, exploit shell, or file deletion. Rootless uses proot and does not grant Android root or custom-kernel features.",
             commandType = AppCommand.RUN_NETHUNTER_LAB_TOOL,
             parameters = mapOf(
-                "tool" to ("STRING" to "One of: sqlmap, nikto, yara, apktool, jadx"),
+                "tool" to ("STRING" to "One of: preflight, sqlmap, nikto, yara, apktool, jadx"),
                 "target" to ("STRING" to "For sqlmap/nikto: exact http(s) localhost/private IPv4 lab URL; for yara: one local file path under /sdcard/Download"),
                 "rules_path" to ("STRING" to "For yara only: one .yar/.yara rules file under /sdcard/Download"),
                 "apk_path" to ("STRING" to "For apktool/jadx only: one .apk file under /sdcard/Download"),
@@ -659,7 +659,7 @@ object ToolRegistry {
             }
             "run_termux_tool_version_check" -> {
                 if (args.optString("profile").trim().lowercase() !in setOf(
-                    "nmap-version", "sqlmap-version", "nikto-version", "yara-version",
+                    "termux-preflight", "nmap-version", "sqlmap-version", "nikto-version", "yara-version",
                     "clamav-version", "apktool-version", "jadx-version",
                 )) return "Unknown Termux tool version profile."
             }
