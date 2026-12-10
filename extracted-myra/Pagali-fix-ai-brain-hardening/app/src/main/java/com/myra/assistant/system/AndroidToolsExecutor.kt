@@ -1262,6 +1262,10 @@ class AndroidToolsExecutor(
             com.myra.assistant.service.MyraGpsMonitoringService.KEY_SERVICE_RUNNING,
             false,
         )
+        val gpsHasActiveFix = gpsPrefs.getBoolean(
+            com.myra.assistant.service.MyraGpsMonitoringService.KEY_ACTIVE,
+            false,
+        )
         val lastGpsFixAt = gpsPrefs.getLong(com.myra.assistant.service.MyraGpsMonitoringService.KEY_TIME, 0L)
         val gpsFixAge = if (lastGpsFixAt > 0L) {
             ((System.currentTimeMillis() - lastGpsFixAt).coerceAtLeast(0L) / 1000L).toString() + " seconds ago"
@@ -1282,6 +1286,7 @@ class AndroidToolsExecutor(
             "Gemini Live WebSocket/session connectivity: not verified by the foreground service flag.",
             "Call monitor service: ${if (callMonitorRunning) "running" else "not running"}",
             "GPS monitor last reported service state: ${if (gpsMonitorReportedRunning) "running" else "not running"}",
+            "GPS last location update active flag: ${if (gpsHasActiveFix) "active" else "inactive"}",
             "GPS last fix age: $gpsFixAge",
             "Battery optimization exemption: ${if (batteryExempt) "enabled" else "not exempted / not confirmed"}",
             "AudioEngine and voice configuration: not modified by this diagnostic.",
