@@ -1,6 +1,7 @@
 package com.myra.assistant.ai
 
 import com.myra.assistant.model.AppCommand
+import com.myra.assistant.security.NetHunterAllowlistedWorkflow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.OffsetDateTime
@@ -255,6 +256,19 @@ object ToolRegistry {
             commandType = AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK,
             parameters = mapOf("profile" to ("STRING" to "One of: nmap-version, sqlmap-version, nikto-version, yara-version, clamav-version, apktool-version, jadx-version")),
             requiredParams = listOf("profile"),
+        ),
+        ToolDefinition(
+            name = "run_nethunter_lab_tool",
+            description = "Run a fixed Kali/NetHunter CLI task through installed NetHunter Rootless userspace: SQLMap low-impact banner check or Nikto bounded check against a confirmed localhost/private RFC1918 lab URL; YARA scan using one local .yar/.yara rules file against one local Download file; or Apktool/JADX analysis of one local APK in Downloads. Requires Termux RUN_COMMAND permission, NetHunter Rootless installed, allow-external-apps=true, and explicit confirmation. No arbitrary shell, public target, database dump, exploit shell, or file deletion. Rootless uses proot and does not grant Android root or custom-kernel features.",
+            commandType = AppCommand.RUN_NETHUNTER_LAB_TOOL,
+            parameters = mapOf(
+                "tool" to ("STRING" to "One of: sqlmap, nikto, yara, apktool, jadx"),
+                "target" to ("STRING" to "For sqlmap/nikto: exact http(s) localhost/private IPv4 lab URL; for yara: one local file path under /sdcard/Download"),
+                "rules_path" to ("STRING" to "For yara only: one .yar/.yara rules file under /sdcard/Download"),
+                "apk_path" to ("STRING" to "For apktool/jadx only: one .apk file under /sdcard/Download"),
+                "confirmed" to ("BOOLEAN" to "Must be true only after the user confirms the exact URL or local file paths"),
+            ),
+            requiredParams = listOf("tool", "confirmed"),
         ),
         ToolDefinition(
             name = "get_security_finding_history",
@@ -624,6 +638,17 @@ object ToolRegistry {
                 }
                 if (args.getString("cidr").length > 18) return "Network CIDR is too long."
             }
+            "run_nethunter_lab_tool" -> {
+                if (!args.getBoolean("confirmed")) return "Explicit confirmation is required for the exact NetHunter lab target or local file."
+                val validation = NetHunterAllowlistedWorkflow.createTask(
+                    tool = args.optString("tool"),
+                    target = args.optString("target"),
+                    rulesPath = args.optString("rules_path"),
+                    apkPath = args.optString("apk_path"),
+                    userConfirmedExactScope = true,
+                )
+                validation.exceptionOrNull()?.message?.let { return it }
+            }
             "run_termux_clamav_downloads_scan" -> {
                 if (!args.getBoolean("confirmed")) return "Explicit confirmation is required before scanning the Downloads folder."
             }
@@ -804,6 +829,16 @@ object ToolRegistry {
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
             "get_security_finding_history" -> AppCommand(AppCommand.GET_SECURITY_FINDING_HISTORY)
+            "run_nethunter_lab_tool" -> AppCommand(
+                AppCommand.RUN_NETHUNTER_LAB_TOOL,
+                buildMap {
+                    put("tool", args.getString("tool").trim().lowercase())
+                    put("confirmed", args.getBoolean("confirmed").toString())
+                    if (args.has("target")) put("target", args.optString("target").trim())
+                    if (args.has("rules_path")) put("rules_path", args.optString("rules_path").trim())
+                    if (args.has("apk_path")) put("apk_path", args.optString("apk_path").trim())
+                },
+            )
             "run_termux_clamav_downloads_scan" -> AppCommand(AppCommand.RUN_TERMUX_CLAMAV_DOWNLOADS_SCAN, mapOf("confirmed" to args.getBoolean("confirmed").toString()))
             "run_termux_tool_version_check" -> AppCommand(AppCommand.RUN_TERMUX_TOOL_VERSION_CHECK, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_local_network_diagnostics" -> AppCommand(AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS, mapOf("profile" to args.getString("profile").trim().lowercase()))
