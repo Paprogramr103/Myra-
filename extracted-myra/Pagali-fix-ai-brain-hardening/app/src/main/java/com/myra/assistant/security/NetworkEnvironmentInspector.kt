@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.NetworkCapabilities
+import android.net.TetheringManager
+import android.os.Build
 import java.net.Inet4Address
 import java.net.InetAddress
 
@@ -69,6 +71,23 @@ class NetworkEnvironmentInspector(context: Context) {
         } ?: run {
             lines += "Link details: not exposed by Android."
         }
+
+        // Android 11+ exposes tethering interface state, but not a supported
+        // ordinary-app API for enumerating connected hotspot clients.
+        val tetheringInterfaces = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                context.getSystemService(TetheringManager::class.java)?.tetheredIfaces.orEmpty()
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        lines += "Hotspot/tethering status: " + when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> "not available through this Android version's public API."
+            tetheringInterfaces.isNotEmpty() -> "active on interface(s): " + tetheringInterfaces.joinToString() + "."
+            else -> "no active tethered interface reported by Android."
+        }
+        lines += "Connected hotspot client list: not exposed by the supported public API for this app."
+        lines += "Hotspot client count: unavailable; MYRA will not guess from ARP/neighbour caches."
 
         // Make the privacy and no-contact guarantees visible in every generated report.
         lines += "Wi-Fi SSID: intentionally omitted."
