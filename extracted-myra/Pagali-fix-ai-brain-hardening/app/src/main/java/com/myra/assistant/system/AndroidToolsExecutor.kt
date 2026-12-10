@@ -1037,24 +1037,49 @@ class AndroidToolsExecutor(
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
         }
         return runCatching {
+            val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA fixed local tool availability/version check")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
                 commandType = "TERMUX_TOOL_VERSION_CHECK",
                 parameterNames = "profile",
                 success = true,
-                resultSummary = "Handed off fixed local version check for ${task.id}; terminal output not verified.",
+                resultSummary = "Handed off fixed local version check for ${task.id}; waiting for Termux result callback.",
             )
-            ToolExecutionResult(true, "Termux को केवल स्थानीय ${task.title.lowercase()} अनुरोध दिया गया। कोई target या file access नहीं हुई। allow-external-apps=true आवश्यक है; terminal में version output देखें। MYRA ने output verify नहीं किया।")
+            ToolExecutionResult(true, "Termux को ${task.title} अनुरोध दिया गया। Result callback pending है; कुछ देर बाद get_last_nethunter_task_result से AVAILABLE/MISSING या version output और exit code पढ़ें। कोई target या user file access नहीं हुई। allow-external-apps=true आवश्यक है।")
         }.getOrElse { ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}") }
     }
 
+
+    private fun createTermuxResultPendingIntent(taskId: String): android.app.PendingIntent {
+        val service = com.myra.assistant.service.TermuxCommandResultService::class.java
+        val executionId = com.myra.assistant.service.TermuxCommandResultService.nextExecutionId()
+        context.getSharedPreferences(
+            com.myra.assistant.service.TermuxCommandResultService.PREFS_NAME,
+            android.content.Context.MODE_PRIVATE,
+        ).edit()
+            .putBoolean("result_received", false)
+            .putInt("pending_execution_id", executionId)
+            .putString("pending_task_id", taskId.take(100))
+            .putLong("started_at", System.currentTimeMillis())
+            .apply()
+        val callbackIntent = Intent(context, service).apply {
+            putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
+            putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_TASK_ID, taskId.take(100))
+        }
+        val flags = android.app.PendingIntent.FLAG_ONE_SHOT or
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
+        return android.app.PendingIntent.getService(context, executionId, callbackIntent, flags)
+    }
 
     private suspend fun runNetHunterLabTool(command: AppCommand): ToolExecutionResult {
         val task = com.myra.assistant.security.NetHunterAllowlistedWorkflow.createTask(
@@ -1070,23 +1095,27 @@ class AndroidToolsExecutor(
             return ToolExecutionResult(false, "Termux RUN_COMMAND permission नहीं मिली; कोई Kali command नहीं चलाई गई।")
         }
         return runCatching {
+            val resultPendingIntent = createTermuxResultPendingIntent(task.id)
             val intent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", task.title)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "MYRA allowlisted NetHunter Rootless task; confirmed target/file")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
                 commandType = "NETHUNTER_ALLOWLISTED_LAB_TOOL",
                 parameterNames = "tool,target,rules_path,apk_path,confirmed",
                 success = true,
-                resultSummary = "Handed off ${task.id} to NetHunter CLI for ${task.targetScope}; output/completion not verified by MYRA.",
+                resultSummary = "Handed off ${task.id} to NetHunter CLI for ${task.targetScope}; waiting for Termux callback.",
             )
             ToolExecutionResult(
                 true,
-                "${task.title} का command NetHunter CLI को दिया गया। Target: ${task.targetScope}. Termux में NetHunter Rootless (nethunter command), required tool package, shared-storage access और allow-external-apps=true पहले से configured होना चाहिए। यह handoff है—Termux completion result pending है; result लौटने पर get_last_nethunter_task_result से exit code और transcript पढ़ा जा सकता है। Rootless proot है; Android root/custom kernel/native Wi-Fi injection नहीं देता।",
+                "${task.title} का command NetHunter Rootless को दिया गया। Target: ${task.targetScope}. Result callback pending है; command completion, exit code और stdout/stderr बाद में get_last_nethunter_task_result से पढ़ें। पहले termux-preflight और NetHunter preflight चलाकर missing packages/storage देखें। Rootless proot है; Android root/custom kernel/native Wi-Fi injection नहीं देता।",
             )
         }.getOrElse { ToolExecutionResult(false, "NetHunter command handoff असफल: ${it.message ?: "unknown error"}") }
     }
