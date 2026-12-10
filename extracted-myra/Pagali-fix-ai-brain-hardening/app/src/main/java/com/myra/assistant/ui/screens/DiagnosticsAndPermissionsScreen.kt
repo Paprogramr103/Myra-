@@ -300,6 +300,24 @@ fun DiagnosticsAndPermissionsScreen(
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
+    if (showClearFindingsConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearFindingsConfirmation = false },
+            title = { Text("Clear Security Finding History?") },
+            text = { Text("यह सभी सेव किए गए Security Findings हटाएगा। यह कार्रवाई वापस नहीं की जा सकती।") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearFindingsConfirmation = false
+                        onClearSecurityFindings()
+                    },
+                ) { Text("Clear all", color = MyraRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearFindingsConfirmation = false }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -349,16 +367,5 @@ private fun AuditRow(label: String, value: String, color: androidx.compose.ui.gr
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
         Text(value, style = MaterialTheme.typography.bodySmall, color = color)
-    if (showClearFindingsConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showClearFindingsConfirmation = false },
-            title = { Text("Clear Security Finding History?") },
-            text = { Text("यह सभी सेव किए गए Security Findings हटाएगा। यह कार्रवाई वापस नहीं की जा सकती।") },
-            confirmButton = {
-                TextButton(onClick = { showClearFindingsConfirmation = false; onClearSecurityFindings() }) { Text("Clear all", color = MyraRed) }
-            },
-            dismissButton = { TextButton(onClick = { showClearFindingsConfirmation = false }) { Text("Cancel") } },
-        )
-    }
     }
 }
