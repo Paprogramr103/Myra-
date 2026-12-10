@@ -3,6 +3,8 @@ package com.myra.assistant.service
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import android.os.SystemClock
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Receives Termux RUN_COMMAND results through a one-shot mutable PendingIntent.
@@ -45,5 +47,7 @@ class TermuxCommandResultService : Service() {
         private const val EXTRA_RESULT_BUNDLE = "result"
         private const val MAX_STDOUT_CHARS = 8_000
         private const val MAX_STDERR_CHARS = 2_500
+        private val executionCounter = AtomicInteger(SystemClock.uptimeMillis().toInt())
+        fun nextExecutionId(): Int = executionCounter.incrementAndGet()
     }
 }
