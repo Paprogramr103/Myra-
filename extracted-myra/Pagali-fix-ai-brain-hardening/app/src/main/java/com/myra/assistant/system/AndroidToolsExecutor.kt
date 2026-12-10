@@ -941,8 +941,6 @@ class AndroidToolsExecutor(
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
                 putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
-                putExtra("com.termux.RUN_COMMAND_LABEL", task.title)
-                putExtra("com.termux.RUN_COMMAND_DESCRIPTION", "User-confirmed private network host discovery for ${task.targetScope}.")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
