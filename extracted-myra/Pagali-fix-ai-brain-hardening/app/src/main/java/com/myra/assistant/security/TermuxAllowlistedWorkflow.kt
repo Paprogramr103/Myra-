@@ -17,6 +17,7 @@ object TermuxAllowlistedWorkflow {
     private const val TERMUX_NMAP = "/data/data/com.termux/files/usr/bin/nmap"
     private const val TERMUX_IP = "/data/data/com.termux/files/usr/bin/ip"
     private const val TERMUX_HOME = "/data/data/com.termux/files/home"
+    private const val TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 
 
     fun createLocalNetworkDiagnostics(profile: String): Result<TermuxTaskSpec> = runCatching {
@@ -38,6 +39,32 @@ object TermuxAllowlistedWorkflow {
             arguments = args,
             workingDirectory = TERMUX_HOME,
             targetScope = "local device only",
+        )
+    }
+
+    /**
+     * Version-only checks for installed security/static-analysis tools.
+     * These profiles never accept a target, file path, shell, or custom arguments.
+     */
+    fun createToolVersionCheck(profile: String): Result<TermuxTaskSpec> = runCatching {
+        val normalized = profile.trim().lowercase()
+        val (binary, args, title) = when (normalized) {
+            "nmap-version" -> Triple("$TERMUX_BIN/nmap", listOf("--version"), "Check Nmap installation")
+            "sqlmap-version" -> Triple("$TERMUX_BIN/sqlmap", listOf("--version"), "Check SQLMap installation")
+            "nikto-version" -> Triple("$TERMUX_BIN/nikto", listOf("-Version"), "Check Nikto installation")
+            "yara-version" -> Triple("$TERMUX_BIN/yara", listOf("--version"), "Check YARA installation")
+            "clamav-version" -> Triple("$TERMUX_BIN/clamscan", listOf("--version"), "Check ClamAV installation")
+            "apktool-version" -> Triple("$TERMUX_BIN/apktool", listOf("--version"), "Check Apktool installation")
+            "jadx-version" -> Triple("$TERMUX_BIN/jadx", listOf("--version"), "Check JADX installation")
+            else -> error("केवल allowlisted tool version profiles स्वीकार हैं।")
+        }
+        TermuxTaskSpec(
+            id = "termux_tool_$normalized",
+            title = title,
+            commandPath = binary,
+            arguments = args,
+            workingDirectory = TERMUX_HOME,
+            targetScope = "local Termux tool version only; no target or file is accessed",
         )
     }
 
