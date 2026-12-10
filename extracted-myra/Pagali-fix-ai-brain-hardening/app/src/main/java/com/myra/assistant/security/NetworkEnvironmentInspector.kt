@@ -85,7 +85,8 @@ class NetworkEnvironmentInspector(private val context: Context) {
         }
 
         lines += inspectWifiHotspotStatus()
-        lines += "Connected hotspot client list: unavailable through the supported public API for this app."
+        lines += "Connected hotspot client list: unavailable to ordinary third-party apps on this device unless the OEM exposes a permitted API."
+        lines += "Android SoftApCallback client enumeration is a system API guarded by signature-level NETWORK_SETTINGS/privileged permissions; MYRA cannot request or bypass that permission."
         lines += "Hotspot client count: unavailable; MYRA will not guess from ARP/neighbour caches or scan peers."
 
         // Make the privacy and no-contact guarantees visible in every generated report.
