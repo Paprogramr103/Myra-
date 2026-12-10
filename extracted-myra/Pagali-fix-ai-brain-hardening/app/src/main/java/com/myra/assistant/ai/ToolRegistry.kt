@@ -199,6 +199,16 @@ object ToolRegistry {
             commandType = AppCommand.RUN_SECURITY_MONITOR,
         ),
         ToolDefinition(
+            name = "run_termux_authorized_host_discovery",
+            description = "After the user explicitly confirms the exact private RFC1918 CIDR, hand off a fixed Nmap ping/host-discovery profile to Termux. Only /24 through /30 private ranges are accepted. Requires Termux RUN_COMMAND permission and allow-external-apps=true. No arbitrary shell or command input is accepted.",
+            commandType = AppCommand.RUN_TERMUX_ALLOWLISTED_TASK,
+            parameters = mapOf(
+                "cidr" to ("STRING" to "Exact authorized private IPv4 CIDR, for example 192.168.43.0/24"),
+                "confirmed" to ("BOOLEAN" to "Must be true only after the user explicitly confirms this exact target scope"),
+            ),
+            requiredParams = listOf("cidr", "confirmed"),
+        ),
+        ToolDefinition(
             name = "get_security_finding_history",
             description = "Read the most recent MYRA Security Monitor findings saved locally. Returns at most 20 entries and does not run a new scan.",
             commandType = AppCommand.GET_SECURITY_FINDING_HISTORY,
@@ -724,6 +734,10 @@ object ToolRegistry {
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
             "get_security_finding_history" -> AppCommand(AppCommand.GET_SECURITY_FINDING_HISTORY)
+            "run_termux_authorized_host_discovery" -> AppCommand(
+                AppCommand.RUN_TERMUX_ALLOWLISTED_TASK,
+                mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()),
+            )
             "validate_authorized_network_scope" -> AppCommand(AppCommand.VALIDATE_NETWORK_SCOPE, mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()))
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS, mapOf("query" to args.optString("query").take(120)))
