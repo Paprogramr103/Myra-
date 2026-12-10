@@ -194,6 +194,16 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "validate_authorized_network_scope",
+            description = "Validate a private RFC1918 IPv4 CIDR range for a future local-network security check. Requires the user to explicitly confirm the exact CIDR. Only /24 through /30 ranges (maximum 254 hosts) are accepted. This command validates scope only; it does not scan, connect to, or probe any device.",
+            commandType = AppCommand.VALIDATE_NETWORK_SCOPE,
+            parameters = mapOf(
+                "cidr" to ("STRING" to "Exact private IPv4 network CIDR, for example 192.168.43.0/24"),
+                "confirmed" to ("BOOLEAN" to "Must be true only after the user explicitly confirms this exact CIDR scope"),
+            ),
+            requiredParams = listOf("cidr", "confirmed"),
+        ),
+        ToolDefinition(
             name = "get_current_location",
             description = "Get the user current device location only when they ask where they are. If system Location is off, first use set_device_setting with setting=location and enabled=true; proceed only after the device reports Location enabled and a fresh location fix is available. Never invent a location.",
             commandType = AppCommand.GET_CURRENT_LOCATION,
