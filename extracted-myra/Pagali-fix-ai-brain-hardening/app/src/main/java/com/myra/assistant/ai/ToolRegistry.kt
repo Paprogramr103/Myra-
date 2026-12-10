@@ -570,7 +570,7 @@ object ToolRegistry {
         }
 
         when (functionName) {
-            "validate_authorized_network_scope" -> {
+            "validate_authorized_network_scope", "run_termux_authorized_host_discovery" -> {
                 if (!args.getBoolean("confirmed")) {
                     return "Explicit confirmation of this exact private network CIDR is required."
                 }
