@@ -112,10 +112,11 @@ class AndroidToolsExecutor(
                     val direction = command.params["direction"].orEmpty().lowercase()
                     val steps = (command.params["steps"]?.toIntOrNull() ?: 1).coerceIn(1, 3)
                     var completed = 0
-                    repeat(steps) {
+                    for (index in 0 until steps) {
                         val moved = withContext(Dispatchers.Main) { service.scrollVisibleSocialFeed(direction) }
-                        if (moved) completed++ else return@repeat
-                        if (completed < steps) delay(350L)
+                        if (!moved) break
+                        completed++
+                        if (index < steps - 1) delay(350L)
                     }
                     ToolExecutionResult(
                         completed > 0,
