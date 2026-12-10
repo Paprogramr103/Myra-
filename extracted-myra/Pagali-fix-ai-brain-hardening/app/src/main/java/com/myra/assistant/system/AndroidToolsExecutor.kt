@@ -2,6 +2,7 @@ package com.myra.assistant.system
 
 import com.myra.assistant.ai.PlanningResearchEngine
 import com.myra.assistant.ai.WhatsAppSelectors
+import com.myra.assistant.security.AuthorizedNetworkScope
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -196,6 +197,7 @@ class AndroidToolsExecutor(
             AppCommand.NAVIGATE_MAPS -> navigateMaps(command.params["destination"].orEmpty())
             AppCommand.SEARCH_NEARBY -> searchNearbyPlaces(command.params["query"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
+            AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
             AppCommand.CHECK_MYRA_PERMISSIONS -> checkMyraPermissions()
