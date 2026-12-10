@@ -540,6 +540,12 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "validate_authorized_network_scope" -> {
+                if (!args.getBoolean("confirmed")) {
+                    return "Explicit confirmation of this exact private network CIDR is required."
+                }
+                if (args.getString("cidr").length > 18) return "Network CIDR is too long."
+            }
             "lookup_contact" -> if (args.optString("target").length > 80) return "Contact name or number is too long."
             "search_nearby" -> if (args.optString("query").length > 100) {
                 return "Nearby search query must be 100 characters or fewer."
