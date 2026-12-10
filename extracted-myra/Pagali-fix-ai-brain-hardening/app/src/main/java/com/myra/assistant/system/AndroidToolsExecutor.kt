@@ -967,7 +967,7 @@ class AndroidToolsExecutor(
             return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई कमांड नहीं चलाई गई।")
         }
         return runCatching {
-            val executionId = (android.os.SystemClock.uptimeMillis() and 0x7fffffff).toInt()
+            val executionId = com.myra.assistant.service.TermuxCommandResultService.nextExecutionId()
             val resultIntent = Intent(context, com.myra.assistant.service.TermuxCommandResultService::class.java).apply {
                 putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
                 putExtra(com.myra.assistant.service.TermuxCommandResultService.EXTRA_TASK_ID, task.id)
