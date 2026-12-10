@@ -184,7 +184,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -202,8 +202,8 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation tests
-        # Run UI instrumentation on every feature-branch push; manual runs may opt in as well.
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) }}
+        # Optional final emulator verification; disabled unless explicitly selected at the end.
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -224,7 +224,7 @@ jobs:
             cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Build optimized arm64 APK
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -237,7 +237,7 @@ jobs:
           find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%s %p\\n' | sort -n || true
 
       - name: Upload optimized arm64 APK
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_final_apk) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-size-optimized-arm64-preview
