@@ -104,6 +104,40 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "WhatsApp send blocked: confirmation is not bound to this exact task.")
                 }
             }
+            AppCommand.SOCIAL_SCROLL_FEED -> {
+                val service = AccessibilityHelperService.instance
+                if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+                    ToolExecutionResult(false, "MYRA Accessibility Service चालू नहीं है। पहले Instagram या Facebook का intended screen खोलें।")
+                } else {
+                    val direction = command.params["direction"].orEmpty().lowercase()
+                    val steps = (command.params["steps"]?.toIntOrNull() ?: 1).coerceIn(1, 3)
+                    var completed = 0
+                    repeat(steps) {
+                        val moved = withContext(Dispatchers.Main) { service.scrollVisibleSocialFeed(direction) }
+                        if (moved) completed++ else return@repeat
+                        if (completed < steps) delay(350L)
+                    }
+                    ToolExecutionResult(
+                        completed > 0,
+                        if (completed > 0) "$completed bounded scroll action(s) were accepted on the visible social screen. Please check the current feed position."
+                        else "No unique scrollable Instagram/Facebook screen was verified; no scroll was performed.",
+                    )
+                }
+            }
+            AppCommand.SOCIAL_PREPARE_POST -> {
+                val caption = command.params["caption"].orEmpty()
+                val service = AccessibilityHelperService.instance
+                if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+                    ToolExecutionResult(false, "MYRA Accessibility Service बंद है। कोई post text नहीं डाला गया।")
+                } else {
+                    val staged = withContext(Dispatchers.Main) { service.prepareVisibleSocialPost(caption) }
+                    ToolExecutionResult(
+                        staged,
+                        if (staged) "Exact caption text is staged in the unique visible social composer. MYRA ने Post/Share नहीं दबाया; review करके स्वयं publish करें."
+                        else "Instagram/Facebook में एक unique visible post composer verify नहीं हुआ। कोई post publish नहीं हुई और text नहीं डाला गया।",
+                    )
+                }
+            }
             AppCommand.SOCIAL_SEND_MESSAGE -> {
                 val taskId = command.params["taskId"].orEmpty()
                 val confirmedTaskId = command.params["confirmedTaskId"].orEmpty()
