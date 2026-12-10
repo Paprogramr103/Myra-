@@ -305,6 +305,27 @@ class ToolRegistryTest {
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
     @Test
+    fun `maps bounded social feed scrolling and safe post caption staging`() {
+        val scroll = JSONObject().put("direction", "down").put("steps", "3")
+        assertNull(ToolRegistry.validationError("scroll_visible_social_feed", scroll))
+        val scrollCommand = ToolRegistry.toAppCommand("scroll_visible_social_feed", scroll)
+        assertEquals(AppCommand.SOCIAL_SCROLL_FEED, scrollCommand?.type)
+        assertEquals("down", scrollCommand?.params?.get("direction"))
+        assertEquals("3", scrollCommand?.params?.get("steps"))
+
+        assertNotNull(ToolRegistry.validationError("scroll_visible_social_feed", JSONObject().put("direction", "sideways")))
+        assertNotNull(ToolRegistry.validationError("scroll_visible_social_feed", JSONObject().put("direction", "down").put("steps", "20")))
+
+        val caption = "A family celebration"
+        val post = JSONObject().put("caption", caption)
+        assertNull(ToolRegistry.validationError("prepare_social_post", post))
+        val postCommand = ToolRegistry.toAppCommand("prepare_social_post", post)
+        assertEquals(AppCommand.SOCIAL_PREPARE_POST, postCommand?.type)
+        assertEquals(caption, postCommand?.params?.get("caption"))
+        assertNotNull(ToolRegistry.validationError("prepare_social_post", JSONObject().put("caption", " ")))
+    }
+
+    @Test
     fun `validates and maps explicit WhatsApp chat actions`() {
         val open = ToolRegistry.toAppCommand(
             "manage_whatsapp_chat",
