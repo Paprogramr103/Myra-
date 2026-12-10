@@ -24,7 +24,7 @@ data class AuthorizedNetworkScope private constructor(
             val ip = parseIpv4(parts[0])
             val prefix = parts[1].toIntOrNull()
                 ?: throw IllegalArgumentException("CIDR prefix must be a number.")
-            require(prefix in 16..30) { "Only IPv4 private scopes from /16 through /30 are supported." }
+            require(prefix in 24..30) { "Only IPv4 private scopes from /24 through /30 are supported (maximum 254 hosts)." }
 
             val mask = (-1L shl (32 - prefix)) and 0xFFFF_FFFFL
             val network = ip and mask
