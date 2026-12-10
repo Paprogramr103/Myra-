@@ -60,7 +60,9 @@ fun MyraAvatar3D(
                 animationName = if (isSpeaking) "Talk" else "Idle",
                 animationLoop = true,
                 animationSpeed = 1f,
-                scaleToUnits = 1.72f,
+                // Keep the complete head-to-toe model inside the portrait stage.
+                // A smaller world-space target leaves room for the full rig and feet.
+                scaleToUnits = 1.0f,
             )
 
             // Cache only renderables that actually contain the jawOpen morph target.
