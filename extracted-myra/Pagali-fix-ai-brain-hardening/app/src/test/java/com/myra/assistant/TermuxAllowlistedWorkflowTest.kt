@@ -111,4 +111,12 @@ class TermuxAllowlistedWorkflowTest {
         assertTrue(TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("nmap").isFailure)
     }
 
+    @Test
+    fun termuxPreflightReportsAvailabilityForFixedAllowlistedBinaries() {
+        val task = TermuxAllowlistedWorkflow.createToolVersionCheck("termux-preflight").getOrThrow()
+        assertEquals("/data/data/com.termux/files/usr/bin/sh", task.commandPath)
+        assertTrue(task.arguments.any { it.contains("command -v") })
+        assertTrue(task.arguments.none { it.contains("apt install") || it.contains("rm ") })
+    }
+
 }
