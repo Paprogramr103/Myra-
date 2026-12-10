@@ -242,6 +242,10 @@ class AndroidToolsExecutor(
                 command.params["cidr"].orEmpty(),
                 command.params["confirmed"] == "true",
             )
+            AppCommand.RUN_TERMUX_AUTHORIZED_PORT_SCAN -> runTermuxAuthorizedPortScan(
+                command.params["cidr"].orEmpty(),
+                command.params["confirmed"] == "true",
+            )
             AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -1004,6 +1008,40 @@ class AndroidToolsExecutor(
             )
             ToolExecutionResult(true, "Termux को केवल स्थानीय ${task.title.lowercase()} अनुरोध दिया गया। कोई target या file access नहीं हुई। allow-external-apps=true आवश्यक है; terminal में version output देखें। MYRA ने output verify नहीं किया।")
         }.getOrElse { ToolExecutionResult(false, "Termux version check handoff असफल: ${it.message ?: "unknown error"}") }
+    }
+
+    private suspend fun runTermuxAuthorizedPortScan(
+        cidr: String,
+        confirmed: Boolean,
+    ): ToolExecutionResult {
+        val task = com.myra.assistant.security.TermuxAllowlistedWorkflow
+            .createPrivateNetworkTopPortScan(cidr, confirmed)
+            .getOrElse { return ToolExecutionResult(false, it.message ?: "यह private network scope स्वीकार नहीं हुआ।") }
+        val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
+        if (!installed) return ToolExecutionResult(false, "Termux स्थापित नहीं है; कोई port scan नहीं चलाई गई।")
+        if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return ToolExecutionResult(false, "Termux RUN_COMMAND अनुमति नहीं मिली; कोई scan नहीं चलाई गई।")
+        }
+        return runCatching {
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", task.commandPath)
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+            }
+            context.startService(intent)
+            myraRepo.recordActionOutcome(
+                commandType = "TERMUX_AUTHORIZED_TOP20_TCP",
+                parameterNames = "cidr,confirmed",
+                success = true,
+                resultSummary = "Handed off fixed Nmap top-20 TCP check for ${task.targetScope}; result not verified.",
+            )
+            ToolExecutionResult(
+                true,
+                "Confirmed private range ${task.targetScope} के लिए fixed Nmap top-20 TCP check Termux को दिया गया। केवल common 20 ports, slow timing, और limited retry profile है; कोई exploit/script/version scan नहीं। allow-external-apps=true आवश्यक है। Terminal output देखें; MYRA ने result verify नहीं किया।",
+            )
+        }.getOrElse { ToolExecutionResult(false, "Nmap handoff असफल: ${it.message ?: "unknown error"}; scan completion confirm नहीं है।") }
     }
 
     private suspend fun runTermuxAllowlistedTask(
