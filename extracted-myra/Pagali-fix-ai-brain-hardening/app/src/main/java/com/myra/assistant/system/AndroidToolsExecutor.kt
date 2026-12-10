@@ -197,6 +197,7 @@ class AndroidToolsExecutor(
             AppCommand.NAVIGATE_MAPS -> navigateMaps(command.params["destination"].orEmpty())
             AppCommand.SEARCH_NEARBY -> searchNearbyPlaces(command.params["query"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
+            AppCommand.GET_LOCAL_NETWORK_STATUS -> getLocalNetworkStatus()
             AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -897,6 +898,15 @@ class AndroidToolsExecutor(
             }.getOrElse {
                 ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
             }
+        }
+    }
+
+    private fun getLocalNetworkStatus(): ToolExecutionResult {
+        return runCatching {
+            val report = com.myra.assistant.security.NetworkEnvironmentInspector(context).inspect()
+            ToolExecutionResult(true, report)
+        }.getOrElse {
+            ToolExecutionResult(false, "Current network details are unavailable: ${it.message ?: "Android did not provide network information."}")
         }
     }
 
