@@ -226,6 +226,16 @@ object ToolRegistry {
             requiredParams = listOf("cidr", "confirmed"),
         ),
         ToolDefinition(
+            name = "run_termux_authorized_top_port_scan",
+            description = "After the user explicitly confirms the exact private RFC1918 CIDR, hand off a fixed Nmap TCP connect check of only the top 20 common ports. Only /24 through /30 private ranges are accepted. No version detection, NSE scripts, exploit checks, arbitrary ports, public targets, or custom shell input. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
+            commandType = AppCommand.RUN_TERMUX_AUTHORIZED_PORT_SCAN,
+            parameters = mapOf(
+                "cidr" to ("STRING" to "Exact authorized private IPv4 CIDR, for example 192.168.43.0/24"),
+                "confirmed" to ("BOOLEAN" to "Must be true only after the user explicitly confirms this exact target scope"),
+            ),
+            requiredParams = listOf("cidr", "confirmed"),
+        ),
+        ToolDefinition(
             name = "run_termux_local_network_diagnostics",
             description = "Use a fixed Termux ip utility profile to read only this phone's interface addresses, local route table, or interface counters. Allowed profiles: interfaces, routes, link-stats. No target device is contacted and no packets are sent by these local diagnostics. Requires Termux RUN_COMMAND permission and allow-external-apps=true.",
             commandType = AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS,
@@ -601,7 +611,7 @@ object ToolRegistry {
         }
 
         when (functionName) {
-            "validate_authorized_network_scope", "run_termux_authorized_host_discovery" -> {
+            "validate_authorized_network_scope", "run_termux_authorized_host_discovery", "run_termux_authorized_top_port_scan" -> {
                 if (!args.getBoolean("confirmed")) {
                     return "Explicit confirmation of this exact private network CIDR is required."
                 }
@@ -788,6 +798,10 @@ object ToolRegistry {
             "run_termux_local_network_diagnostics" -> AppCommand(AppCommand.RUN_TERMUX_LOCAL_DIAGNOSTICS, mapOf("profile" to args.getString("profile").trim().lowercase()))
             "run_termux_authorized_host_discovery" -> AppCommand(
                 AppCommand.RUN_TERMUX_ALLOWLISTED_TASK,
+                mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()),
+            )
+            "run_termux_authorized_top_port_scan" -> AppCommand(
+                AppCommand.RUN_TERMUX_AUTHORIZED_PORT_SCAN,
                 mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()),
             )
             "validate_authorized_network_scope" -> AppCommand(AppCommand.VALIDATE_NETWORK_SCOPE, mapOf("cidr" to args.getString("cidr").trim(), "confirmed" to args.getBoolean("confirmed").toString()))
