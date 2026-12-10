@@ -218,7 +218,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "run_termux_authorized_host_discovery",
-            description = "After the user explicitly confirms the exact private RFC1918 CIDR, hand off a fixed Nmap ping/host-discovery profile to Termux. Only /24 through /30 private ranges are accepted. Requires Termux RUN_COMMAND permission and allow-external-apps=true. No arbitrary shell or command input is accepted.",
+            description = "After the user explicitly confirms the exact private RFC1918 CIDR, hand off a fixed Nmap ping/host-discovery profile to Termux. Only /24 through /30 private ranges are accepted. Requires Termux 0.109 or newer, RUN_COMMAND permission, and allow-external-apps=true. No arbitrary shell or command input is accepted.",
             commandType = AppCommand.RUN_TERMUX_ALLOWLISTED_TASK,
             parameters = mapOf(
                 "cidr" to ("STRING" to "Exact authorized private IPv4 CIDR, for example 192.168.43.0/24"),
@@ -259,7 +259,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "run_nethunter_lab_tool",
-            description = "Run a fixed Kali/NetHunter CLI task through installed NetHunter Rootless userspace: preflight report of installed Kali tools/storage, SQLMap low-impact banner check or Nikto bounded check against a confirmed localhost/private RFC1918 lab URL; YARA scan of one local file capped at 50 MB using one .yar/.yara rules file; or Apktool/JADX analysis of one local APK capped at 200 MB in Downloads, with output-directory verification and no overwrite. Requires Termux RUN_COMMAND permission, NetHunter Rootless installed, allow-external-apps=true, and explicit confirmation. No arbitrary shell, public target, database dump, exploit shell, or file deletion. Rootless uses proot and does not grant Android root or custom-kernel features.",
+            description = "Run a fixed Kali/NetHunter CLI task through installed NetHunter Rootless userspace: preflight report of installed Kali tools/storage, SQLMap low-impact banner check or Nikto bounded check against a confirmed localhost/private RFC1918 lab URL; YARA scan of one local file capped at 50 MB using one .yar/.yara rules file; or Apktool/JADX analysis of one local APK capped at 200 MB in Downloads, with output-directory verification and no overwrite. Requires Termux 0.109 or newer, RUN_COMMAND permission, NetHunter Rootless installed, allow-external-apps=true, and explicit confirmation. No arbitrary shell, public target, database dump, exploit shell, or file deletion. Rootless uses proot and does not grant Android root or custom-kernel features.",
             commandType = AppCommand.RUN_NETHUNTER_LAB_TOOL,
             parameters = mapOf(
                 "tool" to ("STRING" to "One of: preflight, sqlmap, nikto, yara, apktool, jadx"),
