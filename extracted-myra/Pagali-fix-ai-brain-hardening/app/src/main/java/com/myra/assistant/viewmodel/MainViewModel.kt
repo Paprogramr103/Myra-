@@ -168,6 +168,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun clearSecurityFindings() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { myraRepo.clearSecurityFindings() }
+                .onFailure { _toastMessages.emit("Security finding history clear failed: ${it.message ?: "unknown error"}") }
+        }
+    }
+
     fun deleteSecurityFinding(findingKey: String) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { myraRepo.deleteSecurityFinding(findingKey) }
