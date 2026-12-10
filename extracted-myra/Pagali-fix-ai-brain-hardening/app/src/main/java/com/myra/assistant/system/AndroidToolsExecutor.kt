@@ -900,6 +900,23 @@ class AndroidToolsExecutor(
         }
     }
 
+    private fun validateNetworkScope(cidr: String, confirmed: Boolean): ToolExecutionResult {
+        if (cidr.isBlank() || cidr.length > 32) {
+            return ToolExecutionResult(false, "कृपया सही private IPv4 CIDR दें, जैसे 192.168.43.0/24।")
+        }
+        return AuthorizedNetworkScope.create(cidr, confirmed).fold(
+            onSuccess = { scope ->
+                ToolExecutionResult(
+                    true,
+                    "Network scope स्वीकार हुआ: ${scope.networkAddress}/${scope.prefixLength}; संभावित host range ${scope.firstHostAddress} से ${scope.lastHostAddress} (${scope.hostCount} hosts)। यह केवल scope validation है—अभी कोई device scan या connection नहीं किया गया।",
+                )
+            },
+            onFailure = { error ->
+                ToolExecutionResult(false, error.message ?: "यह network scope स्वीकार नहीं किया गया।")
+            },
+        )
+    }
+
     private suspend fun sendSosAlert(): ToolExecutionResult {
         val contact = settingsRepo.getPrimeContacts().firstOrNull()
             ?: return ToolExecutionResult(
