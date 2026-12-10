@@ -69,6 +69,7 @@ data class AppCommand(
         const val SET_REMINDER = "SET_REMINDER"
         const val SET_RECURRING_REMINDER = "SET_RECURRING_REMINDER"
         const val SEND_SOS_ALERT = "SEND_SOS_ALERT"
+        const val CONFIRM_SOS_ALERT = "CONFIRM_SOS_ALERT"
         const val SEND_TO_PC = "SEND_TO_PC"
         const val SET_ALARM = "SET_ALARM"
         const val CREATE_CALENDAR_EVENT = "CREATE_CALENDAR_EVENT"
