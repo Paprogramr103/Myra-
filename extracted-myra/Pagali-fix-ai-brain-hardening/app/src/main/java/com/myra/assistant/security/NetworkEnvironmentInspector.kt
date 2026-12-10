@@ -34,7 +34,11 @@ class NetworkEnvironmentInspector(context: Context) {
         val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         val internet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
-        val wifiInfo = capabilities?.transportInfo as? WifiInfo
+        val wifiInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            capabilities?.transportInfo as? WifiInfo
+        } else {
+            null
+        }
         val reportedSsid = runCatching { wifiInfo?.ssid }.getOrNull()
             ?.takeUnless { it.isNullOrBlank() || it == WifiManager.UNKNOWN_SSID || it == "<unknown ssid>" }
         val reportedMac = runCatching { wifiInfo?.macAddress }.getOrNull()
