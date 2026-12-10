@@ -15,6 +15,15 @@ object NetHunterAllowlistedWorkflow {
     fun createTask(tool: String, target: String = "", rulesPath: String = "", apkPath: String = "", userConfirmedExactScope: Boolean): Result<NetHunterTaskSpec> = runCatching {
         require(userConfirmedExactScope) { "इस NetHunter task के लिए exact target/file की स्पष्ट पुष्टि आवश्यक है।" }
         when (tool.trim().lowercase(Locale.ROOT)) {
+            "preflight" -> NetHunterTaskSpec(
+                "nethunter_rootless_preflight",
+                "NetHunter Rootless tool and storage preflight",
+                listOf(
+                    "sh", "-c",
+                    "for t in sqlmap nikto yara apktool jadx; do if command -v \"\$t\" >/dev/null 2>&1; then printf 'AVAILABLE %s: ' \"\$t\"; command -v \"\$t\"; else printf 'MISSING %s\\n' \"\$t\"; fi; done; if test -d /sdcard/Download && test -r /sdcard/Download; then echo 'DOWNLOADS_READABLE yes'; else echo 'DOWNLOADS_READABLE no'; fi; if test -d /sdcard/Download/MyraAnalysis && test -w /sdcard/Download/MyraAnalysis; then echo 'ANALYSIS_OUTPUT_WRITABLE yes'; else echo 'ANALYSIS_OUTPUT_WRITABLE no_or_not_created'; fi"
+                ),
+                "Kali Rootless command availability and shared Downloads access only"
+            )
             "sqlmap" -> {
                 val url = validateLabUrl(target)
                 NetHunterTaskSpec("nethunter_sqlmap_lab", "SQLMap low-impact lab banner check",
