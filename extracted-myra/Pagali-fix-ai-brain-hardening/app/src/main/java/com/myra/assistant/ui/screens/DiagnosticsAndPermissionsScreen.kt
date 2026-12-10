@@ -68,6 +68,8 @@ fun DiagnosticsAndPermissionsScreen(
     onOpenAppSettings: () -> Unit,
     onClearParking: () -> Unit,
     onClearLogs: () -> Unit,
+    onUpdateSecurityFindingStatus: (String, String) -> Unit,
+    onDeleteSecurityFinding: (String) -> Unit,
 ) {
     val currentLocale = LocalConfiguration.current.locales[0]
     Column(
@@ -257,6 +259,24 @@ fun DiagnosticsAndPermissionsScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MyraTextSecondary,
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    TextButton(onClick = { onUpdateSecurityFindingStatus(finding.findingKey, "ACKNOWLEDGED") }) {
+                                        Text("Acknowledge")
+                                    }
+                                    TextButton(onClick = { onUpdateSecurityFindingStatus(finding.findingKey, "RESOLVED") }) {
+                                        Text("Resolve")
+                                    }
+                                    TextButton(onClick = { onUpdateSecurityFindingStatus(finding.findingKey, "IGNORED") }) {
+                                        Text("Ignore")
+                                    }
+                                    TextButton(onClick = { onDeleteSecurityFinding(finding.findingKey) }) {
+                                        Text("Delete", color = MyraRed)
+                                    }
+                                }
                                 ThinDivider()
                             }
                         }
