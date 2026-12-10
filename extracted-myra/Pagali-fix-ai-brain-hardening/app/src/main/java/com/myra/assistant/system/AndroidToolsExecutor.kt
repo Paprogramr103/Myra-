@@ -198,6 +198,7 @@ class AndroidToolsExecutor(
             AppCommand.SEARCH_NEARBY -> searchNearbyPlaces(command.params["query"].orEmpty())
             AppCommand.GET_CURRENT_LOCATION -> getCurrentLocationForUser()
             AppCommand.GET_LOCAL_NETWORK_STATUS -> getLocalNetworkStatus()
+            AppCommand.GET_VOICE_RELIABILITY_STATUS -> getVoiceReliabilityStatus()
             AppCommand.VALIDATE_NETWORK_SCOPE -> validateNetworkScope(command.params["cidr"].orEmpty(), command.params["confirmed"] == "true")
             AppCommand.OPEN_LOCATION_SETTINGS -> openLocationSettings()
             AppCommand.OPEN_APP_SETTINGS -> openAppSettings(command.params["app_name"].orEmpty())
@@ -899,6 +900,38 @@ class AndroidToolsExecutor(
                 ToolExecutionResult(false, "Unable to initiate call: ${it.message}")
             }
         }
+    }
+
+    private fun getVoiceReliabilityStatus(): ToolExecutionResult {
+        val microphoneGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.RECORD_AUDIO,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val notificationsGranted = android.os.Build.VERSION.SDK_INT < 33 ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val powerManager = context.getSystemService(android.os.PowerManager::class.java)
+        val batteryExempt = runCatching {
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+        }.getOrDefault(false)
+        val wakeRunning = com.myra.assistant.service.WakeWordService.isRunning
+        val liveRunning = com.myra.assistant.service.MyraLiveAudioService.isRunning
+        val wakeStatus = com.myra.assistant.service.WakeWordService.statusNote.value
+        val report = listOf(
+            "MYRA voice reliability status (read-only)",
+            "Microphone permission: ${if (microphoneGranted) "granted" else "missing"}",
+            "Notification permission: ${if (notificationsGranted) "granted" else "missing"}",
+            "Offline wake-word service: ${if (wakeRunning) "running" else "not running"}",
+            "Wake-word service note: ${wakeStatus.take(240)}",
+            "Gemini Live foreground service: ${if (liveRunning) "running" else "not running"}",
+            "Battery optimization exemption: ${if (batteryExempt) "enabled" else "not exempted / not confirmed"}",
+            "AudioEngine and voice configuration: not modified by this diagnostic.",
+            "This report does not prove microphone capture, wake-word recognition, or screen-off response on this device.",
+        ).joinToString("\n")
+        return ToolExecutionResult(true, report)
     }
 
     private fun getLocalNetworkStatus(): ToolExecutionResult {
