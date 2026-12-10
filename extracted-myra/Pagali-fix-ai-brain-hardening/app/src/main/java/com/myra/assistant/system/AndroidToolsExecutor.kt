@@ -1127,7 +1127,10 @@ class AndroidToolsExecutor(
             android.content.Context.MODE_PRIVATE,
         )
         if (!prefs.getBoolean("result_received", false)) {
-            return ToolExecutionResult(false, "अभी कोई NetHunter result Termux से वापस नहीं आया। पहले NetHunter task चलाएँ और Termux command session पूरा होने दें; MYRA कोई command दोबारा नहीं चलाएगा।")
+            val pendingTask = prefs.getString("pending_task_id", "unknown").orEmpty()
+            val startedAt = prefs.getLong("started_at", 0L)
+            val age = if (startedAt > 0L) ((System.currentTimeMillis() - startedAt).coerceAtLeast(0L) / 1000L) else -1L
+            return ToolExecutionResult(false, "अभी Termux result callback नहीं आया। Pending task: $pendingTask; wait: ${if (age >= 0L) "$age seconds" else "unknown"}। Termux session पूरा होने दें; MYRA command को अपने-आप repeat नहीं करेगा। अगर callback नहीं आता, Termux में allow-external-apps=true और RUN_COMMAND permission जाँचें।")
         }
         val output = prefs.getString("stdout", "").orEmpty().take(7000)
         val error = prefs.getString("stderr", "").orEmpty().take(2500)
@@ -1136,16 +1139,37 @@ class AndroidToolsExecutor(
         val errMsg = prefs.getString("errmsg", "").orEmpty().take(1200)
         val taskId = prefs.getString("task_id", "unknown").orEmpty()
         val receivedAt = prefs.getLong("received_at", 0L)
-        val status = if (errCode == -1 && exitCode == 0) "completed with exit code 0" else "returned with exit=$exitCode, Termux bridge err=$errCode"
-        return ToolExecutionResult(true, buildString {
-            appendLine("Latest NetHunter task: $taskId")
+        val status = when {
+            errCode != -1 -> "Termux bridge error $errCode"
+            exitCode == 0 -> "process completed with exit code 0"
+            exitCode > 0 -> "process failed with exit code $exitCode"
+            else -> "process status unknown (no valid exit code)"
+        }
+        val preflightLines = (output + "\n" + error).lineSequence()
+            .filter { it.startsWith("MISSING ") || it.startsWith("AVAILABLE ") || it.startsWith("DOWNLOADS_READABLE ") || it.startsWith("ANALYSIS_OUTPUT_WRITABLE ") }
+            .take(20).toList()
+        val verification = when {
+            taskId.contains("preflight") && preflightLines.isNotEmpty() ->
+                "Availability report: " + preflightLines.joinToString("; ")
+            exitCode == 0 && taskId.contains("yara") && output.isBlank() ->
+                "YARA process exited 0 with no matching-rule lines; this usually means no rule matched, not that the file is certified safe."
+            exitCode == 0 && taskId.contains("sqlmap") && !output.contains("banner", ignoreCase = true) ->
+                "SQLMap exited 0, but no recognizable banner text was found; inspect the transcript before interpreting it."
+            exitCode == 0 && (taskId.contains("apktool") || taskId.contains("jadx")) ->
+                "Analyzer process exited 0. Artifact contents/output directory have not been independently opened or verified by MYRA."
+            exitCode == 0 -> "Command returned exit code 0. Review stdout/stderr; this is not independent validation of findings."
+            else -> "Command did not report successful completion. Check missing-package, permission, path, and tool errors below."
+        }
+        return ToolExecutionResult(errCode == -1 && exitCode == 0, buildString {
+            appendLine("Latest external tool task: $taskId")
             appendLine("Status: $status")
             appendLine("Result received: ${if (receivedAt > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(receivedAt)) else "unknown"}")
+            appendLine(verification)
             if (errMsg.isNotBlank()) appendLine("Termux error: $errMsg")
-            if (output.isNotBlank()) appendLine("Transcript/stdout:\n$output")
+            if (output.isNotBlank()) appendLine("stdout/transcript:\n$output")
             if (error.isNotBlank()) appendLine("stderr:\n$error")
             if (output.isBlank() && error.isBlank()) appendLine("No output text was returned.")
-            append("Result is a captured CLI transcript; MYRA does not independently validate security findings.")
+            append("Captured process metadata only; MYRA does not certify security findings or independently verify generated APK-analysis artifacts.")
         })
     }
 
