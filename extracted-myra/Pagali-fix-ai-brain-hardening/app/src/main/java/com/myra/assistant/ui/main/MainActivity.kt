@@ -47,6 +47,7 @@ import com.myra.assistant.ui.screens.GpsMonitoringScreen
 import com.myra.assistant.ui.screens.MacroAutomationScreen
 import com.myra.assistant.ui.screens.MissionScreen
 import com.myra.assistant.ui.screens.SettingsScreen
+import com.myra.assistant.ui.screens.SosConfirmationScreen
 import com.myra.assistant.ui.theme.MyraTheme
 import com.myra.assistant.viewmodel.MainViewModel
 import kotlinx.serialization.Serializable
@@ -65,6 +66,9 @@ object RouteMissions
 
 @Serializable
 object RouteDiagnostics
+
+@Serializable
+object RouteSosConfirmation
 
 @Serializable
 object RouteConnect
@@ -237,6 +241,7 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             "scanner" -> navController.navigate(RouteScanner)
                             "camera" -> navController.navigate(RouteCameraVision)
+                            "sos" -> navController.navigate(RouteSosConfirmation)
                             "creative" -> navController.navigate(RouteCreativeStudio())
                             else -> {
                                 if (target.startsWith("productivity|")) {
@@ -419,6 +424,16 @@ class MainActivity : ComponentActivity() {
                             onUpdateSecurityFindingStatus = { key, status -> viewModel.updateSecurityFindingStatus(key, status) },
                             onDeleteSecurityFinding = { key -> viewModel.deleteSecurityFinding(key) },
                             onClearSecurityFindings = { viewModel.clearSecurityFindings() },
+                        )
+                    }
+
+                    composable<RouteSosConfirmation> {
+                        SosConfirmationScreen(
+                            onConfirm = {
+                                navController.popBackStack()
+                                viewModel.confirmSosAlert()
+                            },
+                            onCancel = { navController.popBackStack() },
                         )
                     }
 
