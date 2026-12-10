@@ -41,4 +41,21 @@ class TermuxAllowlistedWorkflowTest {
         )
         assertFalse(result.isSuccess)
     }
+    @Test
+    fun localDiagnosticsExposeOnlyFixedReadOnlyProfiles() {
+        val interfaces = TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("interfaces").getOrThrow()
+        assertEquals("/data/data/com.termux/files/usr/bin/ip", interfaces.commandPath)
+        assertEquals(listOf("-brief", "address"), interfaces.arguments)
+        assertEquals("local device only", interfaces.targetScope)
+
+        val routes = TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("routes").getOrThrow()
+        assertEquals(listOf("route", "show"), routes.arguments)
+    }
+
+    @Test
+    fun localDiagnosticsRejectUnknownProfiles() {
+        assertTrue(TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("shell").isFailure)
+        assertTrue(TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("nmap").isFailure)
+    }
+
 }
