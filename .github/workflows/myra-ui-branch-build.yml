@@ -13,9 +13,9 @@ on:
         default: false
         type: boolean
       build_final_apk:
-        description: 'Build and upload the final APK only after all agreed features are complete and approved'
+        description: 'Build and upload the final optimized arm64 APK'
         required: false
-        default: false
+        default: true
         type: boolean
 
 concurrency:
@@ -233,15 +233,19 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleOptimized -PmyraAbi=arm64-v8a
           echo "Optimized arm64 APK size (bytes):"
           find app/build/outputs/apk/optimized -type f -name '*.apk' -printf '%s %p\\n' | sort -n
+          find app/build/outputs/apk/optimized -type f -name '*.apk' -print0 | xargs -0 sha256sum > app/build/outputs/apk/optimized/MYRA-final-arm64.sha256
+          test -s app/build/outputs/apk/optimized/MYRA-final-arm64.sha256
           echo "Debug APK size (bytes), for comparison:"
           find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%s %p\\n' | sort -n || true
 
-      - name: Upload optimized arm64 APK
+      - name: Upload final optimized arm64 APK and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_final_apk }}
         uses: actions/upload-artifact@v7
         with:
-          name: MYRA-size-optimized-arm64-preview
-          path: extracted-myra/**/build/outputs/apk/optimized/**/*.apk
+          name: MYRA-final-arm64-apk
+          path: |
+            extracted-myra/**/build/outputs/apk/optimized/**/*.apk
+            extracted-myra/**/build/outputs/apk/optimized/**/*.sha256
           if-no-files-found: error
           retention-days: 14
 
