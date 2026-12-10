@@ -53,7 +53,7 @@ object NetHunterAllowlistedWorkflow {
                 NetHunterTaskSpec("nethunter_jadx_local_apk", "JADX local APK source analysis",
                     verifiedToolArguments("jadx", listOf("-d", "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx", apk), "$DOWNLOAD_ROOT/MyraAnalysis/$name-jadx"), apk)
             }
-            else -> error("केवल sqlmap, nikto, yara, apktool या jadx NetHunter profile स्वीकार हैं।")
+            else -> error("केवल preflight, sqlmap, nikto, yara, apktool या jadx NetHunter profile स्वीकार हैं।")
         }
     }
 
