@@ -44,6 +44,35 @@ class NetHunterAllowlistedWorkflowTest {
         assertTrue(task.arguments.none { it.contains("rm ") || it.contains("apt install") })
     }
 
+    @Test fun verifiedRunnerUsesRealShellPositionalArgumentsAndBoundedTimeouts() {
+        val task = NetHunterAllowlistedWorkflow.createTask(
+            "jadx",
+            apkPath = "/sdcard/Download/sample.apk",
+            userConfirmedExactScope = true,
+        ).getOrThrow()
+        val script = task.arguments[2]
+        assertTrue(script.contains("tool=\"$1\""))
+        assertTrue(script.contains("shift 6"))
+        assertTrue(script.contains("timeout 10m"))
+        assertTrue(script.contains("timeout 5m"))
+        assertTrue(script.contains("TARGET_SYMLINK_BLOCKED"))
+        assertFalse(script.contains("tool=\"\\$1\""))
+    }
+
+    @Test fun yaraRulesAreBoundedAndSymbolicLinksAreRejected() {
+        val task = NetHunterAllowlistedWorkflow.createTask(
+            "yara",
+            target = "/sdcard/Download/sample.apk",
+            rulesPath = "/sdcard/Download/myra-rules.yar",
+            userConfirmedExactScope = true,
+        ).getOrThrow()
+        val script = task.arguments[2]
+        assertTrue(task.arguments.contains("5242880"))
+        assertTrue(script.contains("RULES_FILE_MISSING_OR_SYMLINK"))
+        assertTrue(script.contains("RULES_FILE_TOO_LARGE"))
+        assertTrue(script.contains("TARGET_SYMLINK_BLOCKED"))
+    }
+
     @Test fun apkAnalysisVerifiesOutputDirectoryAndDoesNotOverwriteExistingResults() {
         val task = NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/sample.apk", userConfirmedExactScope = true).getOrThrow()
         assertTrue(task.arguments.any { it.contains("OUTPUT_VERIFIED_DIR") })
