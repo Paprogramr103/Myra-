@@ -116,6 +116,7 @@ class TermuxAllowlistedWorkflowTest {
         val task = TermuxAllowlistedWorkflow.createToolVersionCheck("termux-preflight").getOrThrow()
         assertEquals("/data/data/com.termux/files/usr/bin/sh", task.commandPath)
         assertTrue(task.arguments.any { it.contains("command -v") })
+        assertTrue(task.arguments.any { it.contains("nethunter") })
         assertTrue(task.arguments.none { it.contains("apt install") || it.contains("rm ") })
     }
 
