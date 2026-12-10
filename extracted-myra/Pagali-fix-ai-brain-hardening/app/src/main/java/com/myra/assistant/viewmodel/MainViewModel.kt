@@ -93,6 +93,7 @@ data class MainUiState(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
+    private var sosConfirmationInProgress = false
     private val app = application as MyraApplication
     private val settingsRepo = app.settingsRepository
     private val myraRepo = app.myraRepository
@@ -702,13 +703,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Called only by the explicit Confirm button on the SOS review screen. */
     fun confirmSosAlert() {
+        if (sosConfirmationInProgress) return
+        sosConfirmationInProgress = true
         viewModelScope.launch {
-            val result = executeCommandAndNotify(
-                AppCommand(AppCommand.CONFIRM_SOS_ALERT),
-                alsoTellGemini = false,
-            )
-            myraRepo.addChatMessage(result.message, isUser = false, source = "sos")
-            _toastMessages.tryEmit(result.message)
+            try {
+                val result = executeCommandAndNotify(
+                    AppCommand(AppCommand.CONFIRM_SOS_ALERT),
+                    alsoTellGemini = false,
+                )
+                myraRepo.addChatMessage(result.message, isUser = false, source = "sos")
+                _toastMessages.tryEmit(result.message)
+            } finally {
+                sosConfirmationInProgress = false
+            }
         }
     }
 
