@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import java.net.Inet4Address
 import java.net.InetAddress
 
@@ -32,11 +34,19 @@ class NetworkEnvironmentInspector(context: Context) {
         val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         val internet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
+        val wifiInfo = capabilities?.transportInfo as? WifiInfo
+        val reportedSsid = runCatching { wifiInfo?.ssid }.getOrNull()
+            ?.takeUnless { it.isNullOrBlank() || it == WifiManager.UNKNOWN_SSID || it == "<unknown ssid>" }
+        val reportedMac = runCatching { wifiInfo?.macAddress }.getOrNull()
+            ?.takeUnless { it.isNullOrBlank() || it.equals("02:00:00:00:00:00", ignoreCase = true) }
+
         val lines = mutableListOf(
             "Current device network status (read-only)",
             "Transport: $transport",
             "Internet capability: ${if (internet) "available" else "not reported"}",
             "Android validation: ${if (validated) "validated" else "not validated"}",
+            "Wi-Fi SSID: ${reportedSsid ?: "unavailable (Wi-Fi inactive, permission/location restriction, or Android redaction)"}",
+            "Device Wi-Fi MAC: ${reportedMac?.plus(" (Android-reported; may be randomized)") ?: "unavailable (Android redaction or device policy)"}",
         )
 
         links?.let { properties ->
@@ -77,8 +87,8 @@ class NetworkEnvironmentInspector(context: Context) {
         lines += "Hotspot client count: unavailable; MYRA will not guess from ARP/neighbour caches."
 
         // Make the privacy and no-contact guarantees visible in every generated report.
-        lines += "Wi-Fi SSID: intentionally omitted."
-        lines += "Device MAC address: intentionally omitted."
+        lines += "Only this device's current Wi-Fi connection identity is reported when Android exposes it."
+        lines += "Other devices' SSIDs and MAC addresses are not enumerated."
         lines += "Other-device discovery: not performed."
         lines += "Other-device scan: not performed."
         lines += "Other-device probe: not performed."
