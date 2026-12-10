@@ -8,7 +8,7 @@ import com.myra.assistant.data.db.ParkingSpotEntity
 import com.myra.assistant.data.db.UserMemoryEntity
 import com.myra.assistant.data.db.EmotionalMemoryEntity
 import com.myra.assistant.data.db.PendingMemoryEntity
-import com.myra.assistant.data.db.ActionAuditEntity
+import com.myra.assistant.data.db.ActionAuditEntity\nimport com.myra.assistant.data.db.SecurityFindingEntity
 import com.myra.assistant.data.db.MissionEntity
 import com.myra.assistant.data.backup.MyraBackupCodec
 import androidx.room.withTransaction
@@ -26,7 +26,7 @@ class MyraRepository(private val database: MyraDatabase) {
     private val memoryDao = database.userMemoryDao()
     private val emotionalMemoryDao = database.emotionalMemoryDao()
     private val pendingMemoryDao = database.pendingMemoryDao()
-    private val actionAuditDao = database.actionAuditDao()
+    private val actionAuditDao = database.actionAuditDao()\n    private val securityFindingDao = database.securityFindingDao()
     private val missionDao = database.missionDao()
 
     val chatMessages: Flow<List<ChatMessage>> = chatDao.observeMessages().map { list ->
@@ -39,7 +39,7 @@ class MyraRepository(private val database: MyraDatabase) {
     val memories: Flow<List<UserMemoryEntity>> = memoryDao.observeMemories()
     val emotionalMemories: Flow<List<EmotionalMemoryEntity>> = emotionalMemoryDao.observeAll()
     val pendingMemories: Flow<List<PendingMemoryEntity>> = pendingMemoryDao.observeAll()
-    val recentActionAudit: Flow<List<ActionAuditEntity>> = actionAuditDao.observeRecent()
+    val recentActionAudit: Flow<List<ActionAuditEntity>> = actionAuditDao.observeRecent()\n    val securityFindings: Flow<List<SecurityFindingEntity>> = securityFindingDao.observeRecent()
     val missions: Flow<List<MissionEntity>> = missionDao.observeAll()
 
     suspend fun createMission(title: String, goal: String): MissionEntity {
@@ -326,6 +326,52 @@ class MyraRepository(private val database: MyraDatabase) {
             ),
         )
         actionAuditDao.pruneOldEntries()
+    }
+
+    suspend fun recordSecurityFinding(
+        findingKey: String,
+        category: String,
+        severity: String,
+        title: String,
+        detail: String,
+        source: String,
+    ) {
+        val key = findingKey.trim().take(120)
+        require(key.isNotBlank()) { "Finding key is required." }
+        require(severity.uppercase() in setOf("INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL")) {
+            "Unsupported finding severity."
+        }
+        val now = System.currentTimeMillis()
+        val previous = securityFindingDao.getByKey(key)
+        securityFindingDao.upsert(
+            SecurityFindingEntity(
+                findingKey = key,
+                category = category.trim().take(60),
+                severity = severity.uppercase(),
+                title = title.trim().take(160),
+                detail = OtpSanitizer.redactIfSensitive(detail.trim())
+                    .replace(Regex("(?<!\\d)\\+?\\d[\\d\\s().-]{7,}\\d(?!\\d)"), "[REDACTED_NUMBER]")
+                    .take(1000),
+                source = source.trim().take(100),
+                status = previous?.status ?: "OPEN",
+                firstSeenAt = previous?.firstSeenAt ?: now,
+                lastSeenAt = now,
+            ),
+        )
+    }
+
+    suspend fun updateSecurityFindingStatus(findingKey: String, status: String): Boolean {
+        val normalized = status.uppercase()
+        require(normalized in setOf("OPEN", "ACKNOWLEDGED", "RESOLVED", "IGNORED"))
+        return securityFindingDao.updateStatus(findingKey.trim(), normalized, System.currentTimeMillis()) == 1
+    }
+
+    suspend fun deleteSecurityFinding(findingKey: String) {
+        securityFindingDao.deleteByKey(findingKey.trim())
+    }
+
+    suspend fun clearSecurityFindings() {
+        securityFindingDao.clearAll()
     }
 
     suspend fun clearActionAudit() {
