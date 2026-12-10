@@ -209,8 +209,8 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation tests
-        # Device/emulator verification is intentionally opt-in; the user will verify on-device.
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification }}
+        # Run UI instrumentation on every feature-branch push; manual runs may opt in as well.
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_final_device_verification) }}
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
