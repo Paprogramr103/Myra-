@@ -418,6 +418,7 @@ class MainActivity : ComponentActivity() {
                             onClearLogs = { viewModel.clearDiagnosticLogs() },
                             onUpdateSecurityFindingStatus = { key, status -> viewModel.updateSecurityFindingStatus(key, status) },
                             onDeleteSecurityFinding = { key -> viewModel.deleteSecurityFinding(key) },
+                            onClearSecurityFindings = { viewModel.clearSecurityFindings() },
                         )
                     }
 
