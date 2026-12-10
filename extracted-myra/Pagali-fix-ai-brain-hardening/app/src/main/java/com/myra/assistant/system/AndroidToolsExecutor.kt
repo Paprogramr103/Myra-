@@ -1075,7 +1075,9 @@ class AndroidToolsExecutor(
         return "पिछला Termux/NetHunter task अभी pending है: $taskId (${ageSeconds}s)। दोबारा command चलाने से पहले get_last_nethunter_task_result से उसका result लें; MYRA duplicate task नहीं चलाएगा।"
     }
 
+    @Synchronized
     private fun createTermuxResultPendingIntent(taskId: String): android.app.PendingIntent {
+        pendingExternalTaskMessage()?.let { throw IllegalStateException(it) }
         val service = com.myra.assistant.service.TermuxCommandResultService::class.java
         val executionId = com.myra.assistant.service.TermuxCommandResultService.nextExecutionId()
         context.getSharedPreferences(
@@ -1085,6 +1087,14 @@ class AndroidToolsExecutor(
             .putBoolean("result_received", false)
             .putInt("pending_execution_id", executionId)
             .putString("pending_task_id", taskId.take(100))
+            .putString("task_id", taskId.take(100))
+            .putString("stdout", "")
+            .putString("stderr", "")
+            .putString("errmsg", "")
+            .putInt("stdout_original_length", 0)
+            .putInt("stderr_original_length", 0)
+            .putInt("exit_code", -1)
+            .putInt("err_code", -1)
             .putLong("started_at", System.currentTimeMillis())
             .apply()
         val callbackIntent = Intent(context, service).apply {
