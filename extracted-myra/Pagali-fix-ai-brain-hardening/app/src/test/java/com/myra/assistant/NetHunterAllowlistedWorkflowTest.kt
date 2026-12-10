@@ -31,4 +31,13 @@ class NetHunterAllowlistedWorkflowTest {
         assertTrue(NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/demo.zip", userConfirmedExactScope = true).isFailure)
         assertTrue(NetHunterAllowlistedWorkflow.createTask("jadx", apkPath = "/sdcard/Download/demo.apk", userConfirmedExactScope = false).isFailure)
     }
+    @Test fun rootlessPreflightUsesOnlyFixedAvailabilityChecks() {
+        val task = NetHunterAllowlistedWorkflow.createTask("preflight", userConfirmedExactScope = true).getOrThrow()
+        assertEquals("nethunter_rootless_preflight", task.id)
+        assertEquals("/data/data/com.termux/files/usr/bin/nethunter", task.commandPath)
+        assertTrue(task.arguments.contains("sh"))
+        assertTrue(task.arguments.any { it.contains("command -v") })
+        assertTrue(task.arguments.none { it.contains("rm ") || it.contains("apt install") })
+    }
+
 }
