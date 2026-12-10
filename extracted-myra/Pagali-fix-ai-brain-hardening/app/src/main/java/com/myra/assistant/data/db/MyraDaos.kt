@@ -212,3 +212,25 @@ interface ActionAuditDao {
     @Query("DELETE FROM action_audit")
     suspend fun clearAll()
 }
+
+
+@Dao
+interface SecurityFindingDao {
+    @Query("SELECT * FROM security_findings ORDER BY lastSeenAt DESC LIMIT 200")
+    fun observeRecent(): Flow<List<SecurityFindingEntity>>
+
+    @Query("SELECT * FROM security_findings WHERE findingKey = :findingKey LIMIT 1")
+    suspend fun getByKey(findingKey: String): SecurityFindingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(finding: SecurityFindingEntity)
+
+    @Query("UPDATE security_findings SET status = :status, lastSeenAt = :updatedAt WHERE findingKey = :findingKey")
+    suspend fun updateStatus(findingKey: String, status: String, updatedAt: Long): Int
+
+    @Query("DELETE FROM security_findings WHERE findingKey = :findingKey")
+    suspend fun deleteByKey(findingKey: String)
+
+    @Query("DELETE FROM security_findings")
+    suspend fun clearAll()
+}
