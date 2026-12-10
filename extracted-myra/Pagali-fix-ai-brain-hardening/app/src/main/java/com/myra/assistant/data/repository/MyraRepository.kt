@@ -8,7 +8,8 @@ import com.myra.assistant.data.db.ParkingSpotEntity
 import com.myra.assistant.data.db.UserMemoryEntity
 import com.myra.assistant.data.db.EmotionalMemoryEntity
 import com.myra.assistant.data.db.PendingMemoryEntity
-import com.myra.assistant.data.db.ActionAuditEntity\nimport com.myra.assistant.data.db.SecurityFindingEntity
+import com.myra.assistant.data.db.ActionAuditEntity
+import com.myra.assistant.data.db.SecurityFindingEntity
 import com.myra.assistant.data.db.MissionEntity
 import com.myra.assistant.data.backup.MyraBackupCodec
 import androidx.room.withTransaction
@@ -39,7 +40,8 @@ class MyraRepository(private val database: MyraDatabase) {
     val memories: Flow<List<UserMemoryEntity>> = memoryDao.observeMemories()
     val emotionalMemories: Flow<List<EmotionalMemoryEntity>> = emotionalMemoryDao.observeAll()
     val pendingMemories: Flow<List<PendingMemoryEntity>> = pendingMemoryDao.observeAll()
-    val recentActionAudit: Flow<List<ActionAuditEntity>> = actionAuditDao.observeRecent()\n    val securityFindings: Flow<List<SecurityFindingEntity>> = securityFindingDao.observeRecent()
+    val recentActionAudit: Flow<List<ActionAuditEntity>> = actionAuditDao.observeRecent()
+    val securityFindings: Flow<List<SecurityFindingEntity>> = securityFindingDao.observeRecent()
     val missions: Flow<List<MissionEntity>> = missionDao.observeAll()
 
     suspend fun createMission(title: String, goal: String): MissionEntity {
