@@ -43,6 +43,27 @@ object TermuxAllowlistedWorkflow {
     }
 
     /**
+     * Read-only bounded ClamAV scan of the shared Download directory.
+     * Requires explicit user confirmation and Termux shared-storage setup.
+     * No quarantine, delete, or repair action is ever requested.
+     */
+    fun createClamAvDownloadsScan(userConfirmed: Boolean): Result<TermuxTaskSpec> = runCatching {
+        require(userConfirmed) { "Downloads scan के लिए स्पष्ट user confirmation आवश्यक है।" }
+        TermuxTaskSpec(
+            id = "clamav_read_only_downloads_scan",
+            title = "Read-only ClamAV scan of Downloads",
+            commandPath = "$TERMUX_BIN/clamscan",
+            arguments = listOf(
+                "--recursive", "--infected", "--no-summary",
+                "--max-filesize=50M", "--max-scansize=200M", "--max-files=2000",
+                "/sdcard/Download",
+            ),
+            workingDirectory = TERMUX_HOME,
+            targetScope = "read-only /sdcard/Download; maximum 2000 files, 50 MB per file, 200 MB total scan size",
+        )
+    }
+
+    /**
      * Version-only checks for installed security/static-analysis tools.
      * These profiles never accept a target, file path, shell, or custom arguments.
      */
