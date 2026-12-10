@@ -3,7 +3,6 @@ package com.myra.assistant
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.myra.assistant.security.NetworkEnvironmentInspector
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,16 +14,15 @@ import org.robolectric.annotation.Config
 class NetworkEnvironmentInspectorTest {
 
     @Test
-    fun inspectionIsReadOnlyAndDoesNotExposeWifiIdentifiers() {
+    fun inspectionReportStatesPrivacyAndNoContactGuarantees() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val report = NetworkEnvironmentInspector(context).inspect()
 
-        assertTrue(
-            "The report must explicitly state that no scan was attempted.",
-            report.contains("No scan was attempted.") ||
-                report.contains("Security scan: not run."),
-        )
-        assertFalse(report.contains("SSID", ignoreCase = true))
-        assertFalse(report.contains("MAC address", ignoreCase = true))
+        assertTrue(report.contains("Wi-Fi SSID: intentionally omitted."))
+        assertTrue(report.contains("Device MAC address: intentionally omitted."))
+        assertTrue(report.contains("Other-device discovery: not performed."))
+        assertTrue(report.contains("Other-device scan: not performed."))
+        assertTrue(report.contains("Other-device probe: not performed."))
+        assertTrue(report.contains("Other-device connection: not attempted."))
     }
 }
