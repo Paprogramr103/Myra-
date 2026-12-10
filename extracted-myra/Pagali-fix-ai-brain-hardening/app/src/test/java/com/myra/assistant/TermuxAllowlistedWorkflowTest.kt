@@ -50,6 +50,10 @@ class TermuxAllowlistedWorkflowTest {
 
         val routes = TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("routes").getOrThrow()
         assertEquals(listOf("route", "show"), routes.arguments)
+
+        val linkStats = TermuxAllowlistedWorkflow.createLocalNetworkDiagnostics("link-stats").getOrThrow()
+        assertEquals(listOf("-s", "link"), linkStats.arguments)
+        assertEquals("local device only", linkStats.targetScope)
     }
 
     @Test
