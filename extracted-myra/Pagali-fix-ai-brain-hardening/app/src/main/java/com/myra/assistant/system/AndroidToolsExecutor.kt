@@ -940,7 +940,6 @@ class AndroidToolsExecutor(
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", task.arguments.toTypedArray())
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", task.workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
-                putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
             }
             context.startService(intent)
             myraRepo.recordActionOutcome(
@@ -969,7 +968,7 @@ class AndroidToolsExecutor(
         }
         return ToolExecutionResult(
             true,
-            (listOf("MYRA Security Finding History (latest ${findings.size})") + lines).joinToString("\\n"),
+            (listOf("MYRA Security Finding History (latest ${findings.size})") + linesundefined
         )
     }
 
