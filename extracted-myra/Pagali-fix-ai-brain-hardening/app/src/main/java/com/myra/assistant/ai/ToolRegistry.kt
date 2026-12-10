@@ -386,7 +386,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "send_sos_alert",
-            description = "Prepare an emergency SOS SMS draft for the user's first saved MYRA Prime Contact. Only invoke when the user explicitly asks for SOS/emergency help. Include a current Google Maps location link only if a fresh device location is available with permission. Never claim an SMS was sent: open the system SMS composer and require the user to review and tap Send. If no Prime Contact is saved, explain that one must be added in MYRA Settings first.",
+            description = "Open MYRA's SOS review screen only when the user explicitly asks for SOS/emergency help. The user may Cancel without creating a message. Only after the user taps Confirm does MYRA prepare an SMS draft for the first saved Prime Contact, adding a fresh location link only if permission and a recent accurate fix are available. Never auto-send: the user must review the recipient/message and tap Send in the SMS app. If no Prime Contact is saved, explain that one must be added in MYRA Settings first.",
             commandType = AppCommand.SEND_SOS_ALERT,
         ),
         ToolDefinition(
