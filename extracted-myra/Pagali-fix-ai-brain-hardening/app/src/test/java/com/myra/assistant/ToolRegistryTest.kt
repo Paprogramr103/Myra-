@@ -88,6 +88,23 @@ class ToolRegistryTest {
         assertEquals("next", next?.params?.get("action"))
     }
     @Test
+    fun `requires exact confirmation for bounded Termux top port scan`() {
+        val missing = JSONObject().put("cidr", "192.168.43.0/24")
+        assertNotNull(ToolRegistry.validationError("run_termux_authorized_top_port_scan", missing))
+        assertNull(ToolRegistry.toAppCommand("run_termux_authorized_top_port_scan", missing))
+
+        val unconfirmed = JSONObject().put("cidr", "192.168.43.0/24").put("confirmed", false)
+        assertNotNull(ToolRegistry.validationError("run_termux_authorized_top_port_scan", unconfirmed))
+
+        val confirmed = JSONObject().put("cidr", "192.168.43.0/24").put("confirmed", true)
+        assertNull(ToolRegistry.validationError("run_termux_authorized_top_port_scan", confirmed))
+        val command = ToolRegistry.toAppCommand("run_termux_authorized_top_port_scan", confirmed)
+        assertEquals(AppCommand.RUN_TERMUX_AUTHORIZED_PORT_SCAN, command?.type)
+        assertEquals("192.168.43.0/24", command?.params?.get("cidr"))
+        assertEquals("true", command?.params?.get("confirmed"))
+    }
+
+    @Test
     fun `maps fixed Termux tool version diagnostics and rejects arbitrary profiles`() {
         val valid = JSONObject().put("profile", "sqlmap-version")
         assertNull(ToolRegistry.validationError("run_termux_tool_version_check", valid))
