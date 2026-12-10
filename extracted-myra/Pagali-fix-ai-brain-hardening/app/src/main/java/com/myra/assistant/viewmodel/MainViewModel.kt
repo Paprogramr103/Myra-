@@ -700,6 +700,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Called only by the explicit Confirm button on the SOS review screen. */
+    fun confirmSosAlert() {
+        viewModelScope.launch {
+            val result = executeCommandAndNotify(
+                AppCommand(AppCommand.CONFIRM_SOS_ALERT),
+                alsoTellGemini = false,
+            )
+            myraRepo.addChatMessage(result.message, isUser = false, source = "sos")
+            _toastMessages.tryEmit(result.message)
+        }
+    }
+
     fun analyzeCapturedImage(jpegBytes: ByteArray) {
         if (_uiState.value.isInCallMode) {
             _toastMessages.tryEmit("Camera Vision is paused while a phone call is active.")
