@@ -17,9 +17,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Read-only snapshot of the network Android has already assigned to this device.
  *
- * This class deliberately does not enumerate peer devices, inspect ARP/neighbour
- * tables, open sockets, probe ports, or start a scan. Wi-Fi SSID and hardware
- * addresses are omitted to avoid exposing unnecessary identifiers.
+ * This class reports this device's SSID/MAC only when Android exposes them.
+ * It deliberately does not enumerate peer devices, inspect ARP/neighbour
+ * tables, open sockets, probe ports, or start a scan.
  */
 class NetworkEnvironmentInspector(private val context: Context) {
     private val connectivity = context.applicationContext
