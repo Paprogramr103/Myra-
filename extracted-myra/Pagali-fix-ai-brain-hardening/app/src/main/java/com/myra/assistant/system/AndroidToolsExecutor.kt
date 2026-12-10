@@ -1276,6 +1276,7 @@ class AndroidToolsExecutor(
             "Wake worker thread: ${if (com.myra.assistant.service.WakeWordService.isWorkerActive) "active" else "inactive"}",
             "AudioRecord capture: ${if (com.myra.assistant.service.WakeWordService.isAudioCaptureActive) "recording" else "not recording"}",
             "CPU wake lock: ${if (com.myra.assistant.service.WakeWordService.isCpuWakeLockHeld) "held" else "not held"}",
+            "Wake-word auto-start after reboot: not enabled; Android restricts background microphone foreground-service starts after boot, so user must start listening from MYRA.",
             "Wake-word service note: ${wakeStatus.take(240)}",
             "Gemini Live foreground service wrapper: ${if (liveRunning) "running" else "not running"}",
             "Gemini Live WebSocket/session connectivity: not verified by the foreground service flag.",
