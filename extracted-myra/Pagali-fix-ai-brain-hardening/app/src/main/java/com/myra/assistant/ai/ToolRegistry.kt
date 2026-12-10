@@ -271,6 +271,11 @@ object ToolRegistry {
             requiredParams = listOf("tool", "confirmed"),
         ),
         ToolDefinition(
+            name = "get_last_nethunter_task_result",
+            description = "Read the latest captured NetHunter CLI execution transcript, exit code and Termux bridge error from local MYRA storage. Reports whether the command actually returned a result; it does not start or repeat a scan.",
+            commandType = AppCommand.GET_LAST_NETHUNTER_RESULT,
+        ),
+        ToolDefinition(
             name = "get_security_finding_history",
             description = "Read the most recent MYRA Security Monitor findings saved locally. Returns at most 20 entries and does not run a new scan.",
             commandType = AppCommand.GET_SECURITY_FINDING_HISTORY,
@@ -828,6 +833,7 @@ object ToolRegistry {
             "get_local_network_status" -> AppCommand(AppCommand.GET_LOCAL_NETWORK_STATUS)
             "get_voice_reliability_status" -> AppCommand(AppCommand.GET_VOICE_RELIABILITY_STATUS)
             "run_security_monitor" -> AppCommand(AppCommand.RUN_SECURITY_MONITOR)
+            "get_last_nethunter_task_result" -> AppCommand(AppCommand.GET_LAST_NETHUNTER_RESULT)
             "get_security_finding_history" -> AppCommand(AppCommand.GET_SECURITY_FINDING_HISTORY)
             "run_nethunter_lab_tool" -> AppCommand(
                 AppCommand.RUN_NETHUNTER_LAB_TOOL,
