@@ -529,8 +529,8 @@ class WakeWordService : Service() {
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 1_600
         private const val WAKE_TRIGGER_COOLDOWN_MS = 4_000L
-        private const val LISTENER_RETRY_DELAY_MS = 15_000L
-        private const val MAX_LISTENER_RETRY_DELAY_MS = 5 * 60_000L
+        private const val LISTENER_RETRY_DELAY_MS = 1_500L
+        private const val MAX_LISTENER_RETRY_DELAY_MS = 30_000L
 
         const val CHANNEL_ID = "myra_wake_word_channel"
         const val NOTIF_ID = 2003
