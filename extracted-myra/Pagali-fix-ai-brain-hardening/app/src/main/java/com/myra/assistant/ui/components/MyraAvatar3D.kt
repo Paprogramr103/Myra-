@@ -58,8 +58,10 @@ fun MyraAvatar3D(
                 modelInstance = avatar,
                 autoAnimate = false,
                 animationName = if (isSpeaking) "Talk" else "Idle",
-                animationLoop = true,
-                animationSpeed = 1f,
+                // Keep the rig still during idle/listening/thinking. Continuous GLB
+                // animation wastes GPU time on lower-end phones; animate only for speech.
+                animationLoop = isSpeaking,
+                animationSpeed = if (isSpeaking) 1f else 0f,
                 // Keep the complete head-to-toe model inside the portrait stage.
                 // A smaller world-space target leaves room for the full rig and feet.
                 scaleToUnits = 1.0f,
