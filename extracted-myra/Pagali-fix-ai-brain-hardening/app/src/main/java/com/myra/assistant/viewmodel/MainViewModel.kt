@@ -45,7 +45,6 @@ import com.myra.assistant.model.VoiceOption
 import com.myra.assistant.network.MyraConnectState
 import com.myra.assistant.network.PcCompanionState
 import com.myra.assistant.security.OtpSanitizer
-import com.myra.assistant.security.VoiceGuardianEngine
 import com.myra.assistant.system.ToolExecutionResult
 import com.myra.assistant.service.CallMonitorService
 import com.myra.assistant.service.MyraNotificationListenerService
@@ -98,12 +97,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val myraRepo = app.myraRepository
     private val telemetry = app.telemetryHelper
     private val toolsExecutor = app.toolsExecutor
-    private val voiceGuardianEngine = VoiceGuardianEngine(app)
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val voiceAudioLock = Any()
-    private val voiceAudioChunks = ArrayDeque<ByteArray>()
-    private var voiceAudioByteCount = 0
     @Volatile private var latestInputWasMicrophoneVoice = false
     private val inputTranscriptBuffer = StringBuilder()
     @Volatile private var latestUserUtterance: String = ""
@@ -146,8 +141,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val otpAlert: StateFlow<OtpAlert?> = MyraNotificationListenerService.ephemeralOtpAlert
     val recentNotifications: StateFlow<List<NotificationSummary>> = MyraNotificationListenerService.recentNotifications
     val wakeWordStatusNote: StateFlow<String> = WakeWordService.statusNote
-    private val _voiceGuardianStatus = MutableStateFlow("Not enrolled. Enroll three voice samples to enable speaker matching.")
-    val voiceGuardianStatus: StateFlow<String> = _voiceGuardianStatus.asStateFlow()
     val pcCompanionState: StateFlow<PcCompanionState> = app.pcCompanionServer.state
     val myraConnectState: StateFlow<MyraConnectState> = app.myraConnectManager.state
 
@@ -163,13 +156,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isSecureStorageAvailable: Boolean get() = settingsRepo.isSecureStorageAvailable
 
     init {
-        if (settingsRepo.settings.value.voiceGuardianEnrolled) {
-            _voiceGuardianStatus.value = if (settingsRepo.settings.value.voiceGuardianEnabled) {
-                "Voice profile enrolled and Guardian is active."
-            } else {
-                "Voice profile enrolled securely; Guardian is currently off."
-            }
-        }
         startTelemetryLoop()
         observeIncomingCompanionCommands()
         observeEdgeLightingState()
@@ -233,15 +219,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             onMicAudioChunk = { pcm ->
                 if (!_uiState.value.isInCallMode) {
-                    if (settingsRepo.settings.value.voiceGuardianEnabled) {
-                        if (hasVoiceEnergy(pcm)) latestInputWasMicrophoneVoice = true
-                        appendVoiceAudio(pcm)
-                    } else {
-                        clearVoiceAudio()
-                    }
                     geminiLive?.sendAudio(pcm)
-                } else {
-                    clearVoiceAudio()
                 }
             }
             onMicAudioStreamEnded = {
@@ -391,7 +369,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun disconnectLiveSession() {
         latestInputWasMicrophoneVoice = false
-        clearVoiceAudio()
         geminiLive?.disconnect()
         MyraLiveAudioService.stop(app)
         audioEngine?.setMuted(true)
@@ -438,7 +415,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             audioEngine?.startRecording()
         } else {
             latestInputWasMicrophoneVoice = false
-            clearVoiceAudio()
             audioEngine?.stopRecording()
         }
         audioEngine?.setMuted(nextMuted)
@@ -489,7 +465,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // When no Gemini voice session is active, it is safe to suspend audio and
         // hand the microphone to the optional offline Hey MYRA listener.
         latestInputWasMicrophoneVoice = false
-        clearVoiceAudio()
         audioEngine?.setMuted(true)
         audioEngine?.suspendAudio()
         if (settingsRepo.settings.value.wakeWordEnabled && !_uiState.value.isInCallMode) {
@@ -631,7 +606,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendUserText(rawText: String) {
         latestInputWasMicrophoneVoice = false
-        clearVoiceAudio()
         val text = rawText.trim()
         if (text.isEmpty()) return
         if (OtpSanitizer.containsOtp(text)) {
@@ -743,7 +717,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun flushTranscriptBuffers() {
-        val voiceAudio = snapshotVoiceAudio(clear = true)
         // After a completed turn, the next input is assumed to come from the active mic
         // unless the user explicitly submits typed text (sendUserText resets this flag).
         latestInputWasMicrophoneVoice = !_uiState.value.isMuted && geminiLive?.isConnected() == true
@@ -764,14 +737,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 myraRepo.addChatMessage(safeChatHistoryText(userText), isUser = true, source = "voice")
                 val parsed = CommandParser.parse(userText)
                 val isPendingConfirmation = pendingNotificationReply != null || pendingSocialMessage != null || pendingWhatsAppMessage != null
-                val needsSpeakerCheck = parsed != null || isPendingConfirmation
-                if (needsSpeakerCheck && !authorizeVoiceAction(voiceAudio)) {
-                    myraRepo.addChatMessage(
-                        "Voice Guardian blocked this voice action because the speaker was not verified.",
-                        isUser = false,
-                        source = "security",
-                    )
-                } else if (!handlePendingNotificationReplyConfirmation(userText) && !handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
+                if (!handlePendingNotificationReplyConfirmation(userText) && !handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
                     if (parsed != null) {
                         val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
                         myraRepo.addChatMessage(safeChatHistoryText(result.message), isUser = false, source = "local_tool")
@@ -884,18 +850,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val voiceOrigin = latestInputWasMicrophoneVoice
-        val capturedVoiceAudio = if (voiceOrigin) snapshotVoiceAudio(clear = false) else ByteArray(0)
         viewModelScope.launch {
             try {
-                if (voiceOrigin && !authorizeVoiceAction(capturedVoiceAudio)) {
-                    geminiLive?.sendToolResponse(
-                        callId,
-                        name,
-                        JSONObject().put("success", false).put("error", "Voice Guardian could not verify the speaker. The action was blocked."),
-                    )
-                    return@launch
-                }
                 val result = executeCommandAndNotify(
                     cmd,
                     alsoTellGemini = false,
@@ -1313,10 +1269,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun acceptIncomingCall(fromVoiceRecognition: Boolean = false) {
-        if (fromVoiceRecognition && settingsRepo.settings.value.voiceGuardianEnabled) {
-            _toastMessages.tryEmit("Voice Guardian: Android call voice shortcut cannot verify the speaker. Use the on-screen call button.")
-            return
-        }
         val res = toolsExecutor.acceptRingingCall()
         _toastMessages.tryEmit(res.message)
         if (geminiLive?.isConnected() == true) {
@@ -1331,10 +1283,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun rejectIncomingCall(fromVoiceRecognition: Boolean = false) {
-        if (fromVoiceRecognition && settingsRepo.settings.value.voiceGuardianEnabled) {
-            _toastMessages.tryEmit("Voice Guardian: Android call voice shortcut cannot verify the speaker. Use the on-screen call button.")
-            return
-        }
         val res = toolsExecutor.rejectCall()
         _toastMessages.tryEmit(res.message)
         if (geminiLive?.isConnected() == true) {
@@ -1504,151 +1452,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsRepo.setOverlayEnabled(false)
         }
         refreshPermissionsAndServices()
-    }
-
-    private fun hasVoiceEnergy(pcm: ByteArray): Boolean {
-        if (pcm.size < 2) return false
-        var energy = 0.0
-        var count = 0
-        var index = 0
-        while (index + 1 < pcm.size) {
-            val sample = ((pcm[index + 1].toInt() shl 8) or (pcm[index].toInt() and 0xff)).toShort().toInt()
-            energy += sample.toDouble() * sample.toDouble()
-            count++
-            index += 2
-        }
-        return count > 0 && kotlin.math.sqrt(energy / count) / 32768.0 >= 0.003
-    }
-
-    private fun appendVoiceAudio(pcm: ByteArray) {
-        if (pcm.isEmpty()) return
-        synchronized(voiceAudioLock) {
-            val chunk = pcm.copyOf()
-            voiceAudioChunks.addLast(chunk)
-            voiceAudioByteCount += chunk.size
-            while (voiceAudioByteCount > MAX_VOICE_BUFFER_BYTES && voiceAudioChunks.isNotEmpty()) {
-                voiceAudioByteCount -= voiceAudioChunks.removeFirst().size
-            }
-        }
-    }
-
-    private fun snapshotVoiceAudio(clear: Boolean): ByteArray {
-        synchronized(voiceAudioLock) {
-            val output = ByteArrayOutputStream(voiceAudioByteCount)
-            voiceAudioChunks.forEach { output.write(it) }
-            val snapshot = output.toByteArray()
-            if (clear) {
-                voiceAudioChunks.clear()
-                voiceAudioByteCount = 0
-            }
-            return snapshot
-        }
-    }
-
-    private fun clearVoiceAudio() {
-        synchronized(voiceAudioLock) {
-            voiceAudioChunks.clear()
-            voiceAudioByteCount = 0
-        }
-    }
-
-    private suspend fun authorizeVoiceAction(audio: ByteArray): Boolean {
-        if (!settingsRepo.settings.value.voiceGuardianEnabled) return true
-        val profile = settingsRepo.getVoiceGuardianProfile()
-        if (profile.isBlank()) {
-            _voiceGuardianStatus.value = "Blocked: the encrypted voice profile is unavailable."
-            _toastMessages.tryEmit("Voice Guardian: voice profile missing. Enroll again in Settings.")
-            return false
-        }
-        val result = withContext(Dispatchers.IO) { voiceGuardianEngine.verify(audio, profile) }
-        _voiceGuardianStatus.value = if (result.accepted) "Speaker match verified on this device." else "Blocked: " + result.reason
-        if (!result.accepted) {
-            myraRepo.log("WARN", "VoiceGuardian", "Blocked voice-origin action: " + result.reason)
-            _toastMessages.tryEmit("Voice Guardian ने आवाज़ verify नहीं की। Command execute नहीं हुई।")
-        } else {
-            myraRepo.log("INFO", "VoiceGuardian", "Speaker match accepted for a voice-origin action.")
-        }
-        return result.accepted
-    }
-
-    fun enrollVoiceGuardian() {
-        if (!isSecureStorageAvailable) {
-            _toastMessages.tryEmit("Voice Guardian के लिए Android encrypted storage उपलब्ध होना जरूरी है।")
-            return
-        }
-        if (!telemetry.readPermissionSnapshot().microphone) {
-            _toastMessages.tryEmit("पहले Microphone permission दें।")
-            return
-        }
-        viewModelScope.launch {
-            val wasLiveListening = !_uiState.value.isMuted && geminiLive?.isConnected() == true
-            try {
-                if (audioEngine == null) setupAudioAndGemini()
-                audioEngine?.setMuted(true)
-                audioEngine?.stopRecording()
-                clearVoiceAudio()
-                _voiceGuardianStatus.value = "Offline voice models डाउनलोड/तैयार हो रहे हैं (पहली बार लगभग 55 MB)।"
-                withContext(Dispatchers.IO) { voiceGuardianEngine.prepareModels() }
-                val prompts = listOf(
-                    "नमस्ते मायरा, यह मेरी आवाज़ है।",
-                    "मायरा, केवल मेरी आवाज़ पर आदेश मानना।",
-                    "मैं अपनी आवाज़ पहचान सेट कर रहा हूँ।",
-                )
-                val samples = mutableListOf<ByteArray>()
-                prompts.forEachIndexed { index, phrase ->
-                    _voiceGuardianStatus.value = "नमूना " + (index + 1) + "/3: “" + phrase + "” — अब इसे स्पष्ट बोलें।"
-                    _toastMessages.tryEmit("Voice sample " + (index + 1) + "/3: " + phrase)
-                    delay(1_200L)
-                    samples += withContext(Dispatchers.IO) { voiceGuardianEngine.recordSample() }
-                }
-                _voiceGuardianStatus.value = "तीनों नमूनों की speaker profile जाँची जा रही है…"
-                val enrollment = withContext(Dispatchers.IO) { voiceGuardianEngine.enroll(samples) }
-                check(settingsRepo.saveVoiceGuardianProfile(enrollment.profileJson)) {
-                    "Android encrypted storage में voice profile सुरक्षित नहीं हो सकी।"
-                }
-                check(settingsRepo.setVoiceGuardianEnabled(true)) {
-                    "Voice profile saved, but Guardian could not be enabled."
-                }
-                _voiceGuardianStatus.value = "Voice profile saved securely. MYRA will now verify voice commands."
-                _toastMessages.tryEmit("Voice Guardian enroll हो गया और चालू है।")
-            } catch (error: Exception) {
-                _voiceGuardianStatus.value = "Enrollment failed: " + (error.message ?: error.javaClass.simpleName)
-                _toastMessages.tryEmit("Voice Guardian enrollment नहीं हुआ: " + (error.message ?: "कृपया फिर कोशिश करें।"))
-            } finally {
-                if (wasLiveListening && geminiLive?.isConnected() == true) {
-                    latestInputWasMicrophoneVoice = true
-                    audioEngine?.startRecording()
-                    audioEngine?.setMuted(false)
-                }
-            }
-        }
-    }
-
-    fun toggleVoiceGuardian(enabled: Boolean) {
-        if (enabled) {
-            if (!settingsRepo.setVoiceGuardianEnabled(true)) {
-                _toastMessages.tryEmit("पहले अपना voice profile enroll करें और encrypted storage चालू रखें।")
-                return
-            }
-            _voiceGuardianStatus.value = "Voice Guardian is active. Voice-origin actions require a speaker match."
-        } else {
-            settingsRepo.setVoiceGuardianEnabled(false)
-            clearVoiceAudio()
-            _voiceGuardianStatus.value = if (settingsRepo.settings.value.voiceGuardianEnrolled) {
-                "Voice Guardian is off. Your encrypted voice profile is retained."
-            } else "Not enrolled."
-            _toastMessages.tryEmit("Voice Guardian बंद कर दिया गया है।")
-        }
-    }
-
-    fun clearVoiceGuardianProfile() {
-        if (!settingsRepo.clearVoiceGuardianProfile()) {
-            _toastMessages.tryEmit("Encrypted voice profile नहीं हटाई जा सकी।")
-            return
-        }
-        clearVoiceAudio()
-        _voiceGuardianStatus.value = "Voice profile removed. Voice Guardian is off."
-        _toastMessages.tryEmit("Saved voice profile हटा दी गई है।")
     }
 
     fun toggleCallMonitorService(enable: Boolean) {
@@ -1867,8 +1670,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         mainHandler.removeCallbacksAndMessages(null)
-        clearVoiceAudio()
-        runCatching { voiceGuardianEngine.close() }
         runCatching { callSpeechRecognizer?.destroy() }
         MyraLiveAudioService.stop(app)
         geminiLive?.release()
@@ -1877,4 +1678,3 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-private const val MAX_VOICE_BUFFER_BYTES = 16_000 * 2 * 10
