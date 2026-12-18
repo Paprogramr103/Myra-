@@ -3,7 +3,6 @@ package com.myra.assistant
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.ui.screens.MainDashboardScreen
@@ -55,6 +54,6 @@ class MyraDashboardInstrumentedTest {
         }
         composeRule.onNodeWithTag("myra_orb").assertIsDisplayed()
         composeRule.onNodeWithTag("myra_waveform").assertIsDisplayed()
-        composeRule.onNodeWithTag("text_command_input").fetchSemanticsNode()
+        composeRule.onNodeWithTag("text_command_input").assertIsDisplayed()
     }
 }
