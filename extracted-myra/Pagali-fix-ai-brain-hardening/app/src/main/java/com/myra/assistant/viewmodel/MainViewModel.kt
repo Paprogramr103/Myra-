@@ -69,8 +69,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.UUID
-import java.io.ByteArrayOutputStream
-import java.util.ArrayDeque
 
 data class MainUiState(
     val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
@@ -99,7 +97,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val toolsExecutor = app.toolsExecutor
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    @Volatile private var latestInputWasMicrophoneVoice = false
     private val inputTranscriptBuffer = StringBuilder()
     @Volatile private var latestUserUtterance: String = ""
     private val outputTranscriptBuffer = StringBuilder()
@@ -292,11 +289,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     engine.startPlayback()
                     val hasMic = telemetry.readPermissionSnapshot().microphone
                     if (hasMic && !_uiState.value.isMuted) {
-                        latestInputWasMicrophoneVoice = true
                         engine.startRecording()
                         engine.setMuted(false)
                     } else {
-                        latestInputWasMicrophoneVoice = false
                         // A muted session must not keep AudioRecord open.
                         engine.setMuted(true)
                         engine.stopRecording()
@@ -312,7 +307,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 engine.queueAudio(pcm24k)
             }
             onInputTranscript = { chunk ->
-                latestInputWasMicrophoneVoice = true
                 synchronized(inputTranscriptBuffer) {
                     if (inputTranscriptBuffer.isEmpty()) latestUserUtterance = ""
                     inputTranscriptBuffer.append(chunk)
@@ -368,7 +362,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnectLiveSession() {
-        latestInputWasMicrophoneVoice = false
         geminiLive?.disconnect()
         MyraLiveAudioService.stop(app)
         audioEngine?.setMuted(true)
@@ -408,13 +401,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val nextMuted = !_uiState.value.isMuted
         if (!nextMuted) {
-            latestInputWasMicrophoneVoice = true
             ensureLiveAudioForegroundService()
             audioEngine?.resumeAudio()
             audioEngine?.configureAudioRouting(force = true)
             audioEngine?.startRecording()
         } else {
-            latestInputWasMicrophoneVoice = false
             audioEngine?.stopRecording()
         }
         audioEngine?.setMuted(nextMuted)
@@ -464,7 +455,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         // When no Gemini voice session is active, it is safe to suspend audio and
         // hand the microphone to the optional offline Hey MYRA listener.
-        latestInputWasMicrophoneVoice = false
         audioEngine?.setMuted(true)
         audioEngine?.suspendAudio()
         if (settingsRepo.settings.value.wakeWordEnabled && !_uiState.value.isInCallMode) {
@@ -517,7 +507,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val connectionAttemptAlive = liveClient?.hasActiveConnectionAttempt() == true
 
         if (socketAlive) {
-            if (!_uiState.value.isMuted) latestInputWasMicrophoneVoice = true
             if (!_uiState.value.isMuted) ensureLiveAudioForegroundService()
             audioEngine?.resumeAudio()
             audioEngine?.configureAudioRouting(force = true)
@@ -605,7 +594,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sendUserText(rawText: String) {
-        latestInputWasMicrophoneVoice = false
         val text = rawText.trim()
         if (text.isEmpty()) return
         if (OtpSanitizer.containsOtp(text)) {
@@ -719,7 +707,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun flushTranscriptBuffers() {
         // After a completed turn, the next input is assumed to come from the active mic
         // unless the user explicitly submits typed text (sendUserText resets this flag).
-        latestInputWasMicrophoneVoice = !_uiState.value.isMuted && geminiLive?.isConnected() == true
         val userText: String
         val myraText: String
         synchronized(inputTranscriptBuffer) {
@@ -736,7 +723,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 latestUserUtterance = userText
                 myraRepo.addChatMessage(safeChatHistoryText(userText), isUser = true, source = "voice")
                 val parsed = CommandParser.parse(userText)
-                val isPendingConfirmation = pendingNotificationReply != null || pendingSocialMessage != null || pendingWhatsAppMessage != null
                 if (!handlePendingNotificationReplyConfirmation(userText) && !handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
                     if (parsed != null) {
                         val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
