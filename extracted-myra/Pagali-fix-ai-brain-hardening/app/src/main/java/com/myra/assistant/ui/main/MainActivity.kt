@@ -211,7 +211,6 @@ class MainActivity : ComponentActivity() {
                 val otpAlert by viewModel.otpAlert.collectAsStateWithLifecycle()
                 val recentNotifications by viewModel.recentNotifications.collectAsStateWithLifecycle()
                 val wakeWordStatus by viewModel.wakeWordStatusNote.collectAsStateWithLifecycle()
-                val voiceGuardianStatus by viewModel.voiceGuardianStatus.collectAsStateWithLifecycle()
                 val pcState by viewModel.pcCompanionState.collectAsStateWithLifecycle()
                 val connectState by viewModel.myraConnectState.collectAsStateWithLifecycle()
 
@@ -318,7 +317,6 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             uiState = uiState,
                             wakeWordStatusNote = wakeWordStatus,
-                            voiceGuardianStatus = voiceGuardianStatus,
                             isEncryptedStorage = viewModel.isSecureStorageAvailable,
                             memories = memories,
                             emotionalMemories = emotionalMemories,
@@ -351,9 +349,6 @@ class MainActivity : ComponentActivity() {
                             onAddPrimeContact = { n, p -> viewModel.addPrimeContact(n, p) },
                             onRemovePrimeContact = { idx -> viewModel.removePrimeContact(idx) },
                             onToggleWakeWord = { viewModel.toggleWakeWordService(it) },
-                            onEnrollVoice = { viewModel.enrollVoiceGuardian() },
-                            onToggleVoiceGuardian = { viewModel.toggleVoiceGuardian(it) },
-                            onClearVoiceProfile = { viewModel.clearVoiceGuardianProfile() },
                             onToggleOverlay = { viewModel.toggleOverlayService(it) },
                             onToggleEdgeLighting = { enable ->
                                 val edgeIntent = Intent(this@MainActivity, MyraEdgeLightingService::class.java)
