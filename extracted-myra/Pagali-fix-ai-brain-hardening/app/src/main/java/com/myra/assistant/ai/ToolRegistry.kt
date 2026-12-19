@@ -354,6 +354,10 @@ object ToolRegistry {
             "open_barcode_scanner" -> AppCommand(AppCommand.SCAN_BARCODE)
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
+            "open_creative_studio" -> AppCommand(AppCommand.CREATIVE_STUDIO, mapOf("mode" to args.optString("mode", "CREATE"), "prompt" to args.optString("prompt")))
+            "take_screen_shot" -> AppCommand(AppCommand.TAKE_SCREENSHOT)
+            "read_current_screen" -> AppCommand(AppCommand.READ_SCREEN_TEXT)
+            "analyze_current_screen" -> AppCommand(AppCommand.ANALYZE_SCREEN)
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
