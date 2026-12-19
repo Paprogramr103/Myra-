@@ -141,6 +141,7 @@ class AndroidToolsExecutor(
                 else if (service.takeScreenShotByUserRequest()) ToolExecutionResult(true, "Android ने screenshot request स्वीकार की। Screenshot को Gallery में जाँचें।")
                 else ToolExecutionResult(false, "इस Android version या system policy ने screenshot request स्वीकार नहीं की।")
             }
+            AppCommand.ANALYZE_SCREEN -> analyzeCurrentScreen()
             AppCommand.READ_SCREEN_TEXT -> {
                 val screenText = AccessibilityHelperService.instance?.readVisibleScreenText()
                     ?: "Screen Reader के लिए MYRA Accessibility permission चालू करें और target app सामने खोलें।"
@@ -169,6 +170,21 @@ class AndroidToolsExecutor(
         }
     }
 
+
+
+    private suspend fun analyzeCurrentScreen(): ToolExecutionResult {
+        val service = AccessibilityHelperService.instance
+            ?: return ToolExecutionResult(false, "Screen Analysis के लिए MYRA Accessibility permission चालू करें।")
+        return withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine { continuation ->
+                service.analyzeVisibleScreen { result ->
+                    if (continuation.isActive) continuation.resume(
+                        ToolExecutionResult(true, "Visible screen OCR analysis (Hindi/English):\\n$result")
+                    )
+                }
+            }
+        }
+    }
 
     private suspend fun launchDocumentTool(action: String, query: String = ""): ToolExecutionResult = withContext(Dispatchers.Main) {
         runCatching {
