@@ -3,6 +3,9 @@ package com.myra.assistant.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -60,6 +63,7 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var exportText by remember { mutableStateOf("") }
     var exportTitle by remember { mutableStateOf("MYRA Document") }
   var ocrText by remember { mutableStateOf("") }
+  var selectedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
   val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val pdfCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -80,6 +84,20 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
             "Text फ़ाइल सेव हो गई।"
         }.getOrElse { "Text फ़ाइल सेव नहीं हुई: " + it.message }
     }
+    val imagePdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        selectedImages = uris
+        status = if (uris.isNotEmpty()) "${uris.size} इमेज चुनी गईं। अब Image to PDF बनाएँ दबाएँ।" else "कोई इमेज नहीं चुनी गई।"
+    }
+    val imagePdfCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            status = runCatching {
+                writeImagesPdf(context, uri, selectedImages)
+                selectedImages = emptyList()
+                "चुनी गई इमेज से PDF सफलतापूर्वक बनाई गई।"
+            }.getOrElse { "Image to PDF नहीं बन पाई: ${it.message ?: "अज्ञात त्रुटि"}" }
+        }
+    }
+
     val imageOcrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             status = "इमेज से टेक्स्ट पढ़ा जा रहा है…"
@@ -182,6 +200,19 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("मेरी अनुमति से स्क्रीन कैप्चर करें") }
                 Text("स्क्रीनशॉट private cache में रहता है; MYRA उसे अपने-आप upload या share नहीं करती।")
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Image to PDF Converter", style = MaterialTheme.typography.titleLarge)
+                Text("एक या अधिक इमेज चुनकर हर इमेज को अलग PDF पेज में बदलें। फ़ाइल कहाँ सेव होगी, यह Android के Save dialog में आप चुनेंगे।")
+                Button(onClick = { imagePdfPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("PDF के लिए इमेज चुनें") }
+                if (selectedImages.isNotEmpty()) {
+                    Text("चुनी गई इमेज: ${selectedImages.size}")
+                    Button(onClick = { imagePdfCreator.launch("MYRA_Images.pdf") }, modifier = Modifier.fillMaxWidth()) { Text("Image to PDF बनाएँ") }
+                    Button(onClick = { selectedImages = emptyList(); status = "चुनी गई इमेज हटाई गईं।" }, modifier = Modifier.fillMaxWidth()) { Text("चयन रद्द करें") }
+                }
             }
         }
 
@@ -322,6 +353,50 @@ private fun writePptx(context: Context, uri: Uri, title: String, text: String) {
 
 private fun xml(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
 
+
+private fun writeImagesPdf(context: Context, destination: Uri, imageUris: List<Uri>) {
+    require(imageUris.isNotEmpty()) { "पहले कम-से-कम एक इमेज चुनें।" }
+    val pdf = PdfDocument()
+    try {
+        imageUris.forEachIndexed { index, imageUri ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(imageUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                ?: error("इमेज ${index + 1} पढ़ी नहीं जा सकी।")
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "इमेज ${index + 1} का फ़ॉर्मेट पढ़ा नहीं जा सका।" }
+
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 1600 || bounds.outHeight / (sample * 2) >= 1600) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
+            val bitmap = context.contentResolver.openInputStream(imageUri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: error("इमेज ${index + 1} decode नहीं हो सकी।")
+
+            try {
+                val pageWidth = 595
+                val pageHeight = 842
+                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
+                val margin = 28f
+                val available = RectF(margin, margin, pageWidth - margin, pageHeight - margin)
+                val scale = minOf(available.width() / bitmap.width, available.height() / bitmap.height)
+                val drawWidth = bitmap.width * scale
+                val drawHeight = bitmap.height * scale
+                val left = (pageWidth - drawWidth) / 2f
+                val top = (pageHeight - drawHeight) / 2f
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                page.canvas.drawBitmap(bitmap, null, RectF(left, top, left + drawWidth, top + drawHeight), paint)
+                pdf.finishPage(page)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
+            ?: error("PDF सेव करने की जगह नहीं खुली।")
+    } finally {
+        pdf.close()
+    }
+}
 
 private fun recognizeImageText(context: Context, uri: Uri): String {
     val image = InputImage.fromFilePath(context, uri)
