@@ -37,6 +37,23 @@ class CommandParserTest {
     }
 
     @Test
+    fun \`parses general Chrome searches in Hindi Hinglish and English\`() {
+        val hinglish = CommandParser.parse("Chrome par Taj Mahal search karo")
+        assertEquals(AppCommand.WEB_SEARCH, hinglish?.type)
+        assertEquals("Taj Mahal", hinglish?.params?.get("query"))
+        assertEquals("true", hinglish?.params?.get("open_in_chrome"))
+
+        val english = CommandParser.parse("search latest space news on Chrome")
+        assertEquals(AppCommand.WEB_SEARCH, english?.type)
+        assertEquals("latest space news", english?.params?.get("query"))
+        assertEquals("true", english?.params?.get("open_in_chrome"))
+
+        val hindi = CommandParser.parse("क्रोम पर भारत का संविधान सर्च करो")
+        assertEquals(AppCommand.WEB_SEARCH, hindi?.type)
+        assertEquals("भारत का संविधान", hindi?.params?.get("query"))
+    }
+
+    @Test
     fun `parses close app and navigation commands`() {
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("WhatsApp band karo")?.type)
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("close Instagram")?.type)
