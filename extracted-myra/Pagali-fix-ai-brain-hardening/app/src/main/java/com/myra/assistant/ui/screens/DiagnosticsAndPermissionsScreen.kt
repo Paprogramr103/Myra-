@@ -158,6 +158,11 @@ fun DiagnosticsAndPermissionsScreen(
                         AuditRow("Wi-Fi / Bluetooth", "Opens official Android settings panels; silent toggle restricted on Android 10+", MyraCyan)
                         AuditRow("Wake word engine", wakeWordStatusNote, MyraAmber)
                         AuditRow("Running services", "Overlay: ${uiState.overlayRunning}  ·  Call monitor: ${uiState.callMonitorRunning}\nWake word: ${uiState.wakeWordRunning}  ·  PC: ${uiState.pcCompanionRunning}", MyraTextSecondary)
+                        val device = uiState.systemStatus
+                        val usedStorage = (device.totalStorageBytes - device.freeStorageBytes).coerceAtLeast(0L)
+                        AuditRow("CPU", "${device.cpuCoreCount} logical cores · ${device.cpuAbi}", MyraCyan)
+                        AuditRow("RAM", "${device.usedRamMb} MB used / ${device.totalRamMb} MB total", MyraCyan)
+                        AuditRow("Internal storage", "${formatStorage(usedStorage)} used / ${formatStorage(device.totalStorageBytes)} total · ${formatStorage(device.freeStorageBytes)} free", MyraCyan)
 
                         SectionDivider()
                         SectionHeading("PARKING MEMORY", "Last saved parking location")
@@ -217,6 +222,12 @@ fun DiagnosticsAndPermissionsScreen(
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
+}
+
+private fun formatStorage(bytes: Long): String {
+    if (bytes <= 0L) return "Unavailable"
+    val gib = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
+    return String.format(Locale.getDefault(), "%.1f GB", gib)
 }
 
 @Composable
