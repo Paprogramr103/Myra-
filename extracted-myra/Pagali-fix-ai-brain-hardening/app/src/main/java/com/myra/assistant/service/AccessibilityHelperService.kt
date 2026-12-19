@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
 import android.view.Display
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -283,6 +284,60 @@ class AccessibilityHelperService : AccessibilityService() {
         return parts.joinToString("\n").take(maxChars).ifBlank { "The current screen exposes no readable text." }
     }
 
+
+    /**
+     * Captures the current visible display for a user-requested visual analysis.
+     * The JPEG is returned in memory only; it is never written to disk.
+     */
+    fun captureVisibleScreenJpeg(callback: (ByteArray?, String?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            callback(null, "इस Android version में screen capture analysis उपलब्ध नहीं है।")
+            return
+        }
+        val mainExecutor = Executor { command -> macroHandler.post(command) }
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                val buffer = screenshot.hardwareBuffer
+                val bitmap = try {
+                    Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                } finally {
+                    buffer.close()
+                }
+                if (bitmap == null) {
+                    callback(null, "Android screenshot decode नहीं हो सका।")
+                    return
+                }
+                try {
+                    val maxDimension = 1280f
+                    val scale = minOf(1f, maxDimension / maxOf(bitmap.width, bitmap.height).toFloat())
+                    val resized = if (scale < 1f) Bitmap.createScaledBitmap(
+                        bitmap,
+                        (bitmap.width * scale).toInt().coerceAtLeast(1),
+                        (bitmap.height * scale).toInt().coerceAtLeast(1),
+                        true,
+                    ) else bitmap
+                    val output = ByteArrayOutputStream()
+                    val encoded = resized.compress(Bitmap.CompressFormat.JPEG, 78, output)
+                    if (resized !== bitmap) resized.recycle()
+                    val bytes = if (encoded) output.toByteArray() else ByteArray(0)
+                    output.close()
+                    if (bytes.isEmpty() || bytes.size > 4 * 1024 * 1024) {
+                        callback(null, "Screen image को सुरक्षित आकार में compress नहीं किया जा सका।")
+                    } else {
+                        callback(bytes, null)
+                    }
+                } catch (error: Exception) {
+                    callback(null, "Screen image process नहीं हो सकी: ${error.message ?: "unknown error"}")
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                callback(null, "Android ने screen capture अस्वीकार किया (code $errorCode)।")
+            }
+        })
+    }
 
     /** Captures the visible display through Android Accessibility screenshot API and OCRs Hindi/Latin text. */
     fun analyzeVisibleScreen(callback: (String) -> Unit) {
