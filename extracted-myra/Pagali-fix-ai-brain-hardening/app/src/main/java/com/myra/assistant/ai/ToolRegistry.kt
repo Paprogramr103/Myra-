@@ -27,6 +27,13 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "control_spotify_playback",
+            description = "Send a standard Android media-session key to the active player for play_pause, next, or previous. This may control whichever app currently owns the media session; never claim Spotify playback changed until the user verifies it.",
+            commandType = AppCommand.SPOTIFY_CONTROL,
+            parameters = mapOf("action" to ("STRING" to "play_pause, next, or previous")),
+            requiredParams = listOf("action"),
+        ),
+        ToolDefinition(
             name = "search_spotify",
             description = "Open Spotify search for the exact song, artist, or podcast requested. Do not claim playback started; the user must choose the correct result and start playback in Spotify.",
             commandType = AppCommand.SPOTIFY_SEARCH,
@@ -288,6 +295,7 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "control_spotify_playback" -> if (args.optString("action").lowercase() !in setOf("play_pause", "play", "pause", "next", "previous")) return "Action must be play_pause, next, or previous."
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
@@ -318,6 +326,7 @@ object ToolRegistry {
             "open_file" -> AppCommand(AppCommand.OPEN_FILE)
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
             "search_spotify" -> AppCommand(AppCommand.SPOTIFY_SEARCH, mapOf("query" to args.getString("query")))
+            "control_spotify_playback" -> AppCommand(AppCommand.SPOTIFY_CONTROL, mapOf("action" to args.getString("action")) )
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
             "make_call" -> AppCommand(
