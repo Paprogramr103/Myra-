@@ -8,6 +8,10 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
+import java.io.File
+import java.io.FileOutputStream
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
@@ -84,13 +88,25 @@ class DocumentToolsActivity : Activity() {
                 put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
-            val outUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Downloads में file नहीं बनी")
-            try {
-                contentResolver.openOutputStream(outUri)?.use { pdf.writeTo(it) } ?: error("PDF output नहीं खुला")
-                values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
-                contentResolver.update(outUri, values, null, null)
-                toast("PDF Downloads में save हुई: $name")
-            } catch (e: Exception) { contentResolver.delete(outUri, null, null); throw e }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val outUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Downloads में file entry नहीं बनी")
+                try {
+                    contentResolver.openOutputStream(outUri)?.use { pdf.writeTo(it) } ?: error("PDF output नहीं खुला")
+                    values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    contentResolver.update(outUri, values, null, null)
+                    toast("PDF Downloads में save हुई: $name")
+                } catch (e: Exception) {
+                    contentResolver.delete(outUri, null, null)
+                    throw e
+                }
+            } else {
+                val directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: error("App Downloads folder उपलब्ध नहीं")
+                if (!directory.exists() && !directory.mkdirs()) error("Downloads folder नहीं बन सका")
+                val output = File(directory, name)
+                FileOutputStream(output).use { pdf.writeTo(it) }
+                toast("PDF app के Downloads folder में save हुई: ${output.name}")
+            }
         } catch (e: Exception) { toast("PDF नहीं बन सकी: ${e.message}") }
         finally { pdf.close(); finish() }
     }
