@@ -3,6 +3,13 @@ package com.myra.assistant.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.view.Display
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import java.util.concurrent.Executor
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -274,6 +281,50 @@ class AccessibilityHelperService : AccessibilityService() {
         }
         collect(root)
         return parts.joinToString("\n").take(maxChars).ifBlank { "The current screen exposes no readable text." }
+    }
+
+
+    /** Captures the visible display through Android Accessibility screenshot API and OCRs Hindi/Latin text. */
+    fun analyzeVisibleScreen(callback: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            callback("इस Android version में Accessibility screenshot analysis उपलब्ध नहीं है।")
+            return
+        }
+        val mainExecutor = Executor { command -> macroHandler.post(command) }
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                val buffer = screenshot.hardwareBuffer
+                val bitmap = try {
+                    Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                } finally {
+                    buffer.close()
+                }
+                if (bitmap == null) {
+                    callback("Android screenshot मिला, लेकिन image decode नहीं हो सकी।")
+                    return
+                }
+                val input = InputImage.fromBitmap(bitmap, 0)
+                val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+                latin.process(input).continueWithTask { latinTask ->
+                    val latinText = if (latinTask.isSuccessful) latinTask.result.text else ""
+                    devanagari.process(input).continueWith { hindiTask ->
+                        val hindiText = if (hindiTask.isSuccessful) hindiTask.result.text else ""
+                        listOf(latinText, hindiText).filter { it.isNotBlank() }.distinct().joinToString("\\n\\n")
+                    }
+                }.addOnCompleteListener(mainExecutor) { task ->
+                    val text = if (task.isSuccessful) task.result else ""
+                    bitmap.recycle()
+                    latin.close()
+                    devanagari.close()
+                    callback(text.ifBlank { "स्क्रीन पर OCR से पढ़ने योग्य टेक्स्ट नहीं मिला।" })
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                callback("Android ने screen capture अस्वीकार किया (code $errorCode)। स्क्रीन पर संवेदनशील जानकारी हो तो MYRA capture न करें।")
+            }
+        })
     }
 
     fun closeCurrentApp(): Boolean {
