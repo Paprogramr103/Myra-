@@ -31,6 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.myra.assistant.service.AccessibilityHelperService
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -51,6 +59,8 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("आपकी Notes निजी encrypted storage में सेव होती हैं।") }
     var exportText by remember { mutableStateOf("") }
     var exportTitle by remember { mutableStateOf("MYRA Document") }
+  var ocrText by remember { mutableStateOf("") }
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val pdfCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) status = runCatching { writePdf(context, uri, exportTitle, exportText); "PDF सफलतापूर्वक बनाया गया।" }.getOrElse { "PDF नहीं बन पाया: ${it.message}" }
@@ -69,6 +79,27 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
             context.contentResolver.openOutputStream(uri)?.use { it.write(exportText.toByteArray(Charsets.UTF_8)) } ?: error("फ़ाइल सेव नहीं हो सकी।")
             "Text फ़ाइल सेव हो गई।"
         }.getOrElse { "Text फ़ाइल सेव नहीं हुई: " + it.message }
+    }
+    val imageOcrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            status = "इमेज से टेक्स्ट पढ़ा जा रहा है…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { recognizeImageText(context, uri) }
+                }
+                result.onSuccess { recognized ->
+                    ocrText = recognized
+                    if (recognized.isNotBlank()) {
+                        exportText = recognized.take(30000)
+                        status = "इमेज से टेक्स्ट निकाला गया। इसे नीचे परिणाम में देखें या PDF/Text के रूप में सेव करें।"
+                    } else {
+                        status = "इमेज चुनी गई, लेकिन पढ़ने योग्य टेक्स्ट नहीं मिला। साफ़ और अच्छी रोशनी वाली इमेज आज़माएँ।"
+                    }
+                }.onFailure { error ->
+                    status = "इमेज से टेक्स्ट नहीं निकल पाया: ${error.message ?: "अज्ञात त्रुटि"}"
+                }
+            }
+        }
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -151,6 +182,18 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("मेरी अनुमति से स्क्रीन कैप्चर करें") }
                 Text("स्क्रीनशॉट private cache में रहता है; MYRA उसे अपने-आप upload या share नहीं करती।")
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Image to Text (OCR)", style = MaterialTheme.typography.titleLarge)
+                Text("अपनी चुनी हुई इमेज से हिंदी/देवनागरी और अंग्रेज़ी टेक्स्ट निकालें। इमेज MYRA को तभी दी जाती है जब आप स्वयं चुनते हैं।")
+                Button(onClick = { imageOcrPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("इमेज चुनें और टेक्स्ट निकालें") }
+                if (ocrText.isNotBlank()) {
+                    OutlinedTextField(value = ocrText, onValueChange = { ocrText = it.take(30000); exportText = ocrText }, label = { Text("निकाला गया टेक्स्ट") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+                    Button(onClick = { exportText = ocrText; exportTitle = "MYRA OCR Text"; status = "OCR टेक्स्ट ऊपर PDF/Text Creator में सेव करने के लिए तैयार है।" }, modifier = Modifier.fillMaxWidth()) { Text("टेक्स्ट को PDF/Text Creator में भेजें") }
+                }
             }
         }
 
@@ -278,3 +321,22 @@ private fun writePptx(context: Context, uri: Uri, title: String, text: String) {
 }
 
 private fun xml(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
+
+
+private fun recognizeImageText(context: Context, uri: Uri): String {
+    val image = InputImage.fromFilePath(context, uri)
+    val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+    return try {
+        val latinText = Tasks.await(latin.process(image)).text.trim()
+        val devanagariText = Tasks.await(devanagari.process(image)).text.trim()
+        listOf(devanagariText, latinText)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString("\n\n")
+            .take(30000)
+    } finally {
+        latin.close()
+        devanagari.close()
+    }
+}
