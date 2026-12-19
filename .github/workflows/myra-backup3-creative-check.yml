@@ -11,6 +11,10 @@ on:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
       - '.github/workflows/myra-backup3-creative-check.yml'
 
+concurrency:
+  group: myra-backup3-creative-check-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
