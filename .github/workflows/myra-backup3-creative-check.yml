@@ -9,6 +9,7 @@ on:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/settings.gradle.kts'
       - '.github/workflows/myra-backup3-creative-check.yml'
 
 concurrency:
