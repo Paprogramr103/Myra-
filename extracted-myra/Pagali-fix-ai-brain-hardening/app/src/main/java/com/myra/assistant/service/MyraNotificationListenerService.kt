@@ -80,10 +80,12 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
         _isConnected.value = true
     }
 
     override fun onListenerDisconnected() {
+        if (instance === this) instance = null
         _isConnected.value = false
         super.onListenerDisconnected()
     }
@@ -144,6 +146,10 @@ class MyraNotificationListenerService : NotificationListenerService() {
     companion object {
         private const val OTP_TTL_MS = 60_000L
         private const val SPOTIFY_PACKAGE = "com.spotify.music"
+
+        @Volatile
+        var instance: MyraNotificationListenerService? = null
+            private set
 
         private val _isConnected = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
