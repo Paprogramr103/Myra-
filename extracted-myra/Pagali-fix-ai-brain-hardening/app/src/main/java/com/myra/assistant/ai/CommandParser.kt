@@ -15,7 +15,7 @@ object CommandParser {
 
         // Chrome-directed searches: search the full query, open Chrome, and return sourced results.
         val chromeSearchPatterns = listOf(
-            Regex("""^(?:chrome|google chrome|crom|क्रोम)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:search|सर्च)\s+(?:karo|kar do|batao|bataiye|करो|कर दो|बताओ|बताइए)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:chrome|google chrome|crom|क्रोम)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:search|सर्च)\s+(?:karo|kar do|karke batao|search karke batao|batao|bataiye|करो|कर दो|करके बताओ|बताओ|बताइए)$""", RegexOption.IGNORE_CASE),
             Regex("""^(?:search|सर्च)\s+(.+?)\s+(?:on|in|par|pe)\s+(?:chrome|google chrome|crom|क्रोम)$""", RegexOption.IGNORE_CASE),
             Regex("""^(?:open|launch|kholo|खोलो)\s+(?:chrome|google chrome|crom|क्रोम)\s+(?:and|aur|और)\s+(?:search|सर्च)\s+(.+?)(?:\s+(?:for me|mere liye))?$""", RegexOption.IGNORE_CASE),
             Regex("""^(?:chrome|google chrome|crom|क्रोम)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:dhundo|ढूँढो|खोजो)$""", RegexOption.IGNORE_CASE),
