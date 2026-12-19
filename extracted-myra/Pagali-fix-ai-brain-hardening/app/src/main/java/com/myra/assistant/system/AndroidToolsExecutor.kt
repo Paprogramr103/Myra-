@@ -1199,29 +1199,54 @@ class AndroidToolsExecutor(
             }.getOrElse { false }
         }
         if (!opened) return ToolExecutionResult(false, "${spec.third} settings नहीं खुल सकीं।")
-        delay(1100L)
-        val clicked = withContext(Dispatchers.Main) {
-            AccessibilityHelperService.instance?.setVisibleSystemToggle(spec.second, enabled)
+        // Android Settings may take different amounts of time to publish its
+        // accessibility tree. Wait for the exact switch instead of using one
+        // fixed delay and accidentally acting on a stale/empty window.
+        var current: Boolean? = null
+        repeat(10) {
+            current = withContext(Dispatchers.Main) {
+                AccessibilityHelperService.instance?.readVisibleSystemToggle(spec.second)
+            }
+            if (current != null) return@repeat
+            delay(350L)
         }
-        if (clicked != true) {
+        if (current == null) {
             return ToolExecutionResult(
                 false,
-                "${spec.third} स्क्रीन खुली, लेकिन MYRA को एक unique और सुरक्षित switch नहीं मिला। कोई अनुमानित क्लिक नहीं किया गया।",
+                "${spec.third} settings खुलीं, लेकिन Android ने unique switch की readable स्थिति उपलब्ध नहीं कराई। कोई क्लिक नहीं किया गया।",
             )
         }
-        delay(750L)
-        val verified = withContext(Dispatchers.Main) {
-            AccessibilityHelperService.instance?.readVisibleSystemToggle(spec.second)
+        if (current != enabled) {
+            val clicked = withContext(Dispatchers.Main) {
+                AccessibilityHelperService.instance?.setVisibleSystemToggle(spec.second, enabled)
+            }
+            if (clicked != true) {
+                return ToolExecutionResult(
+                    false,
+                    "${spec.third} का unique switch नहीं मिला या क्लिक स्वीकार नहीं हुआ। कोई अनुमानित क्लिक नहीं किया गया।",
+                )
+            }
+        }
+
+        // Verify by reading the switch state again. Allow the Settings UI to
+        // refresh, but never issue a second click if the first result is unclear.
+        var verified: Boolean? = null
+        repeat(10) {
+            verified = withContext(Dispatchers.Main) {
+                AccessibilityHelperService.instance?.readVisibleSystemToggle(spec.second)
+            }
+            if (verified == enabled) return@repeat
+            delay(300L)
         }
         return if (verified == enabled) {
             ToolExecutionResult(
                 true,
-                "${spec.third} ${if (enabled) "ON" else "OFF"} हो गया है। MYRA ने स्क्रीन पर switch की स्थिति दोबारा पढ़कर verify की।",
+                "${spec.third} ${if (enabled) "ON" else "OFF"} हो गया है। MYRA ने switch की स्थिति दोबारा पढ़कर verify की।",
             )
         } else {
             ToolExecutionResult(
                 false,
-                "${spec.third} switch पर क्लिक करने की कोशिश हुई, लेकिन नई स्थिति verify नहीं हुई। MYRA इसे सफल नहीं बताएगी।",
+                "${spec.third} switch की नई स्थिति verify नहीं हुई। MYRA ने दोबारा क्लिक नहीं किया और इसे सफल नहीं बताया।",
             )
         }
     }
