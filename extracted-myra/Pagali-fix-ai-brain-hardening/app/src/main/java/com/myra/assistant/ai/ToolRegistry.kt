@@ -187,6 +187,11 @@ object ToolRegistry {
             requiredParams = listOf("title", "delay_minutes"),
         ),
         ToolDefinition(
+            name = "take_screen_shot",
+            description = "Request an Android system screenshot using the enabled MYRA Accessibility Service. Report only whether Android accepted the request; do not claim a saved image unless verified.",
+            commandType = AppCommand.TAKE_SCREENSHOT,
+        ),
+        ToolDefinition(
             name = "read_current_screen",
             description = "Read visible text from the currently foreground screen using MYRA Accessibility Service. Only read what Android exposes to Accessibility; never claim hidden content, and ask the user to enable Accessibility permission if unavailable.",
             commandType = AppCommand.READ_SCREEN_TEXT,
