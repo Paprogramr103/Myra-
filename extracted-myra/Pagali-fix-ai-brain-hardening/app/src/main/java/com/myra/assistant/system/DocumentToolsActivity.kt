@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.documentfile.provider.DocumentFile
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -21,14 +22,19 @@ import java.util.Locale
 class DocumentToolsActivity : Activity() {
     companion object {
         const val EXTRA_ACTION = "document_action"
+        const val EXTRA_QUERY = "document_query"
         private const val REQUEST_PICK = 7301
     }
     private var action = "FIND_FILE"
+    private var searchQuery = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         action = intent.getStringExtra(EXTRA_ACTION) ?: "FIND_FILE"
-        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        searchQuery = intent.getStringExtra(EXTRA_QUERY).orEmpty().trim().take(120)
+        val picker = if (action == "FIND_FILE") {
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        } else Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = if (action == "IMAGE_TO_PDF" || action == "IMAGE_TO_TEXT") "image/*" else "*/*"
             if (action == "IMAGE_TO_PDF") putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
@@ -45,7 +51,7 @@ class DocumentToolsActivity : Activity() {
         when (action) {
             "IMAGE_TO_PDF" -> createPdf(data)
             "IMAGE_TO_TEXT" -> runOcr(data.data)
-            "FIND_FILE" -> showFileInfo(data.data)
+            "FIND_FILE" -> searchSelectedFolder(data.data)
             "OPEN_FILE" -> openSelectedFile(data.data)
             else -> finish()
         }
@@ -103,6 +109,42 @@ class DocumentToolsActivity : Activity() {
                 .addOnFailureListener { toast("OCR असफल: ${it.message}"); finish() }
                 .addOnCompleteListener { recognizer.close() }
         } catch (e: Exception) { toast("Image पढ़ी नहीं जा सकी: ${e.message}"); finish() }
+    }
+
+
+    private fun searchSelectedFolder(treeUri: Uri?) {
+        if (treeUri == null || searchQuery.isBlank()) { toast("Folder या file का नाम नहीं मिला।"); finish(); return }
+        try { contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        catch (_: SecurityException) { /* Current picker grant remains usable for this session. */ }
+        val root = DocumentFile.fromTreeUri(this, treeUri)
+        if (root == null || !root.isDirectory) { toast("चुना गया folder पढ़ा नहीं जा सका।"); finish(); return }
+        val matches = mutableListOf<DocumentFile>()
+        var visited = 0
+        fun walk(folder: DocumentFile, depth: Int) {
+            if (depth > 6 || visited >= 800 || matches.size >= 30) return
+            val children = runCatching { folder.listFiles() }.getOrDefault(emptyArray())
+            for (child in children) {
+                visited++
+                if (child.name?.contains(searchQuery, ignoreCase = true) == true) matches += child
+                if (child.isDirectory && visited < 800) walk(child, depth + 1)
+                if (visited >= 800 || matches.size >= 30) break
+            }
+        }
+        walk(root, 0)
+        if (matches.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("File नहीं मिली")
+                .setMessage("चुने गए folder में “$searchQuery” से मिलता नाम नहीं मिला। Search अधिकतम 800 entries तक चला।")
+                .setPositiveButton("ठीक है") { _, _ -> finish() }.show()
+            return
+        }
+        val labels = matches.map { (it.name ?: "Unnamed file") + if (it.isDirectory) "  [Folder]" else "" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Found ${matches.size} match(es)")
+            .setItems(labels) { _, index ->
+                val item = matches[index]
+                if (item.isDirectory) { toast("Folder मिला: ${item.name}. उस folder में अलग से search करें।"); finish() }
+                else openSelectedFile(item.uri)
+            }
+            .setOnCancelListener { finish() }.show()
     }
 
     private fun showFileInfo(uri: Uri?) {
