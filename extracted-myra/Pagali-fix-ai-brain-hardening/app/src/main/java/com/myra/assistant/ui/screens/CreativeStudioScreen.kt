@@ -9,7 +9,10 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
@@ -57,7 +60,16 @@ fun CreativeStudioScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf(StudioMode.ENHANCE) }
+    var mode by remember(initialMode) {
+        mutableStateOf(
+            when (initialMode.uppercase()) {
+                "GREETING" -> StudioMode.GREETING
+                "ENHANCE" -> StudioMode.ENHANCE
+                "CREATE" -> StudioMode.CREATE
+                else -> StudioMode.SKETCH
+            },
+        )
+    }
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var result by remember { mutableStateOf<Bitmap?>(null) }
     var greeting by remember { mutableStateOf("आपका दिन खुशियों से भरा रहे!") }
@@ -143,7 +155,7 @@ fun CreativeStudioScreen(
                 status = "आपके बोले हुए अनुरोध से Gemini AI तस्वीर बना रहा है…"
                 try {
                     val prompt = when (requestedMode) {
-                        StudioMode.GREETING -> "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"$initialPrompt\". Use elegant festive artwork, tasteful colors and readable typography. Do not translate, paraphrase or add text. No watermark. Portrait card."
+                        StudioMode.GREETING -> "Create an elegant premium portrait greeting-card background only. Use tasteful festive artwork, refined colors, balanced composition and a calm central area reserved for message text. Do not include any letters, words, numbers, symbols, logos or watermark. The exact Hindi message will be added separately."
                         StudioMode.CREATE -> "Create a polished original image from this complete creative brief: $initialPrompt. Make thoughtful artistic choices, strong composition, coherent lighting, rich detail and professional finish. If this requests a phone wallpaper, compose vertically with safe space for clock and icons. No watermark."
                         else -> "Create an original hand-drawn pencil sketch based on this description: $initialPrompt. Use refined graphite linework, subtle cross-hatching and a clean paper background. No captions or watermark."
                     }
@@ -154,7 +166,14 @@ fun CreativeStudioScreen(
                             aspectRatio = when (requestedMode) { StudioMode.GREETING -> "4:5"; StudioMode.CREATE -> if (initialPrompt.contains("wallpaper", true) || initialPrompt.contains("वॉलपेपर")) "9:16" else "3:4"; else -> "3:4" },
                         )
                     }
-                    result = generated.bitmap
+                    val finalBitmap = if (requestedMode == StudioMode.GREETING) {
+                        withContext(Dispatchers.Default) {
+                            renderGreetingCard(generated.bitmap, initialPrompt)
+                        }.also { generated.bitmap.recycle() }
+                    } else {
+                        generated.bitmap
+                    }
+                    result = finalBitmap
                     generatedDescription = generated.description
                     status = "आपकी AI तस्वीर तैयार है। Save दबाकर गैलरी में रखें।"
                 } catch (error: Exception) {
@@ -313,13 +332,17 @@ fun CreativeStudioScreen(
                                 val generated = withContext(Dispatchers.IO) {
                                     imageService.generate(
                                         apiKey = apiKey,
-                                        prompt = "Design a premium greeting card. Render this exact message prominently in Devanagari Hindi, preserving every word exactly: \"${greeting.trim()}\". Use elegant festive artwork, tasteful colors, readable typography and balanced spacing. Do not translate, paraphrase, misspell or add other text. No watermark. Portrait card.",
+                                        prompt = "Create an elegant premium portrait greeting-card background only. Use tasteful festive artwork, refined colors, balanced composition and a calm central area reserved for message text. Do not include any letters, words, numbers, symbols, logos or watermark. The exact Hindi message will be added separately.",
                                         aspectRatio = "4:5",
                                     )
                                 }
-                                result = generated.bitmap
+                                val card = withContext(Dispatchers.Default) {
+                                    renderGreetingCard(generated.bitmap, greeting.trim())
+                                }
+                                generated.bitmap.recycle()
+                                result = card
                                 generatedDescription = generated.description
-                                status = "AI Greeting Card तैयार है। Save दबाकर गैलरी में रखें।"
+                                status = "AI Greeting Card तैयार है। Hindi message को साफ़ text के रूप में जोड़ा गया है; Save दबाकर गैलरी में रखें।"
                             } catch (error: Exception) {
                                 status = error.message ?: "Greeting card generation विफल हुआ।"
                             } finally {
@@ -376,90 +399,118 @@ private fun decodeGalleryBitmap(context: android.content.Context, uri: Uri): Bit
     return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
 }
 
-private fun scaledCopy(input: Bitmap, maxSide: Int = 1600): Bitmap {
-    val scale = min(1f, maxSide.toFloat() / max(input.width, input.height))
-    return Bitmap.createScaledBitmap(input, max(1, (input.width * scale).toInt()), max(1, (input.height * scale).toInt()), true)
-}
+private fun renderGreetingCard(background: Bitmap, message: String): Bitmap {
+    require(message.isNotBlank()) { "Greeting message खाली नहीं हो सकता।" }
+    val output = background.copy(Bitmap.Config.ARGB_8888, true)
+        ?: throw IOException("Greeting card image copy नहीं बन सकी।")
+    val canvas = Canvas(output)
+    val width = output.width.toFloat()
+    val height = output.height.toFloat()
+    val horizontalPadding = (width * 0.10f).toInt().coerceAtLeast(24)
+    val textWidth = (output.width - horizontalPadding * 2).coerceAtLeast(120)
 
-private fun enhanceBitmap(input: Bitmap): Bitmap {
-    val src = scaledCopy(input)
-    val w = src.width; val h = src.height
-    val pixels = IntArray(w * h); src.getPixels(pixels, 0, w, 0, 0, w, h)
-    val out = IntArray(pixels.size)
-    for (y in 0 until h) for (x in 0 until w) {
-        val i = y * w + x; val c = pixels[i]
-        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
-        val left = pixels[y*w + max(0, x-1)]; val right = pixels[y*w + min(w-1, x+1)]
-        val up = pixels[max(0, y-1)*w+x]; val down = pixels[min(h-1, y+1)*w+x]
-        fun channel(v: Int, a: Int, z: Int, p: Int, q: Int, pick: (Int)->Int): Int {
-            val blur = (pick(a)+pick(z)+pick(p)+pick(q))/4
-            return (128 + (v - 128) * 1.10 + (v - blur) * 0.45).toInt().coerceIn(0,255)
-        }
-        out[i] = Color.argb(Color.alpha(c), channel(r,left,right,up,down,Color::red), channel(g,left,right,up,down,Color::green), channel(b,left,right,up,down,Color::blue))
+    val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(142, 12, 18, 34)
     }
-    return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888).also { src.recycle() }
-}
+    val panel = RectF(
+        width * 0.045f,
+        height * 0.23f,
+        width * 0.955f,
+        height * 0.78f,
+    )
+    canvas.drawRoundRect(panel, width * 0.035f, width * 0.035f, panelPaint)
 
-private fun sketchBitmap(input: Bitmap): Bitmap {
-    val src = scaledCopy(input, 1200)
-    val w = src.width; val h = src.height
-    val pixels = IntArray(w*h); src.getPixels(pixels,0,w,0,0,w,h)
-    val gray = IntArray(pixels.size) { i ->
-        val c=pixels[i]; (Color.red(c)*0.299 + Color.green(c)*0.587 + Color.blue(c)*0.114).toInt()
+    val title = "दिल से शुभकामनाएँ"
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = (width * 0.060f).coerceIn(30f, 68f)
+        typeface = android.graphics.Typeface.create(
+            "sans-serif-medium",
+            android.graphics.Typeface.BOLD,
+        )
+        setShadowLayer(5f, 1f, 2f, Color.BLACK)
     }
-    val out = IntArray(pixels.size)
-    for (y in 0 until h) for (x in 0 until w) {
-        val xm=max(0,x-1); val xp=min(w-1,x+1); val ym=max(0,y-1); val yp=min(h-1,y+1)
-        val gx = -gray[ym*w+xm] + gray[ym*w+xp] - 2*gray[y*w+xm] + 2*gray[y*w+xp] - gray[yp*w+xm] + gray[yp*w+xp]
-        val gy = -gray[ym*w+xm] - 2*gray[ym*w+x] - gray[ym*w+xp] + gray[yp*w+xm] + 2*gray[yp*w+x] + gray[yp*w+xp]
-        val edge = min(255, abs(gx)+abs(gy))
-        val shade = (255 - edge * 0.72).toInt().coerceIn(0,255)
-        out[y*w+x] = Color.rgb(shade, shade, shade)
-    }
-    return Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888).also { src.recycle() }
-}
+    val titleLayout = StaticLayout.Builder.obtain(
+        title, 0, title.length, titlePaint, textWidth,
+    ).setAlignment(Layout.Alignment.ALIGN_CENTER)
+        .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setIncludePad(false)
+        .build()
 
-private fun greetingCard(message: String): Bitmap {
-    val w=1080; val h=1350
-    val bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
-    val canvas=Canvas(bitmap)
-    val bg=Paint(Paint.ANTI_ALIAS_FLAG).apply { shader=android.graphics.LinearGradient(0f,0f,w.toFloat(),h.toFloat(), intArrayOf(Color.rgb(18,32,65),Color.rgb(89,48,105),Color.rgb(224,126,100)),null,android.graphics.Shader.TileMode.CLAMP) }
-    canvas.drawRect(0f,0f,w.toFloat(),h.toFloat(),bg)
-    val decor=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.argb(65,255,255,255); style=Paint.Style.STROKE; strokeWidth=5f }
-    canvas.drawRoundRect(RectF(48f,48f,1032f,1302f),48f,48f,decor)
-    for (i in 0..11) {
-        val x=90f+(i*83f)%900; val y=130f+(i*137f)%1080
-        decor.style=Paint.Style.FILL; canvas.drawCircle(x,y,5f+(i%4)*3f,decor); decor.style=Paint.Style.STROKE
+    var bodySize = (width * 0.050f).coerceIn(25f, 56f)
+    var bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = bodySize
+        typeface = android.graphics.Typeface.create(
+            "sans-serif",
+            android.graphics.Typeface.NORMAL,
+        )
+        setShadowLayer(4f, 1f, 2f, Color.BLACK)
     }
-    val title=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=72f; typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD); setShadowLayer(8f,2f,3f,Color.BLACK) }
-    canvas.drawText("दिल से शुभकामनाएँ",w/2f,390f,title)
-    val body=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=52f; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL); setShadowLayer(6f,1f,2f,Color.BLACK) }
-    val words=message.split(Regex("\\s+")); val lines=mutableListOf<String>(); var line=""
-    words.forEach { word -> val test=if(line.isEmpty()) word else "$line $word"; if(body.measureText(test)>850f && line.isNotEmpty()){lines+=line;line=word}else line=test }
-    if(line.isNotEmpty()) lines+=line
-    lines.take(7).forEachIndexed { index, text -> canvas.drawText(text,w/2f,590f+index*76f,body) }
-    val foot=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; textAlign=Paint.Align.CENTER; textSize=30f }
-    canvas.drawText("स्नेह और शुभकामनाओं सहित  •  MYRA",w/2f,1190f,foot)
-    return bitmap
+    var bodyLayout = StaticLayout.Builder.obtain(
+        message, 0, message.length, bodyPaint, textWidth,
+    ).setAlignment(Layout.Alignment.ALIGN_CENTER)
+        .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setIncludePad(true)
+        .setLineSpacing(5f, 1.08f)
+        .build()
+
+    val maxBodyHeight = height * 0.34f
+    while (bodyLayout.height > maxBodyHeight && bodySize > 22f) {
+        bodySize -= 2f
+        bodyPaint = TextPaint(bodyPaint).apply { textSize = bodySize }
+        bodyLayout = StaticLayout.Builder.obtain(
+            message, 0, message.length, bodyPaint, textWidth,
+        ).setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+            .setIncludePad(true)
+            .setLineSpacing(4f, 1.05f)
+            .build()
+    }
+
+    val gap = (height * 0.025f).coerceAtLeast(12f)
+    val totalHeight = titleLayout.height + gap + bodyLayout.height
+    var top = (height - totalHeight) / 2f
+    if (top < panel.top + 12f) top = panel.top + 12f
+
+    canvas.save()
+    canvas.translate(0f, top)
+    titleLayout.draw(canvas)
+    canvas.translate(0f, titleLayout.height + gap)
+    bodyLayout.draw(canvas)
+    canvas.restore()
+    return output
 }
 
 private fun saveToGallery(context: android.content.Context, bitmap: Bitmap, prefix: String): Uri? {
     if (Build.VERSION.SDK_INT < 29) return null
-    val values=ContentValues().apply {
+    val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "${prefix}_${System.currentTimeMillis()}.jpg")
         put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
         put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MYRA")
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
     val resolver = context.contentResolver
+    var pendingUri: Uri? = null
     return try {
-        val uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values) ?: return null
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return null
+        pendingUri = uri
         resolver.openOutputStream(uri)?.use { stream ->
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG,94,stream)) throw IOException("Image encode failed")
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 94, stream)) {
+                throw IOException("Image encode failed")
+            }
         } ?: throw IOException("Gallery output unavailable")
-        values.clear(); values.put(MediaStore.Images.Media.IS_PENDING,0)
-        resolver.update(uri,values,null,null)
+        values.clear()
+        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+        if (resolver.update(uri, values, null, null) <= 0) {
+            throw IOException("Gallery item could not be finalized")
+        }
+        pendingUri = null
         uri
-    } catch (_: Exception) { null }
+    } catch (_: Exception) {
+        pendingUri?.let { uri -> runCatching { resolver.delete(uri, null, null) } }
+        null
+    }
 }
 
