@@ -988,7 +988,11 @@ class AndroidToolsExecutor(
         if (wantedTokens.isEmpty()) return null
         fun matchesName(name: String): Boolean {
             val actualTokens = nameTokens(name)
-            return actualTokens.isNotEmpty() && wantedTokens.all { wanted -> actualTokens.any { actual -> actual == wanted || actual.startsWith(wanted) } }
+            // Contact actions must not resolve a short spoken prefix such as
+            // "Ram" to a single but different contact named "Ramesh".
+            return actualTokens.isNotEmpty() &&
+                actualTokens.size == wantedTokens.size &&
+                actualTokens.indices.all { index -> actualTokens[index] == wantedTokens[index] }
         }
 
         val primeMatches = settingsRepo.getPrimeContacts()
