@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import com.myra.assistant.ai.WhatsAppSelectors
 import android.os.Bundle
 import android.os.Build
@@ -51,6 +53,30 @@ class AccessibilityHelperService : AccessibilityService() {
         })
     }
 
+    /** Captures one explicitly requested foreground screen for Gemini vision. */
+    private fun captureScreenJpegForAi(onComplete: (ByteArray?) -> Unit) {
+        val root = rootInActiveWindow
+        val foreground = root?.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName || isFinancialOrPaymentPackage(foreground)) { onComplete(null); return }
+        val summary = inspectForegroundAppScreen()
+        if (summary.isNullOrBlank() || summary.contains("संवेदनशील लॉगिन/प्रमाणीकरण") || summary.contains("बैंकिंग/भुगतान ऐप")) { onComplete(null); return }
+        captureScreenToPrivateCache { fileName ->
+            if (fileName == null) { onComplete(null); return@captureScreenToPrivateCache }
+            val file = java.io.File(cacheDir, fileName)
+            val jpeg = runCatching {
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching null
+                try {
+                    ByteArrayOutputStream().use { output ->
+                        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 78, output)
+                        val bytes = output.toByteArray()
+                        if (ok && bytes.isNotEmpty() && bytes.size <= 4 * 1024 * 1024) bytes else null
+                    }
+                } finally { bitmap.recycle() }
+            }.getOrNull()
+            runCatching { file.delete() }
+            onComplete(jpeg)
+        }
+    }
     /** Explicit read-only screen summary; excludes editable/password fields and finance apps. */
     private fun readVisibleTextForUser(): String? {
         val root = rootInActiveWindow ?: return null
@@ -1548,6 +1574,10 @@ class AccessibilityHelperService : AccessibilityService() {
         fun captureCurrentScreen(onComplete: (String?) -> Unit) {
             val service = activeInstance
             if (service == null) onComplete(null) else service.captureScreenToPrivateCache(onComplete)
+        }
+        fun captureCurrentScreenJpegForAi(onComplete: (ByteArray?) -> Unit) {
+            val service = activeInstance
+            if (service == null) onComplete(null) else service.captureScreenJpegForAi(onComplete)
         }
 
         private val SOCIAL_MEDIA_PACKAGES = setOf("com.instagram.android", "com.facebook.katana")
