@@ -130,6 +130,10 @@ class AndroidToolsExecutor(
                     )
                 }
             }
+            AppCommand.IMAGE_TO_PDF -> launchDocumentTool("IMAGE_TO_PDF")
+            AppCommand.IMAGE_TO_TEXT -> launchDocumentTool("IMAGE_TO_TEXT")
+            AppCommand.FIND_FILE -> launchDocumentTool("FIND_FILE")
+            AppCommand.OPEN_FILE -> launchDocumentTool("OPEN_FILE")
             AppCommand.TAKE_SCREENSHOT -> {
                 val service = AccessibilityHelperService.instance
                 if (service == null) ToolExecutionResult(false, "Screenshot के लिए MYRA Accessibility permission चालू करें।")
@@ -164,6 +168,16 @@ class AndroidToolsExecutor(
         }
     }
 
+
+    private suspend fun launchDocumentTool(action: String): ToolExecutionResult = withContext(Dispatchers.Main) {
+        runCatching {
+            val intent = Intent(context, DocumentToolsActivity::class.java)
+                .putExtra(DocumentToolsActivity.EXTRA_ACTION, action)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            ToolExecutionResult(true, "Android file picker खोला जा रहा है: $action")
+        }.getOrElse { ToolExecutionResult(false, "Document tool नहीं खुल पाया: ${it.message}") }
+    }
 
     private fun WebResearchService.Result.toToolExecutionResult(): ToolExecutionResult =
         ToolExecutionResult(success = success, message = message)
