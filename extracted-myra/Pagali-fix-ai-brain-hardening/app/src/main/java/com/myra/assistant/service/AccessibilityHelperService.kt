@@ -1531,8 +1531,24 @@ class AccessibilityHelperService : AccessibilityService() {
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        return editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) &&
-            rootInActiveWindow?.packageName?.toString() == foreground
+        val accepted = editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (!accepted) return false
+        val freshRoot = rootInActiveWindow ?: return false
+        if (freshRoot.packageName?.toString() != foreground) return false
+        var exactTextVisible = false
+        fun verify(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || exactTextVisible || !node.isVisibleToUser) return
+            if (node.isEditable && !node.isPassword && node.text?.toString() == text) {
+                exactTextVisible = true
+                return
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { verify(it, depth + 1) }
+                if (exactTextVisible) return
+            }
+        }
+        verify(freshRoot, 0)
+        return exactTextVisible && rootInActiveWindow?.packageName?.toString() == foreground
     }
 
     fun typeText(text: String): Boolean {
