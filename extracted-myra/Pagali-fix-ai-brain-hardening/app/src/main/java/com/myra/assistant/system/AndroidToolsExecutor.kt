@@ -56,6 +56,7 @@ class AndroidToolsExecutor(
         when (command.type) {
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
+            AppCommand.SPOTIFY_SEARCH -> searchSpotify(command.params["query"].orEmpty())
             AppCommand.CLOSE_APP -> closeCurrentApp()
             AppCommand.GO_BACK -> goBack()
             AppCommand.CLICK_TEXT -> clickText(command.params["text"].orEmpty())
@@ -156,6 +157,30 @@ class AndroidToolsExecutor(
     private fun WebResearchService.Result.toToolExecutionResult(): ToolExecutionResult =
         ToolExecutionResult(success = success, message = message)
 
+    private suspend fun searchSpotify(rawQuery: String): ToolExecutionResult {
+        val query = rawQuery.trim()
+        if (query.isBlank()) return ToolExecutionResult(false, "Spotify पर क्या सुनना है?")
+        val encoded = Uri.encode(query)
+        val spotifyUri = Uri.parse("spotify:search:$encoded")
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val appIntent = Intent(Intent.ACTION_VIEW, spotifyUri).apply {
+                    setPackage("com.spotify.music")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(appIntent)
+                ToolExecutionResult(true, "Spotify में “$query” की खोज खोल दी है। सही परिणाम चुनकर Play दबाएँ; MYRA playback शुरू होने का दावा नहीं कर रही।")
+            }.getOrElse {
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$encoded"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(webIntent) }
+                    .fold(
+                        onSuccess = { ToolExecutionResult(true, "Spotify search browser में खुल गया; गाना चुनकर Play दबाएँ।") },
+                        onFailure = { ToolExecutionResult(false, "Spotify search नहीं खुल पाया: ${it.message}") },
+                    )
+            }
+        }
+    }
     private suspend fun searchYouTube(rawQuery: String): ToolExecutionResult {
         val query = rawQuery.trim()
         if (query.isBlank()) return ToolExecutionResult(false, "YouTube पर कौन-सा गाना चलाना है?")
