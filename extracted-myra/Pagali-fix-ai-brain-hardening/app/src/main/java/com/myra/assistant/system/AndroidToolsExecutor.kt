@@ -704,7 +704,7 @@ class AndroidToolsExecutor(
     private suspend fun typeText(text: String): ToolExecutionResult {
         val service = AccessibilityHelperService.instance
             ?: return ToolExecutionResult(false, "Enable MYRA Accessibility Service to type text.")
-        val ok = withContext(Dispatchers.Main) { service.typeText(text) }
+        val ok = withContext(Dispatchers.Main) { service.typeTextIntoFocusedSafeField(text) }
         return ToolExecutionResult(ok, if (ok) "Typed text." else "No editable input field focused.")
     }
 
