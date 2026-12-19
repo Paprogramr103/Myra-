@@ -453,7 +453,7 @@ class GeminiLiveClient(
             ),
         )
         if (!ws.send(videoPayload.toString())) return false
-        sendText(prompt)
+        if (!sendText(prompt, allowPendingToolCalls)) return false
         return true
     }
 
@@ -467,9 +467,9 @@ class GeminiLiveClient(
         ws.send(payload.toString())
     }
 
-    fun sendText(message: String): Boolean {
+    fun sendText(message: String, allowPendingToolCalls: Boolean = false): Boolean {
         val ws = webSocket ?: return false
-        if (!isSetupComplete.get() || message.isBlank() || pendingToolCalls.isNotEmpty()) return false
+        if (!isSetupComplete.get() || message.isBlank() || (pendingToolCalls.isNotEmpty() && !allowPendingToolCalls)) return false
 
         val payload = JSONObject().apply {
             put(
