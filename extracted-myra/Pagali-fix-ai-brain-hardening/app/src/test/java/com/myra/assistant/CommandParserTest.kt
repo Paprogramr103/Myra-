@@ -51,6 +51,14 @@ class CommandParserTest {
         val hindi = CommandParser.parse("क्रोम पर भारत का संविधान सर्च करो")
         assertEquals(AppCommand.WEB_SEARCH, hindi?.type)
         assertEquals("भारत का संविधान", hindi?.params?.get("query"))
+
+        val tellMe = CommandParser.parse("Chrome pe aaj ki technology news search karke batao")
+        assertEquals(AppCommand.WEB_SEARCH, tellMe?.type)
+        assertEquals("aaj ki technology news", tellMe?.params?.get("query"))
+
+        val openAndSearch = CommandParser.parse("open Chrome and search weather tomorrow")
+        assertEquals(AppCommand.WEB_SEARCH, openAndSearch?.type)
+        assertEquals("weather tomorrow", openAndSearch?.params?.get("query"))
     }
 
     @Test
