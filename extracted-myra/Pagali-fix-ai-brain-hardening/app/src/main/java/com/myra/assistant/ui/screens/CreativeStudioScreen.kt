@@ -399,7 +399,7 @@ private fun decodeGalleryBitmap(context: android.content.Context, uri: Uri): Bit
     return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
 }
 
-private fun renderGreetingCard(background: Bitmap, message: String): Bitmap {
+internal fun renderGreetingCard(background: Bitmap, message: String): Bitmap {
     require(message.isNotBlank()) { "Greeting message खाली नहीं हो सकता।" }
     val output = background.copy(Bitmap.Config.ARGB_8888, true)
         ?: throw IOException("Greeting card image copy नहीं बन सकी।")
