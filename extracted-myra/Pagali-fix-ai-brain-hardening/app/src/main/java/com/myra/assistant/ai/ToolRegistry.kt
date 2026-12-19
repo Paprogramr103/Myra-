@@ -210,8 +210,8 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "analyze_current_screen",
-            description = "Inspect text currently exposed on the foreground screen through MYRA Accessibility Service. Return the visible text for the assistant to explain or summarize. Never infer pixels, images, hidden fields, passwords, or content that Accessibility does not expose; ask the user to enable Accessibility if unavailable.",
-            commandType = AppCommand.READ_SCREEN_TEXT,
+            description = "Capture the current visible display using Android Accessibility screenshot API and run on-device Hindi/English OCR. Explain only text actually recognized; this is not object or hidden-content recognition. Ask user to enable MYRA Accessibility if unavailable.",
+            commandType = AppCommand.ANALYZE_SCREEN,
         ),
         ToolDefinition(
             name = "get_device_status",
