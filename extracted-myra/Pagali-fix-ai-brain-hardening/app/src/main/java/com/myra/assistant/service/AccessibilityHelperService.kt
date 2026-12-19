@@ -1015,6 +1015,25 @@ class AccessibilityHelperService : AccessibilityService() {
         return clickNodeOrParent(item)
     }
 
+    /** Checks whether one exact WhatsApp menu action is visible; does not click. */
+    fun isVisibleWhatsAppMenuAction(action: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val labels = when (action) {
+            "mute" -> setOf("mute notifications", "mute", "सूचनाएं म्यूट करें", "म्यूट करें")
+            "unmute" -> setOf("unmute notifications", "unmute", "सूचनाएं अनम्यूट करें", "अनम्यूट करें")
+            "mark_read" -> setOf("mark as read", "mark read", "पढ़ा हुआ चिह्नित करें", "पढ़ा हुआ मार्क करें")
+            else -> return false
+        }
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo) {
+            val text = listOf(node.text?.toString(), node.contentDescription?.toString()).filterNotNull().joinToString(" ").trim().lowercase()
+            if (node.isVisibleToUser && node.isEnabled && text in labels) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        visit(root)
+        return matches.size == 1 && matches.single().refresh() && matches.single().isVisibleToUser && matches.single().isEnabled
+    }
     /**
      * Long-presses one exact visible chat row, then lets the caller inspect the
      * resulting menu for a Mark as read action. Ambiguous/partial name matches fail.
