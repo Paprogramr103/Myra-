@@ -273,7 +273,7 @@ class AccessibilityHelperService : AccessibilityService() {
             }
         }
         collect(root)
-        return parts.joinToString("\\n").take(maxChars).ifBlank { "The current screen exposes no readable text." }
+        return parts.joinToString("\n").take(maxChars).ifBlank { "The current screen exposes no readable text." }
     }
 
     fun closeCurrentApp(): Boolean {
