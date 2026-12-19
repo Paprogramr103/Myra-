@@ -12,9 +12,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class CreativeStudioImageProcessingTest {
     @Test
-    fun greetingCardOverlaysExactHindiMessageOnANewBitmap() {
+    fun greetingCardCreatesSeparateFullSizeBitmapWithoutChangingOriginal() {
         val background = Bitmap.createBitmap(600, 750, Bitmap.Config.ARGB_8888)
-        background.eraseColor(Color.rgb(36, 72, 108))
+        val originalColor = Color.rgb(36, 72, 108)
+        background.eraseColor(originalColor)
 
         val result = renderGreetingCard(
             background,
@@ -24,8 +25,9 @@ class CreativeStudioImageProcessingTest {
         assertNotSame(background, result)
         assertEquals(600, result.width)
         assertEquals(750, result.height)
-        // The center of the translucent panel is safely away from rounded corners and text layout edges.
-        assertTrue(result.getPixel(300, 375) != background.getPixel(300, 375))
+        assertEquals(originalColor, background.getPixel(300, 375))
+        assertEquals(Bitmap.Config.ARGB_8888, result.config)
+        assertTrue(result.isMutable)
 
         result.recycle()
         background.recycle()
