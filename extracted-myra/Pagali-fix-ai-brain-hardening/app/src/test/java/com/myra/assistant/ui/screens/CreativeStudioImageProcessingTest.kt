@@ -24,8 +24,8 @@ class CreativeStudioImageProcessingTest {
         assertNotSame(background, result)
         assertEquals(600, result.width)
         assertEquals(750, result.height)
-        // Sample the upper-center panel area, above the centered title and message.
-        assertTrue(result.getPixel(300, 200) != background.getPixel(300, 200))
+        // The center of the translucent panel is safely away from rounded corners and text layout edges.
+        assertTrue(result.getPixel(300, 375) != background.getPixel(300, 375))
 
         result.recycle()
         background.recycle()
