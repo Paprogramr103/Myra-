@@ -11,6 +11,7 @@ on:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
+      - 'extracted-myra/Pagali-fix-ai-brain-hardening/settings.gradle.kts'
       - '.github/workflows/myra-ui-branch-build.yml'
   workflow_dispatch:
 
