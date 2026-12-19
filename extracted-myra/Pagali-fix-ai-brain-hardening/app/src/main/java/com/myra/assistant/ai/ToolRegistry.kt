@@ -27,6 +27,13 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "search_spotify",
+            description = "Open Spotify search for the exact song, artist, or podcast requested. Do not claim playback started; the user must choose the correct result and start playback in Spotify.",
+            commandType = AppCommand.SPOTIFY_SEARCH,
+            parameters = mapOf("query" to ("STRING" to "Exact song, artist, or podcast search query")),
+            requiredParams = listOf("query"),
+        ),
+        ToolDefinition(
             name = "open_app",
             description = "Open an installed Android application by its name (e.g. YouTube, WhatsApp, Maps, Spotify).",
             commandType = AppCommand.OPEN_APP,
@@ -286,6 +293,7 @@ object ToolRegistry {
         if (validationError(functionName, args) != null) return null
         return when (functionName) {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
+            "search_spotify" -> AppCommand(AppCommand.SPOTIFY_SEARCH, mapOf("query" to args.getString("query")))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
             "make_call" -> AppCommand(
