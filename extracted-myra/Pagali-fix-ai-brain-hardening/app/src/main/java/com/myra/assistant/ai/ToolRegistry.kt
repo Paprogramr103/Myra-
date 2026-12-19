@@ -334,6 +334,11 @@ object ToolRegistry {
             commandType = AppCommand.OPEN_GPS_MONITOR,
         ),
         ToolDefinition(
+            name = "capture_screen_for_ai",
+            description = "Only when the user explicitly asks MYRA to look at or explain the current phone screen, capture one temporary foreground screenshot and send it to connected Gemini Live vision. Requires MYRA Accessibility Service. Refuses banking/payment and detected authentication screens; never captures in the background or shares the image elsewhere. Report capture or transfer failures honestly.",
+            commandType = AppCommand.CAPTURE_SCREEN_FOR_AI,
+        ),
+        ToolDefinition(
             name = "open_productivity_tools",
             description = "Open MYRA's local productivity workspace for private notes, PDF reading and creation, PowerPoint creation, user-selected file access, safe screen reading, and explicit private screen capture.",
             commandType = AppCommand.OPEN_PRODUCTIVITY_TOOLS,
@@ -537,6 +542,7 @@ object ToolRegistry {
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
+            "capture_screen_for_ai" -> AppCommand(AppCommand.CAPTURE_SCREEN_FOR_AI),
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "automate_app_screen" -> AppCommand(
