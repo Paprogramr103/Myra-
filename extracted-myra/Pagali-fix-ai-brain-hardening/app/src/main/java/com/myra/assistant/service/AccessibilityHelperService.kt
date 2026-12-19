@@ -570,13 +570,28 @@ class AccessibilityHelperService : AccessibilityService() {
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 22 || !node.isVisibleToUser || !node.isEnabled) return
             val text = norm(node.text).ifBlank { norm(node.contentDescription) }
-            if (node.isClickable && text == wanted) matches += node
+            if (text == wanted) {
+                var clickable: AccessibilityNodeInfo? = node
+                var parentDepth = 0
+                while (clickable != null && parentDepth < 6 && !clickable.isClickable) {
+                    clickable = clickable.parent
+                    parentDepth++
+                }
+                if (clickable != null && clickable.isVisibleToUser && clickable.isEnabled) matches += clickable
+            }
             for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
         }
         visit(root, 0)
         if (rootInActiveWindow?.packageName?.toString() != foreground) return false
-        if (matches.size != 1) return focusUniqueVisibleEditableField(query)
-        return matches.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val uniqueMatches = matches.distinctBy { node ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            node.viewIdResourceName.orEmpty() + ":" + bounds.toShortString()
+        }
+        if (uniqueMatches.size != 1) return focusUniqueVisibleEditableField(query)
+        val clicked = uniqueMatches.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (clicked) recordMacroStep("click_text", query)
+        return clicked
     }
 
     /** Toggle one uniquely labelled switch and return the observed resulting state. */
