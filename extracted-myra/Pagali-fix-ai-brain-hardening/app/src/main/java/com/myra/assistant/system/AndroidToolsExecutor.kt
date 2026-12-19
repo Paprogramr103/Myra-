@@ -1131,9 +1131,18 @@ class AndroidToolsExecutor(
                     return ToolExecutionResult(false, "toggle के लिए exact switch label और enabled=true/false दोनों जरूरी हैं।")
                 }
                 val desired = enabledRaw == "true"
-                val actual = withContext(Dispatchers.Main) { service.setUniqueVisibleAppToggle(label, desired) }
-                if (actual == desired) ToolExecutionResult(true, "ऐप का '$label' switch " + if (desired) "ON" else "OFF" + " verify हो गया।")
-                else ToolExecutionResult(false, "इस ऐप में '$label' नाम का एक unique switch नहीं मिला या उसकी नई स्थिति verify नहीं हुई। कोई अनुमानित क्लिक नहीं किया गया।")
+                val actionAccepted = withContext(Dispatchers.Main) { service.setUniqueVisibleAppToggle(label, desired) }
+                if (actionAccepted == null) {
+                    return ToolExecutionResult(false, "इस ऐप में '$label' नाम का एक unique switch नहीं मिला। कोई क्लिक नहीं किया गया।")
+                }
+                var verified: Boolean? = null
+                for (attempt in 0 until 10) {
+                    verified = withContext(Dispatchers.Main) { service.readUniqueVisibleAppToggle(label) }
+                    if (verified == desired) break
+                    delay(300L)
+                }
+                if (verified == desired) ToolExecutionResult(true, "ऐप का '$label' switch " + if (desired) "ON" else "OFF" + " दोबारा पढ़कर verify हो गया।")
+                else ToolExecutionResult(false, "इस ऐप में '$label' switch की नई स्थिति verify नहीं हुई। MYRA ने दोबारा क्लिक नहीं किया।")
             }
             "type" -> {
                 if (text.isBlank()) return ToolExecutionResult(false, "सर्च या फ़ील्ड में डालने के लिए टेक्स्ट नहीं मिला।")
