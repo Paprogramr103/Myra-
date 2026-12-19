@@ -210,7 +210,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "analyze_current_screen",
-            description = "Capture the current visible display using Android Accessibility screenshot API and run on-device Hindi/English OCR. Explain only text actually recognized; this is not object or hidden-content recognition. Ask user to enable MYRA Accessibility if unavailable.",
+            description = "For an explicit user request, capture the current visible display in memory and send it to the connected Gemini Live vision model for Hindi visual understanding of visible UI, objects, icons and scenes. Do not claim hidden-content recognition; never repeat OTP, PIN, CVV, password or banking secrets. Requires MYRA Accessibility and Gemini Live connection. The image is not saved by MYRA.",
             commandType = AppCommand.ANALYZE_SCREEN,
         ),
         ToolDefinition(
