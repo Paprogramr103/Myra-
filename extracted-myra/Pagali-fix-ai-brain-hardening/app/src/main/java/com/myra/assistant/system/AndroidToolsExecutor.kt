@@ -130,6 +130,11 @@ class AndroidToolsExecutor(
                     )
                 }
             }
+            AppCommand.READ_SCREEN_TEXT -> {
+                val screenText = AccessibilityHelperService.instance?.readVisibleScreenText()
+                    ?: "Screen Reader के लिए MYRA Accessibility permission चालू करें और target app सामने खोलें।"
+                ToolExecutionResult(true, screenText)
+            }
             AppCommand.DEVICE_STATUS -> {
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
