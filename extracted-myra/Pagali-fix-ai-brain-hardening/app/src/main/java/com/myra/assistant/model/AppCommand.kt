@@ -8,6 +8,7 @@ data class AppCommand(
         const val OPEN_APP = "OPEN_APP"
         const val YOUTUBE_SEARCH_PLAY = "YOUTUBE_SEARCH_PLAY"
         const val SPOTIFY_SEARCH = "SPOTIFY_SEARCH"
+        const val SPOTIFY_CONTROL = "SPOTIFY_CONTROL"
         const val CLOSE_APP = "CLOSE_APP"
         const val GO_BACK = "GO_BACK"
         const val CLICK_TEXT = "CLICK_TEXT"
