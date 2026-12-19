@@ -64,6 +64,18 @@ class AccessibilityHelperService : AccessibilityService() {
         captureScreenToPrivateCache { fileName ->
             if (fileName == null) { onComplete(null); return@captureScreenToPrivateCache }
             val file = java.io.File(cacheDir, fileName)
+            val currentPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
+            val currentSummary = if (currentPackage == foreground && !isFinancialOrPaymentPackage(currentPackage)) {
+                inspectForegroundAppScreen()
+            } else null
+            if (currentPackage != foreground || currentSummary.isNullOrBlank() ||
+                currentSummary.contains("संवेदनशील लॉगिन/प्रमाणीकरण") ||
+                currentSummary.contains("बैंकिंग/भुगतान ऐप")
+            ) {
+                runCatching { file.delete() }
+                onComplete(null)
+                return@captureScreenToPrivateCache
+            }
             val jpeg = runCatching {
                 val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching null
                 try {
