@@ -524,8 +524,8 @@ class AndroidToolsExecutor(
 
                 var selected = false
                 // Wait for YouTube's search cards to finish rendering on mobile.
-                for (attempt in 0 until 36) {
-                    delay(700L)
+                for (attempt in 0 until 16) {
+                    delay(500L)
                     if (AccessibilityHelperService.instance?.tapMatchingYouTubeResult(query) == true) {
                         selected = true
                         break
@@ -542,8 +542,8 @@ class AndroidToolsExecutor(
                     // control (or detect that it is already playing), then require
                     // the player to expose a Pause control before reporting success.
                     var playControlHandled = false
-                    for (attempt in 0 until 24) {
-                        delay(650L)
+                    for (attempt in 0 until 12) {
+                        delay(450L)
                         if (AccessibilityHelperService.instance?.startYouTubePlaybackIfPaused() == true) {
                             playControlHandled = true
                             break
@@ -551,8 +551,8 @@ class AndroidToolsExecutor(
                     }
                     var playbackVerified = false
                     if (playControlHandled) {
-                        for (attempt in 0 until 12) {
-                            delay(500L)
+                        for (attempt in 0 until 8) {
+                            delay(400L)
                             if (AccessibilityHelperService.instance?.isYouTubePlaybackActive() == true) {
                                 playbackVerified = true
                                 break
