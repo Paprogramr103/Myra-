@@ -133,7 +133,7 @@ class AndroidToolsExecutor(
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
                     success = true,
-                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, Time ${status.timeLabel}.",
+                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, ${telemetry.readCpuAndStorageStatus()}, Time ${status.timeLabel}.",
                 )
             }
             AppCommand.SEND_TO_PC -> {
