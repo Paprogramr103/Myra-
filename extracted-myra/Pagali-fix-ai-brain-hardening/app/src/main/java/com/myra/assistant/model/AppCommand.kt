@@ -56,6 +56,7 @@ data class AppCommand(
         const val SET_ALARM = "SET_ALARM"
         const val SET_TIMER = "SET_TIMER"
         const val COPY_TO_CLIPBOARD = "COPY_TO_CLIPBOARD"
+        const val CAPTURE_SCREEN_FOR_AI = "CAPTURE_SCREEN_FOR_AI"
         const val OPEN_PRODUCTIVITY_TOOLS = "OPEN_PRODUCTIVITY_TOOLS"
         const val OPEN_GPS_MONITOR = "OPEN_GPS_MONITOR"
         const val CREATE_MISSION = "CREATE_MISSION"
