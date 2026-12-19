@@ -437,9 +437,9 @@ class GeminiLiveClient(
         ws.send(payload.toString())
     }
 
-    fun sendImageWithPrompt(jpegBytes: ByteArray, prompt: String): Boolean {
+    fun sendImageWithPrompt(jpegBytes: ByteArray, prompt: String, allowPendingToolCalls: Boolean = false): Boolean {
         val ws = webSocket ?: return false
-        if (!isSetupComplete.get() || pendingToolCalls.isNotEmpty()) return false
+        if (!isSetupComplete.get() || (pendingToolCalls.isNotEmpty() && !allowPendingToolCalls)) return false
         if (jpegBytes.isEmpty() || jpegBytes.size > MAX_IMAGE_BYTES || prompt.isBlank()) return false
 
         val videoPayload = JSONObject().put(
