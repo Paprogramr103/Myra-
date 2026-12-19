@@ -197,6 +197,11 @@ object ToolRegistry {
             commandType = AppCommand.READ_SCREEN_TEXT,
         ),
         ToolDefinition(
+            name = "analyze_current_screen",
+            description = "Inspect text currently exposed on the foreground screen through MYRA Accessibility Service. Return the visible text for the assistant to explain or summarize. Never infer pixels, images, hidden fields, passwords, or content that Accessibility does not expose; ask the user to enable Accessibility if unavailable.",
+            commandType = AppCommand.READ_SCREEN_TEXT,
+        ),
+        ToolDefinition(
             name = "get_device_status",
             description = "Get battery percentage and charging state, RAM usage, CPU core count and architecture, app-visible internal storage usage, and current time. Do not claim a CPU utilization percentage; Android does not expose a reliable universal value to ordinary apps.",
             commandType = AppCommand.DEVICE_STATUS,
