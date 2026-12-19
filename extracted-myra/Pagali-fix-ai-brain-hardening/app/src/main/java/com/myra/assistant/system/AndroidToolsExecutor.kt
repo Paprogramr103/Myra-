@@ -10,7 +10,6 @@ import android.hardware.camera2.CameraManager
 import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -26,6 +25,7 @@ import com.myra.assistant.data.preferences.SecureSettingsRepository
 import com.myra.assistant.data.repository.MyraRepository
 import com.myra.assistant.model.AppCommand
 import com.myra.assistant.service.AccessibilityHelperService
+import com.myra.assistant.service.MyraNotificationListenerService
 import com.myra.assistant.service.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -229,22 +229,17 @@ class AndroidToolsExecutor(
         }
     }
     private suspend fun controlSpotify(rawAction: String): ToolExecutionResult {
-        val keyCode = when (rawAction.trim().lowercase()) {
-            "play_pause", "play", "pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-            "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
-            "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
-            else -> return ToolExecutionResult(false, "Spotify action play_pause, next या previous होनी चाहिए।")
+        val normalized = rawAction.trim().lowercase()
+        if (normalized !in setOf("play_pause", "play", "pause", "next", "previous")) {
+            return ToolExecutionResult(false, "Spotify action play_pause, play, pause, next या previous होनी चाहिए।")
         }
-        return withContext(Dispatchers.Main) {
-            runCatching {
-                val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                val down = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode)
-                val up = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode)
-                manager.dispatchMediaKeyEvent(down)
-                manager.dispatchMediaKeyEvent(up)
-                ToolExecutionResult(true, "Android को media control भेजा गया ($rawAction)। Active player इसे स्वीकार करे तभी playback बदलेगा; Spotify में स्थिति जाँचें।")
-            }.getOrElse { ToolExecutionResult(false, "Media control नहीं भेज पाए: ${it.message}") }
-        }
+        val listener = MyraNotificationListenerService.instance
+            ?: return ToolExecutionResult(false, "Spotify को सीधे नियंत्रित करने के लिए Android Settings में MYRA का Notification Access चालू करें।")
+        val response = listener.controlSpotifyPlayback(normalized)
+        val success = !response.startsWith("Spotify session नहीं मिली") &&
+            !response.contains("उपलब्ध नहीं कराती") &&
+            !response.startsWith("अमान्य")
+        return ToolExecutionResult(success, response)
     }
 
     private suspend fun searchYouTube(rawQuery: String): ToolExecutionResult {
