@@ -14,6 +14,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,17 +98,26 @@ class DocumentToolsActivity : Activity() {
     private fun runOcr(uri: Uri?) {
         if (uri == null) { finish(); return }
         try {
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            recognizer.process(InputImage.fromFilePath(this, uri))
-                .addOnSuccessListener { result ->
+            val image = InputImage.fromFilePath(this, uri)
+            val latinRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val devanagariRecognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+            latinRecognizer.process(image)
+                .continueWithTask { latinTask ->
+                    val latinText = if (latinTask.isSuccessful) latinTask.result.text else ""
+                    devanagariRecognizer.process(image).continueWith { devanagariTask ->
+                        val hindiText = if (devanagariTask.isSuccessful) devanagariTask.result.text else ""
+                        listOf(latinText, hindiText).filter { it.isNotBlank() }.distinct().joinToString("\\n\\n")
+                    }
+                }
+                .addOnSuccessListener { recognized ->
                     AlertDialog.Builder(this).setTitle("MYRA Image to Text")
-                        .setMessage(result.text.ifBlank { "इस image में पढ़ने योग्य text नहीं मिला।" })
+                        .setMessage(recognized.ifBlank { "इस image में पढ़ने योग्य text नहीं मिला।" })
                         .setPositiveButton("ठीक है") { _, _ -> finish() }
                         .setOnCancelListener { finish() }
                         .show()
                 }
                 .addOnFailureListener { toast("OCR असफल: ${it.message}"); finish() }
-                .addOnCompleteListener { recognizer.close() }
+                .addOnCompleteListener { latinRecognizer.close(); devanagariRecognizer.close() }
         } catch (e: Exception) { toast("Image पढ़ी नहीं जा सकी: ${e.message}"); finish() }
     }
 
