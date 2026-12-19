@@ -196,7 +196,7 @@ object ToolRegistry {
 
         ToolDefinition(name = "convert_image_to_pdf", description = "Let the user select one or more images and combine them into a PDF saved in Downloads.", commandType = AppCommand.IMAGE_TO_PDF),
         ToolDefinition(name = "extract_text_from_image", description = "Open the image picker and run on-device ML Kit OCR on the image selected by the user.", commandType = AppCommand.IMAGE_TO_TEXT),
-        ToolDefinition(name = "find_file", description = "Open Android's system file picker so the user can locate a file; MYRA does not silently scan private folders.", commandType = AppCommand.FIND_FILE),
+        ToolDefinition(name = "find_file", description = "Ask the user to select a folder using Android Storage Access Framework, then search only inside that selected folder for the requested file name. Never scan outside the selected folder.", commandType = AppCommand.FIND_FILE, parameters = mapOf("query" to ("STRING" to "File or folder name to find inside the folder selected by the user")), requiredParams = listOf("query")),
         ToolDefinition(name = "open_file", description = "Ask the user to select a file, then hand its URI to an installed Android viewer.", commandType = AppCommand.OPEN_FILE),
         ToolDefinition(
             name = "take_screen_shot",
@@ -322,7 +322,7 @@ object ToolRegistry {
         return when (functionName) {
             "convert_image_to_pdf" -> AppCommand(AppCommand.IMAGE_TO_PDF)
             "extract_text_from_image" -> AppCommand(AppCommand.IMAGE_TO_TEXT)
-            "find_file" -> AppCommand(AppCommand.FIND_FILE)
+            "find_file" -> AppCommand(AppCommand.FIND_FILE, mapOf("query" to args.getString("query")) )
             "open_file" -> AppCommand(AppCommand.OPEN_FILE)
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
             "search_spotify" -> AppCommand(AppCommand.SPOTIFY_SEARCH, mapOf("query" to args.getString("query")))
