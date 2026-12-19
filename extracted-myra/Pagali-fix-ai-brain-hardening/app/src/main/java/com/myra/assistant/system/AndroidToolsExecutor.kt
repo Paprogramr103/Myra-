@@ -419,8 +419,19 @@ class AndroidToolsExecutor(
                 if (!accessibility.openWhatsAppOverflowMenu()) return ToolExecutionResult(false, "WhatsApp chat options menu नहीं मिला; कोई बदलाव नहीं किया गया।")
                 delay(350L)
                 val changed = accessibility.clickVisibleWhatsAppMenuAction(action)
+                if (!changed) return ToolExecutionResult(false, "इस screen पर $action विकल्प उपलब्ध नहीं था; कोई बदलाव नहीं किया गया।")
+                delay(450L)
+                val menuReopened = accessibility.openWhatsAppOverflowMenu()
+                if (!menuReopened) return ToolExecutionResult(false, "$action चुना गया, लेकिन WhatsApp menu दोबारा खोलकर नई स्थिति verify नहीं हो सकी।")
+                delay(250L)
+                val oppositeAction = if (action == "mute") "unmute" else "mute"
+                val verified = accessibility.isVisibleWhatsAppMenuAction(oppositeAction)
                 val label = if (action == "mute") "Mute" else "Unmute"
-                ToolExecutionResult(changed, if (changed) "$label विकल्प चुना गया। कृपया WhatsApp में status जाँचें।" else "इस screen पर $label विकल्प उपलब्ध/verify नहीं हुआ; कोई बदलाव नहीं किया गया।")
+                ToolExecutionResult(
+                    verified,
+                    if (verified) "$label स्थिति verify हुई; WhatsApp menu में $oppositeAction विकल्प दिखाई दिया।"
+                    else "$label चुना गया, लेकिन बदली हुई स्थिति verify नहीं हुई।",
+                )
             }
             else -> ToolExecutionResult(false, "Unsupported WhatsApp action.")
         }
