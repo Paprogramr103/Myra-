@@ -251,6 +251,13 @@ class AccessibilityHelperService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /** Requests Android's system screenshot action; Android controls capture and storage. */
+    fun takeScreenShotByUserRequest(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+        } else false
+    }
+
     /** Reads only text exposed by the currently active Accessibility window. */
     fun readVisibleScreenText(maxChars: Int = 5000): String {
         val root = rootInActiveWindow ?: return "No readable active screen. Open the target app and enable MYRA Accessibility permission."
