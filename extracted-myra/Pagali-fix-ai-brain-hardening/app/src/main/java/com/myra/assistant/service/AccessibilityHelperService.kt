@@ -1355,6 +1355,70 @@ class AccessibilityHelperService : AccessibilityService() {
     }
 
     /**
+     * Focuses one uniquely identifiable visible, non-password editable field.
+     * When label is empty, this is allowed only if exactly one safe editable
+     * field exists. This lets search boxes receive text without coordinate guessing.
+     */
+    fun focusUniqueVisibleEditableField(label: String = ""): Boolean {
+        val query = label.trim().lowercase(java.util.Locale.ROOT)
+        if (query.length > 100) return false
+        val root = rootInActiveWindow ?: return false
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName || isFinancialOrPaymentPackage(foreground)) return false
+        val sensitive = listOf(
+            Regex("""(?i)password|passcode|otp|verification|security code|upi pin|cvv|cvc|card number|account number|banking"""),
+            Regex("""(?i)पासवर्ड|पिन|ओटीपी|सत्यापन|सुरक्षा कोड|सीवीवी|बैंक खाता|यूपीआई"""),
+        )
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        var blockedScreen = false
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser || blockedScreen) return
+            if (!node.isEditable) {
+                val labels = listOfNotNull(
+                    node.text?.toString(), node.contentDescription?.toString(),
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) node.hintText?.toString() else null,
+                )
+                if (labels.any { value -> sensitive.any { it.containsMatchIn(value) } }) {
+                    blockedScreen = true
+                    return
+                }
+            }
+            if (node.isEditable && node.isVisibleToUser && node.isEnabled && !node.isPassword) {
+                val labels = listOfNotNull(
+                    node.text?.toString(), node.contentDescription?.toString(),
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) node.hintText?.toString() else null,
+                    node.viewIdResourceName,
+                ).map { it.trim().lowercase(java.util.Locale.ROOT) }
+                val matches = query.isBlank() || labels.any { it == query || it.contains(query) }
+                if (matches) candidates += node
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { visit(it, depth + 1) }
+            }
+        }
+        visit(root, 0)
+        if (blockedScreen || candidates.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return false
+        val field = candidates.single()
+        if (!field.refresh() || !field.isVisibleToUser || !field.isEnabled || !field.isEditable || field.isPassword) return false
+        val focused = field.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ||
+            (field.isFocused)
+        if (!focused && field.isClickable) field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val freshRoot = rootInActiveWindow ?: return false
+        if (freshRoot.packageName?.toString() != foreground) return false
+        return findFocusedEditableNode(freshRoot) != null
+    }
+
+    private fun findFocusedEditableNode(node: AccessibilityNodeInfo, depth: Int = 0): AccessibilityNodeInfo? {
+        if (depth > 24) return null
+        if (node.isVisibleToUser && node.isEnabled && node.isEditable && node.isFocused && !node.isPassword) return node
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            findFocusedEditableNode(child, depth + 1)?.let { return it }
+        }
+        return null
+    }
+
+    /**
      * Types only user-provided text into the currently focused, non-password field
      * of a non-financial app. It never reads or returns the field's existing value.
      */
@@ -1397,7 +1461,13 @@ class AccessibilityHelperService : AccessibilityService() {
             }
         }
         visit(root, 0)
-        if (blockedScreen || focused == null) return false
+        if (blockedScreen) return false
+        if (focused == null) {
+            if (!focusUniqueVisibleEditableField()) return false
+            val freshRoot = rootInActiveWindow ?: return false
+            if (freshRoot.packageName?.toString() != foreground) return false
+            focused = findFocusedEditableNode(freshRoot)
+        }
         val editable = focused ?: return false
         if (!editable.isVisibleToUser || !editable.isEnabled || !editable.isEditable || editable.isPassword) return false
         val fieldLabels = listOfNotNull(
