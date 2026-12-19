@@ -84,6 +84,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Myra">
 
+        <activity android:name=".system.DocumentToolsActivity" android:exported="false" />
+
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"
