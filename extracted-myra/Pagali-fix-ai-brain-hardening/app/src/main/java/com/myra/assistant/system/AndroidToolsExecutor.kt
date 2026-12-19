@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.location.Location
+import android.media.AudioManager
 import android.location.LocationManager
 import android.location.Geocoder
 import android.net.Uri
