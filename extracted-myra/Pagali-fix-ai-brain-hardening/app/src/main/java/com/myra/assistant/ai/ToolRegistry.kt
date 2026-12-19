@@ -542,7 +542,7 @@ object ToolRegistry {
             "navigate_maps" -> AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to args.getString("destination")))
             "get_current_location" -> AppCommand(AppCommand.GET_CURRENT_LOCATION)
             "open_gps_monitor" -> AppCommand(AppCommand.OPEN_GPS_MONITOR)
-            "capture_screen_for_ai" -> AppCommand(AppCommand.CAPTURE_SCREEN_FOR_AI),
+            "capture_screen_for_ai" -> AppCommand(AppCommand.CAPTURE_SCREEN_FOR_AI)
             "open_productivity_tools" -> AppCommand(AppCommand.OPEN_PRODUCTIVITY_TOOLS)
             "open_location_settings" -> AppCommand(AppCommand.OPEN_LOCATION_SETTINGS)
             "automate_app_screen" -> AppCommand(
