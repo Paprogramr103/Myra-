@@ -38,6 +38,7 @@ data class AppCommand(
         const val CREATIVE_STUDIO = "CREATIVE_STUDIO"
         const val DEVICE_STATUS = "DEVICE_STATUS"
         const val READ_SCREEN_TEXT = "READ_SCREEN_TEXT"
+        const val TAKE_SCREENSHOT = "TAKE_SCREENSHOT"
         const val SET_REMINDER = "SET_REMINDER"
         const val SEND_SOS_ALERT = "SEND_SOS_ALERT"
         const val SEND_TO_PC = "SEND_TO_PC"
