@@ -528,8 +528,40 @@ class AndroidToolsExecutor(
     }
 
     private suspend fun openApp(rawName: String): ToolExecutionResult {
-        val query = rawName.trim().lowercase()
-        if (query.isEmpty()) return ToolExecutionResult(false, "Which app should I open?")
+        val requested = rawName.trim().lowercase(Locale.ROOT)
+        if (requested.isEmpty()) return ToolExecutionResult(false, "Which app or website should I open?")
+
+        // Website requests must be routed as URLs, not mistaken for installed app names.
+        val websiteUrl = when {
+            requested == "wikipedia" || requested == "wiki" ||
+                requested == "wikipedia.org" || requested == "www.wikipedia.org" ->
+                "https://www.wikipedia.org/"
+            requested.startsWith("https://") || requested.startsWith("http://") ->
+                requested
+            else -> null
+        }
+        if (websiteUrl != null) {
+            return withContext(Dispatchers.Main) {
+                runCatching {
+                    val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(websiteUrl))
+                        .addCategory(Intent.CATEGORY_BROWSABLE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (viewIntent.resolveActivity(context.packageManager) == null) {
+                        ToolExecutionResult(false, "इस वेबसाइट को खोलने के लिए कोई browser उपलब्ध नहीं है।")
+                    } else {
+                        context.startActivity(viewIntent)
+                        ToolExecutionResult(true, "Browser में $websiteUrl खोल दिया।")
+                    }
+                }.getOrElse {
+                    ToolExecutionResult(false, "वेबसाइट नहीं खुल सकी: ${it.message}")
+                }
+            }
+        }
+
+        val query = when (requested) {
+            "crom", "gogle chrome", "google chrome", "chrome browser", "क्रोम", "गूगल क्रोम" -> "chrome"
+            else -> requested
+        }
 
         if (query == "settings" || query == "android settings") {
             return withContext(Dispatchers.Main) {
@@ -542,9 +574,10 @@ class AndroidToolsExecutor(
         }
 
         val pm = context.packageManager
-        val knownPkg = KNOWN_APP_PACKAGES.entries.firstOrNull { (k, _) ->
-            query == k || query.contains(k)
-        }?.value
+        val knownPkg = KNOWN_APP_PACKAGES[query] ?: KNOWN_APP_PACKAGES.entries
+            .filter { (key, _) -> query.contains(key) }
+            .maxByOrNull { (key, _) -> key.length }
+            ?.value
 
         if (knownPkg != null) {
             val launchIntent = pm.getLaunchIntentForPackage(knownPkg)
