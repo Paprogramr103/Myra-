@@ -187,6 +187,11 @@ object ToolRegistry {
             requiredParams = listOf("title", "delay_minutes"),
         ),
         ToolDefinition(
+            name = "read_current_screen",
+            description = "Read visible text from the currently foreground screen using MYRA Accessibility Service. Only read what Android exposes to Accessibility; never claim hidden content, and ask the user to enable Accessibility permission if unavailable.",
+            commandType = AppCommand.READ_SCREEN_TEXT,
+        ),
+        ToolDefinition(
             name = "get_device_status",
             description = "Get battery percentage and charging state, RAM usage, CPU core count and architecture, app-visible internal storage usage, and current time. Do not claim a CPU utilization percentage; Android does not expose a reliable universal value to ordinary apps.",
             commandType = AppCommand.DEVICE_STATUS,
