@@ -178,7 +178,11 @@ class AndroidToolsExecutor(
                 command.params["text"].orEmpty(),
                 command.params["direction"].orEmpty(),
             )
-            AppCommand.WEB_SEARCH -> webResearch.search(command.params["query"].orEmpty()).toToolExecutionResult()
+            AppCommand.WEB_SEARCH -> {
+                val query = command.params["query"].orEmpty()
+                if (command.params["open_in_chrome"] == "true") searchInChrome(query)
+                else webResearch.search(query).toToolExecutionResult()
+            }
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
             AppCommand.GET_LATEST_NEWS -> webResearch.news(command.params["topic"].orEmpty()).toToolExecutionResult()
@@ -450,6 +454,41 @@ class AndroidToolsExecutor(
 
     private fun WebResearchService.Result.toToolExecutionResult(): ToolExecutionResult =
         ToolExecutionResult(success = success, message = message)
+
+    private suspend fun searchInChrome(rawQuery: String): ToolExecutionResult {
+        val query = rawQuery.trim().take(240)
+        if (query.isBlank()) return ToolExecutionResult(false, "Chrome पर क्या सर्च करना है?")
+        val searchUrl = Uri.parse("https://www.google.com/search").buildUpon()
+            .appendQueryParameter("q", query).build()
+        val browserLaunch = withContext(Dispatchers.Main) {
+            runCatching {
+                val chromeIntent = Intent(Intent.ACTION_VIEW, searchUrl)
+                    .setPackage("com.android.chrome")
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (chromeIntent.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(chromeIntent)
+                    true
+                } else {
+                    val fallback = Intent(Intent.ACTION_VIEW, searchUrl)
+                        .addCategory(Intent.CATEGORY_BROWSABLE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (fallback.resolveActivity(context.packageManager) == null) false
+                    else { context.startActivity(fallback); true }
+                }
+            }.getOrDefault(false)
+        }
+        val research = webResearch.search(query)
+        return when {
+            browserLaunch && research.success ->
+                ToolExecutionResult(true, "Chrome में Google पर “$query” की खोज खोल दी।\n\n" + research.message)
+            browserLaunch ->
+                ToolExecutionResult(false, "Chrome में “$query” की खोज खोल दी, लेकिन MYRA को पढ़ने योग्य खोज परिणाम नहीं मिले। " + research.message)
+            research.success ->
+                ToolExecutionResult(true, "Chrome उपलब्ध नहीं हुआ; MYRA ने इंटरनेट पर “$query” खोजकर ये परिणाम पाए।\n\n" + research.message)
+            else -> ToolExecutionResult(false, "Chrome में खोज नहीं खुल सकी और MYRA को परिणाम भी नहीं मिले। " + research.message)
+        }
+    }
 
     private suspend fun searchYouTube(rawQuery: String): ToolExecutionResult {
         val query = rawQuery.trim()
