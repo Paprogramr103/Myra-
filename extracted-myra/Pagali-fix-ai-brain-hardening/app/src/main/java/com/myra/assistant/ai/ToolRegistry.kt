@@ -28,7 +28,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "open_app",
-            description = "Open an installed Android application by its name (e.g. YouTube, WhatsApp, Maps, Spotify).",
+            description = "Open an installed Android application by name, including common spoken aliases such as 'crom' for Chrome; also open a requested website such as Wikipedia in the user's available browser. For a website, pass its name or exact http/https URL. Do not claim a website opened unless Android resolves and launches a browser intent.",
             commandType = AppCommand.OPEN_APP,
             parameters = mapOf("app_name" to ("STRING" to "Name of the app to open")),
             requiredParams = listOf("app_name"),
