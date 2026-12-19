@@ -133,7 +133,7 @@ class AndroidToolsExecutor(
             }
             AppCommand.IMAGE_TO_PDF -> launchDocumentTool("IMAGE_TO_PDF")
             AppCommand.IMAGE_TO_TEXT -> launchDocumentTool("IMAGE_TO_TEXT")
-            AppCommand.FIND_FILE -> launchDocumentTool("FIND_FILE")
+            AppCommand.FIND_FILE -> launchDocumentTool("FIND_FILE", command.params["query"].orEmpty())
             AppCommand.OPEN_FILE -> launchDocumentTool("OPEN_FILE")
             AppCommand.TAKE_SCREENSHOT -> {
                 val service = AccessibilityHelperService.instance
@@ -170,10 +170,11 @@ class AndroidToolsExecutor(
     }
 
 
-    private suspend fun launchDocumentTool(action: String): ToolExecutionResult = withContext(Dispatchers.Main) {
+    private suspend fun launchDocumentTool(action: String, query: String = ""): ToolExecutionResult = withContext(Dispatchers.Main) {
         runCatching {
             val intent = Intent(context, DocumentToolsActivity::class.java)
                 .putExtra(DocumentToolsActivity.EXTRA_ACTION, action)
+                .putExtra(DocumentToolsActivity.EXTRA_QUERY, query)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             ToolExecutionResult(true, "Android file picker खोला जा रहा है: $action")
