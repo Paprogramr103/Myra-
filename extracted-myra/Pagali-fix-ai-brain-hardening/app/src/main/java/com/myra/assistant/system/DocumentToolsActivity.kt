@@ -96,10 +96,12 @@ class DocumentToolsActivity : Activity() {
                 .addOnSuccessListener { result ->
                     AlertDialog.Builder(this).setTitle("MYRA Image to Text")
                         .setMessage(result.text.ifBlank { "इस image में पढ़ने योग्य text नहीं मिला।" })
-                        .setPositiveButton("ठीक है", null).show()
+                        .setPositiveButton("ठीक है") { _, _ -> finish() }
+                        .setOnCancelListener { finish() }
+                        .show()
                 }
-                .addOnFailureListener { toast("OCR असफल: ${it.message}") }
-                .addOnCompleteListener { recognizer.close(); finish() }
+                .addOnFailureListener { toast("OCR असफल: ${it.message}"); finish() }
+                .addOnCompleteListener { recognizer.close() }
         } catch (e: Exception) { toast("Image पढ़ी नहीं जा सकी: ${e.message}"); finish() }
     }
 
