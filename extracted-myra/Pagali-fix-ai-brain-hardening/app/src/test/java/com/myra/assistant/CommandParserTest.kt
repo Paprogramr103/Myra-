@@ -37,7 +37,7 @@ class CommandParserTest {
     }
 
     @Test
-    fun \`parses general Chrome searches in Hindi Hinglish and English\`() {
+    fun `parses general Chrome searches in Hindi Hinglish and English`() {
         val hinglish = CommandParser.parse("Chrome par Taj Mahal search karo")
         assertEquals(AppCommand.WEB_SEARCH, hinglish?.type)
         assertEquals("Taj Mahal", hinglish?.params?.get("query"))
