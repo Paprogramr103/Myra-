@@ -2,6 +2,7 @@ package com.myra.assistant.service
 
 import android.app.Notification
 import android.content.ComponentName
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
@@ -34,7 +35,9 @@ class MyraNotificationListenerService : NotificationListenerService() {
      */
     fun controlSpotifyPlayback(action: String): String {
         val controller = runCatching {
-            getActiveSessions(ComponentName(this, MyraNotificationListenerService::class.java))
+            val manager = getSystemService(MediaSessionManager::class.java)
+                ?: return@runCatching null
+            manager.getActiveSessions(ComponentName(this, MyraNotificationListenerService::class.java))
                 .firstOrNull { it.packageName == SPOTIFY_PACKAGE }
         }.getOrNull() ?: return "Spotify session नहीं मिली। Spotify में कोई गाना चलाएँ और MYRA का Notification Access चालू रखें।"
 
