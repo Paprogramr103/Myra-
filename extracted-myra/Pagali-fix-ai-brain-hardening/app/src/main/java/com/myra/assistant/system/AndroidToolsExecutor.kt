@@ -130,6 +130,12 @@ class AndroidToolsExecutor(
                     )
                 }
             }
+            AppCommand.TAKE_SCREENSHOT -> {
+                val service = AccessibilityHelperService.instance
+                if (service == null) ToolExecutionResult(false, "Screenshot के लिए MYRA Accessibility permission चालू करें।")
+                else if (service.takeScreenShotByUserRequest()) ToolExecutionResult(true, "Android ने screenshot request स्वीकार की। Screenshot को Gallery में जाँचें।")
+                else ToolExecutionResult(false, "इस Android version या system policy ने screenshot request स्वीकार नहीं की।")
+            }
             AppCommand.READ_SCREEN_TEXT -> {
                 val screenText = AccessibilityHelperService.instance?.readVisibleScreenText()
                     ?: "Screen Reader के लिए MYRA Accessibility permission चालू करें और target app सामने खोलें।"
