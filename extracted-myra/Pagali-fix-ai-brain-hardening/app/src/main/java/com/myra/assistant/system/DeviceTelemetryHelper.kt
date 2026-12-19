@@ -9,6 +9,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -38,6 +40,13 @@ class DeviceTelemetryHelper(private val context: Context) {
         val availMb = memInfo.availMem / (1024L * 1024L)
         val usedMb = (totalMb - availMb).coerceAtLeast(0L)
 
+        val dataDirectory = Environment.getDataDirectory()
+        val storage = StatFs(dataDirectory.path)
+        val totalStorage = storage.totalBytes
+        val freeStorage = storage.availableBytes
+        val cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val cpuAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"
+
         val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
         return SystemStatus(
@@ -47,6 +56,10 @@ class DeviceTelemetryHelper(private val context: Context) {
             totalRamMb = totalMb,
             timeLabel = timeLabel,
             isTorchOn = isTorchOn,
+            cpuCoreCount = cpuCores,
+            cpuAbi = cpuAbi,
+            totalStorageBytes = totalStorage,
+            freeStorageBytes = freeStorage,
         )
     }
 
