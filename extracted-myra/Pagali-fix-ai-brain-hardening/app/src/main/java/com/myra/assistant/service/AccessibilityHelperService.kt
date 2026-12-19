@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 import com.myra.assistant.ai.WhatsAppSelectors
+import com.myra.assistant.security.OtpSanitizer
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -962,7 +963,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val filtered = lines.filterNot { value ->
             value in excluded || value.startsWith("You are now an admin", true)
         }
-        return filtered.takeLast(maxMessages.coerceIn(1, 10)).joinToString("\n").take(2400).ifBlank { null }
+        return filtered.takeLast(maxMessages.coerceIn(1, 10)).map(OtpSanitizer::redactIfSensitive).joinToString("\n").take(2400).ifBlank { null }
     }
 
     /** Opens the overflow menu only in the foreground WhatsApp app. */
