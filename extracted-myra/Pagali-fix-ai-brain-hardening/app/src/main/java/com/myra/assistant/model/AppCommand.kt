@@ -39,6 +39,7 @@ data class AppCommand(
         const val CREATIVE_STUDIO = "CREATIVE_STUDIO"
         const val DEVICE_STATUS = "DEVICE_STATUS"
         const val READ_SCREEN_TEXT = "READ_SCREEN_TEXT"
+        const val ANALYZE_SCREEN = "ANALYZE_SCREEN"
         const val TAKE_SCREENSHOT = "TAKE_SCREENSHOT"
         const val IMAGE_TO_PDF = "IMAGE_TO_PDF"
         const val IMAGE_TO_TEXT = "IMAGE_TO_TEXT"
