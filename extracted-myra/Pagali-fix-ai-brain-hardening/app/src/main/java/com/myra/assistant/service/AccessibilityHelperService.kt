@@ -365,7 +365,7 @@ class AccessibilityHelperService : AccessibilityService() {
                     val latinText = if (latinTask.isSuccessful) latinTask.result.text else ""
                     devanagari.process(input).continueWith { hindiTask ->
                         val hindiText = if (hindiTask.isSuccessful) hindiTask.result.text else ""
-                        listOf(latinText, hindiText).filter { it.isNotBlank() }.distinct().joinToString("\\n\\n")
+                        listOf(latinText, hindiText).filter { it.isNotBlank() }.distinct().joinToString("\n\n")
                     }
                 }.addOnCompleteListener(mainExecutor) { task ->
                     val text = if (task.isSuccessful) task.result else ""
