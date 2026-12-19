@@ -22,6 +22,21 @@ class CommandParserTest {
     }
 
     @Test
+    fun `parses common Chrome and Wikipedia open requests`() {
+        val chromeAlias = CommandParser.parse("crom kholo")
+        assertEquals(AppCommand.OPEN_APP, chromeAlias?.type)
+        assertEquals("crom", chromeAlias?.params?.get("app_name"))
+
+        val chromeEnglish = CommandParser.parse("open Google Chrome")
+        assertEquals(AppCommand.OPEN_APP, chromeEnglish?.type)
+        assertEquals("Google Chrome", chromeEnglish?.params?.get("app_name"))
+
+        val wikipediaHindi = CommandParser.parse("Wikipedia kholo")
+        assertEquals(AppCommand.OPEN_APP, wikipediaHindi?.type)
+        assertEquals("Wikipedia", wikipediaHindi?.params?.get("app_name"))
+    }
+
+    @Test
     fun `parses close app and navigation commands`() {
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("WhatsApp band karo")?.type)
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("close Instagram")?.type)
