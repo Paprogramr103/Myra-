@@ -722,6 +722,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun handleGeminiToolCall(callId: String, name: String, args: JSONObject) {
+        if (name == "capture_screen_for_ai") {
+            val error = ToolRegistry.validationError(name, args)
+            val command = if (error == null) ToolRegistry.toAppCommand(name, args) else null
+            if (command == null) {
+                geminiLive?.sendToolResponse(callId, name, JSONObject().put("success", false).put("error", error ?: "Invalid screen capture request."))
+                return
+            }
+            viewModelScope.launch {
+                val serviceAvailable = com.myra.assistant.service.AccessibilityHelperService.isEnabled(app) &&
+                    com.myra.assistant.service.AccessibilityHelperService.instance != null
+                if (!serviceAvailable) {
+                    geminiLive?.sendToolResponse(callId, name, JSONObject().put("success", false).put("error", "MYRA Accessibility Service चालू और connected होना जरूरी है।"))
+                    return@launch
+                }
+                val jpeg = kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { continuation ->
+                    com.myra.assistant.service.AccessibilityHelperService.captureCurrentScreenJpegForAi { bytes ->
+                        if (continuation.isActive) continuation.resumeWith(Result.success(bytes))
+                    }
+                }
+                if (jpeg == null) {
+                    geminiLive?.sendToolResponse(callId, name, JSONObject().put("success", false).put("error", "स्क्रीन कैप्चर नहीं हुआ। संवेदनशील स्क्रीन, Android restriction या permission कारण हो सकता है।"))
+                    return@launch
+                }
+                val sent = geminiLive?.sendImageWithPrompt(
+                    jpeg,
+                    "यह उपयोगकर्ता द्वारा स्पष्ट रूप से माँगा गया वर्तमान स्क्रीनशॉट है। स्क्रीन पर दिख रही सामान्य सामग्री, ऐप और उपलब्ध विकल्पों को समझाइए। किसी OTP, PIN, पासवर्ड, बैंकिंग/भुगतान या अन्य गोपनीय जानकारी के अंक/पाठ को कभी न दोहराएँ; ऐसी सामग्री दिखे तो केवल संवेदनशील जानकारी होने की चेतावनी दें। केवल स्पष्ट रूप से दिखाई देने वाली चीज़ों का वर्णन करें।",
+                    allowPendingToolCalls = true,
+                ) == true
+                geminiLive?.sendToolResponse(
+                    callId,
+                    name,
+                    JSONObject().put("success", sent).put(
+                        if (sent) "message" else "error",
+                        if (sent) "स्क्रीनशॉट Gemini Live vision को भेज दिया गया है; अब दृश्य का विश्लेषण करें।"
+                        else "स्क्रीनशॉट लिया गया, लेकिन Gemini Live को भेजा नहीं जा सका। कनेक्शन जाँचें और दोबारा अनुरोध करें।",
+                    ),
+                )
+                jpeg.fill(0)
+            }
+            return
+        }
         if (name == "search_myra_history") {
             val request = ChatHistoryToolRegistry.validate(args)
             if (request == null) {
