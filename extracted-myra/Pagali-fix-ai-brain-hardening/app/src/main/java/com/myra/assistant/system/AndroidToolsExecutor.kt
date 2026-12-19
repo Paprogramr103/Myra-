@@ -1203,11 +1203,11 @@ class AndroidToolsExecutor(
         // accessibility tree. Wait for the exact switch instead of using one
         // fixed delay and accidentally acting on a stale/empty window.
         var current: Boolean? = null
-        repeat(10) {
+        for (attempt in 0 until 10) {
             current = withContext(Dispatchers.Main) {
                 AccessibilityHelperService.instance?.readVisibleSystemToggle(spec.second)
             }
-            if (current != null) return@repeat
+            if (current != null) break
             delay(350L)
         }
         if (current == null) {
@@ -1231,11 +1231,11 @@ class AndroidToolsExecutor(
         // Verify by reading the switch state again. Allow the Settings UI to
         // refresh, but never issue a second click if the first result is unclear.
         var verified: Boolean? = null
-        repeat(10) {
+        for (attempt in 0 until 10) {
             verified = withContext(Dispatchers.Main) {
                 AccessibilityHelperService.instance?.readVisibleSystemToggle(spec.second)
             }
-            if (verified == enabled) return@repeat
+            if (verified == enabled) break
             delay(300L)
         }
         return if (verified == enabled) {
