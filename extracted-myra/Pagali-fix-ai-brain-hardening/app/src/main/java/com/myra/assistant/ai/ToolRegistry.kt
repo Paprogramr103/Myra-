@@ -295,7 +295,7 @@ object ToolRegistry {
         }
 
         when (functionName) {
-            "control_spotify_playback" -> if (args.optString("action").lowercase() !in setOf("play_pause", "play", "pause", "next", "previous")) return "Action must be play_pause, next, or previous."
+            "control_spotify_playback" -> if (args.optString("action").lowercase() !in setOf("play_pause", "play", "pause", "next", "previous")) return "Action must be play_pause, play, pause, next, or previous."
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
             }
