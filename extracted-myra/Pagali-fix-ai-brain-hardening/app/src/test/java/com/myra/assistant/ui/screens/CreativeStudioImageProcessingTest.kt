@@ -24,7 +24,8 @@ class CreativeStudioImageProcessingTest {
         assertNotSame(background, result)
         assertEquals(600, result.width)
         assertEquals(750, result.height)
-        assertTrue(result.getPixel(300, 300) != background.getPixel(300, 300))
+        // Sample the translucent panel away from the centered text so glyph rendering does not affect this assertion.
+        assertTrue(result.getPixel(50, 300) != background.getPixel(50, 300))
 
         result.recycle()
         background.recycle()
