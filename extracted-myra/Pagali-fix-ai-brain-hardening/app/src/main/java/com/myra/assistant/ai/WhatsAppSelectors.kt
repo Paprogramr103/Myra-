@@ -67,9 +67,17 @@ object WhatsAppSelectors {
                 else -> Int.MAX_VALUE
             }
         }
-        return current.map { it to rank(it) }.filter { it.second != Int.MAX_VALUE }
-            .sortedWith(compareBy<Pair<WhatsAppUiElement, Int>> { it.second }.thenBy { it.first.depth }.thenBy { it.first.index })
-            .firstOrNull()?.first
+        // Never pick the first item from an ambiguous accessibility tree.
+        // Only a single best-ranked, exact match is actionable.
+        val ranked = current.map { it to rank(it) }
+            .filter { it.second != Int.MAX_VALUE }
+            .sortedWith(compareBy<Pair<WhatsAppUiElement, Int>> { it.second }
+                .thenBy { it.first.depth }
+                .thenBy { it.first.index })
+        val best = ranked.firstOrNull() ?: return null
+        val equallyRanked = ranked.takeWhile { it.second == best.second }
+        if (equallyRanked.size != 1) return null
+        return best.first
     }
 
     fun isSensitiveGate(elements: List<WhatsAppUiElement>): Boolean = elements.any { e ->
