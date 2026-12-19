@@ -28,9 +28,9 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "control_spotify_playback",
-            description = "Send a standard Android media-session key to the active player for play_pause, next, or previous. This may control whichever app currently owns the media session; never claim Spotify playback changed until the user verifies it.",
+            description = "Control only the active Spotify media session (package com.spotify.music) through Android NotificationListenerService for play_pause, play, pause, next, or previous. Requires MYRA Notification Access and an active Spotify session. Never control another app's media session; report clearly if Spotify is not active or the requested action is unsupported.",
             commandType = AppCommand.SPOTIFY_CONTROL,
-            parameters = mapOf("action" to ("STRING" to "play_pause, next, or previous")),
+            parameters = mapOf("action" to ("STRING" to "play_pause, play, pause, next, or previous")),
             requiredParams = listOf("action"),
         ),
         ToolDefinition(
