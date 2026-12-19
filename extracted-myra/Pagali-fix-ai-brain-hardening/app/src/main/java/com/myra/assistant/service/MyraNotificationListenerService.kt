@@ -1,6 +1,8 @@
 package com.myra.assistant.service
 
 import android.app.Notification
+import android.content.ComponentName
+import android.media.session.PlaybackState
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -24,6 +26,57 @@ import java.util.UUID
 class MyraNotificationListenerService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Controls only Spotify's own active media session. Requires the user to
+     * enable MYRA Notification Access in Android settings. Returns null when
+     * Spotify has no active session or the requested action is unsupported.
+     */
+    fun controlSpotifyPlayback(action: String): String {
+        val controller = runCatching {
+            getActiveSessions(ComponentName(this, MyraNotificationListenerService::class.java))
+                .firstOrNull { it.packageName == SPOTIFY_PACKAGE }
+        }.getOrNull() ?: return "Spotify session नहीं मिली। Spotify में कोई गाना चलाएँ और MYRA का Notification Access चालू रखें।"
+
+        val state = controller.playbackState
+        val supported = state?.actions ?: 0L
+        val normalized = action.trim().lowercase()
+        val result = when (normalized) {
+            "play" -> {
+                if (supported and PlaybackState.ACTION_PLAY == 0L) return "Spotify session Play action उपलब्ध नहीं कराती।"
+                controller.transportControls.play()
+                "Spotify को Play command भेजी गई।"
+            }
+            "pause" -> {
+                if (supported and PlaybackState.ACTION_PAUSE == 0L) return "Spotify session Pause action उपलब्ध नहीं कराती।"
+                controller.transportControls.pause()
+                "Spotify को Pause command भेजी गई।"
+            }
+            "play_pause" -> {
+                if (state?.state == PlaybackState.STATE_PLAYING) {
+                    if (supported and PlaybackState.ACTION_PAUSE == 0L) return "Spotify session Pause action उपलब्ध नहीं कराती।"
+                    controller.transportControls.pause()
+                    "Spotify को Pause command भेजी गई।"
+                } else {
+                    if (supported and PlaybackState.ACTION_PLAY == 0L) return "Spotify session Play action उपलब्ध नहीं कराती।"
+                    controller.transportControls.play()
+                    "Spotify को Play command भेजी गई।"
+                }
+            }
+            "next" -> {
+                if (supported and PlaybackState.ACTION_SKIP_TO_NEXT == 0L) return "Spotify session Next-track action उपलब्ध नहीं कराती।"
+                controller.transportControls.skipToNext()
+                "Spotify को Next-track command भेजी गई।"
+            }
+            "previous" -> {
+                if (supported and PlaybackState.ACTION_SKIP_TO_PREVIOUS == 0L) return "Spotify session Previous-track action उपलब्ध नहीं कराती।"
+                controller.transportControls.skipToPrevious()
+                "Spotify को Previous-track command भेजी गई।"
+            }
+            else -> return "अमान्य Spotify action: $action"
+        }
+        return "$result Playback की पुष्टि Spotify से करें।"
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -90,6 +143,7 @@ class MyraNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val OTP_TTL_MS = 60_000L
+        private const val SPOTIFY_PACKAGE = "com.spotify.music"
 
         private val _isConnected = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
