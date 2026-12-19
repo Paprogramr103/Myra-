@@ -13,6 +13,16 @@ object CommandParser {
         if (text.isEmpty()) return null
         val lower = text.lowercase()
 
+        // Chrome-directed searches: search the full query, open Chrome, and return sourced results.
+        val chromeSearchPatterns = listOf(
+            Regex("""^(?:chrome|google chrome|crom|क्रोम)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:search|सर्च)\s+(?:karo|kar do|करो|कर दो)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:search|सर्च)\s+(.+?)\s+(?:on|in|par|pe)\s+(?:chrome|google chrome|crom|क्रोम)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:chrome|google chrome|crom|क्रोम)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:dhundo|ढूँढो|खोजो)$""", RegexOption.IGNORE_CASE),
+        )
+        chromeSearchPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
+            ?.takeIf { it.isNotBlank() && it.length <= 240 }
+            ?.let { return AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to it, "open_in_chrome" to "true")) }
+
         // 1. Prime Contacts
         if (lower.contains("close friend") || lower.contains("best friend") || lower.contains("first prime")) {
             return if (lower.contains("msg") || lower.contains("message")) {
