@@ -24,7 +24,7 @@ class CreativeStudioImageProcessingTest {
         assertNotSame(background, result)
         assertEquals(600, result.width)
         assertEquals(750, result.height)
-        assertTrue(result.getPixel(30, 30) != background.getPixel(30, 30))
+        assertTrue(result.getPixel(300, 300) != background.getPixel(300, 300))
 
         result.recycle()
         background.recycle()
