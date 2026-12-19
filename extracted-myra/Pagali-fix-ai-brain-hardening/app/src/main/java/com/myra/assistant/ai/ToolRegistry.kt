@@ -181,7 +181,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_device_status",
-            description = "Get battery percentage, RAM usage, and current time.",
+            description = "Get battery percentage and charging state, RAM usage, CPU core count and architecture, app-visible internal storage usage, and current time. Do not claim a CPU utilization percentage; Android does not expose a reliable universal value to ordinary apps.",
             commandType = AppCommand.DEVICE_STATUS,
         ),
         ToolDefinition(
