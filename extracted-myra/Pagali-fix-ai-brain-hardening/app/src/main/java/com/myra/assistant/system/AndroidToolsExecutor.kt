@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -175,15 +176,18 @@ class AndroidToolsExecutor(
     private suspend fun analyzeCurrentScreen(): ToolExecutionResult {
         val service = AccessibilityHelperService.instance
             ?: return ToolExecutionResult(false, "Screen Analysis के लिए MYRA Accessibility permission चालू करें।")
-        return withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine { continuation ->
-                service.analyzeVisibleScreen { result ->
-                    if (continuation.isActive) continuation.resume(
-                        ToolExecutionResult(true, "Visible screen OCR analysis (Hindi/English):\\n$result")
-                    )
+        val result = withTimeoutOrNull(15_000) {
+            withContext(Dispatchers.Main) {
+                suspendCancellableCoroutine { continuation ->
+                    service.analyzeVisibleScreen { analysis ->
+                        if (continuation.isActive) continuation.resume(
+                            ToolExecutionResult(true, "Visible screen OCR analysis (Hindi/English):\\n$analysis")
+                        )
+                    }
                 }
             }
         }
+        return result ?: ToolExecutionResult(false, "Screen analysis timed out. Keep the target screen open and try again.")
     }
 
     private suspend fun launchDocumentTool(action: String, query: String = ""): ToolExecutionResult = withContext(Dispatchers.Main) {
