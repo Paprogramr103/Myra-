@@ -57,6 +57,7 @@ class AndroidToolsExecutor(
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
             AppCommand.SPOTIFY_SEARCH -> searchSpotify(command.params["query"].orEmpty())
+            AppCommand.SPOTIFY_CONTROL -> controlSpotify(command.params["action"].orEmpty())
             AppCommand.CLOSE_APP -> closeCurrentApp()
             AppCommand.GO_BACK -> goBack()
             AppCommand.CLICK_TEXT -> clickText(command.params["text"].orEmpty())
@@ -206,6 +207,25 @@ class AndroidToolsExecutor(
             }
         }
     }
+    private suspend fun controlSpotify(rawAction: String): ToolExecutionResult {
+        val keyCode = when (rawAction.trim().lowercase()) {
+            "play_pause", "play", "pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> return ToolExecutionResult(false, "Spotify action play_pause, next या previous होनी चाहिए।")
+        }
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val down = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode)
+                val up = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode)
+                manager.dispatchMediaKeyEvent(down)
+                manager.dispatchMediaKeyEvent(up)
+                ToolExecutionResult(true, "Android को media control भेजा गया ($rawAction)। Active player इसे स्वीकार करे तभी playback बदलेगा; Spotify में स्थिति जाँचें।")
+            }.getOrElse { ToolExecutionResult(false, "Media control नहीं भेज पाए: ${it.message}") }
+        }
+    }
+
     private suspend fun searchYouTube(rawQuery: String): ToolExecutionResult {
         val query = rawQuery.trim()
         if (query.isBlank()) return ToolExecutionResult(false, "YouTube पर कौन-सा गाना चलाना है?")
