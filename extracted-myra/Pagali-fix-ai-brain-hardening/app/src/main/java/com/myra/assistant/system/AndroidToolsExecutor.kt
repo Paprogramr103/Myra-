@@ -510,9 +510,15 @@ class AndroidToolsExecutor(
                 }
 
                 if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
+                    val enabled = AccessibilityHelperService.isEnabled(context)
                     return@runCatching ToolExecutionResult(
                         false,
-                        "YouTube search खुल गया, लेकिन MYRA Accessibility सेवा सक्रिय नहीं है। गाना अपने-आप चुनकर चलाया नहीं गया। पहले Accessibility चालू करें, फिर दोबारा बोलें।",
+                        permissionBlockedMessage(
+                            feature = "YouTube में खोजे गए वीडियो को चुनकर Play करना",
+                            missing = if (enabled) "Accessibility service का active connection" else "MYRA Accessibility Service",
+                            settingsPath = "Settings → Accessibility → Downloaded apps/Installed apps → MYRA",
+                            reason = if (enabled) "Android setting ON दिख रही है, लेकिन MYRA service अभी active नहीं जुड़ी है।" else "Android ने MYRA को YouTube की visible screen पर action करने की अनुमति नहीं दी है।",
+                        ),
                     )
                 }
 
@@ -1083,10 +1089,26 @@ class AndroidToolsExecutor(
         direction: String,
     ): ToolExecutionResult {
         if (!AccessibilityHelperService.isEnabled(context)) {
-            return ToolExecutionResult(false, "पहले Android Settings → Accessibility में MYRA सेवा को अनुमति दें।")
+            return ToolExecutionResult(
+                false,
+                permissionBlockedMessage(
+                    feature = "दूसरे ऐप में बटन दबाना/टेक्स्ट डालना",
+                    missing = "MYRA Accessibility Service",
+                    settingsPath = "Settings → Accessibility → Downloaded apps/Installed apps → MYRA",
+                    reason = "Android ने अभी MYRA को दूसरी ऐप की स्क्रीन पढ़ने और उस पर user-directed action करने की अनुमति नहीं दी है।",
+                ),
+            )
         }
         val service = AccessibilityHelperService.instance
-            ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
+            ?: return ToolExecutionResult(
+                false,
+                permissionBlockedMessage(
+                    feature = "दूसरे ऐप का ऑटोमेशन",
+                    missing = "Accessibility service connection",
+                    settingsPath = "MYRA को बंद करके दोबारा खोलें; फिर Settings → Accessibility में MYRA service जाँचें",
+                    reason = "सेवा enabled दिख सकती है, लेकिन Android ने उसका active connection अभी उपलब्ध नहीं कराया।",
+                ),
+            )
         return when (action.trim().lowercase(Locale.ROOT)) {
             "inspect" -> {
                 val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
@@ -1238,10 +1260,34 @@ class AndroidToolsExecutor(
         val granted = checks.count { it.second }
         val details = checks.joinToString("\n") { (name, ok) -> "${if (ok) "✓" else "•"} $name: ${if (ok) "Granted/ON" else "Needs attention"}" }
         val missing = checks.filterNot { it.second }.map { it.first }
-        val nextStep = if (missing.isEmpty()) "जाँची गई सभी MYRA permissions/access ON हैं।"
-        else "बाकी access के लिए Android Settings → Apps → MYRA → Permissions या Special app access खोलें। Accessibility और Notification access अलग Settings पेजों में मिलते हैं। Android इन्हें आपकी पुष्टि के बिना चालू नहीं करने देता।"
-        return ToolExecutionResult(true, "MYRA permission check: $granted/${checks.size} available.\n$details\n$nextStep")
+        val nextStep = if (missing.isEmpty()) {
+            "जाँची गई सभी permissions/access ON हैं। ध्यान दें: यह जाँच अनुमति की स्थिति बताती है; हर ऐप के UI या हर action के सफल होने की गारंटी नहीं है।"
+        } else {
+            "कमी वाले access: ${missing.joinToString(", ")}.\n" +
+                "कहाँ सुधारें: Android Settings → Apps → MYRA → Permissions; Special app access में Overlay; Accessibility और Notification access अपने अलग Settings पेजों में। " +
+                "Android सुरक्षा के कारण इन विशेष अनुमतियों को MYRA आपकी जगह ON नहीं कर सकती; आपको स्वयं पुष्टि करनी होगी।"
+        }
+        return ToolExecutionResult(
+            true,
+            "MYRA permission check: $granted/${checks.size} available.\n$details\n$nextStep",
+        )
     }
+
+    /**
+     * Explains the exact Android access gate, why the requested feature stopped,
+     * and where the user can review it. Never claims MYRA can bypass Android security.
+     */
+    private fun permissionBlockedMessage(
+        feature: String,
+        missing: String,
+        settingsPath: String,
+        reason: String,
+    ): String = "मैं $feature पूरा नहीं कर पाई.\n" +
+        "रुकी हुई अनुमति/कनेक्शन: $missing.\n" +
+        "क्यों रुकी: $reason\n" +
+        "आप क्या करें: $settingsPath खोलकर MYRA की अनुमति जाँचें। " +
+        "Android यह अनुमति स्वयं चालू नहीं करने देता; आपकी पुष्टि जरूरी है। " +
+        "अनुमति देने के बाद MYRA से वही काम दोबारा करवाएँ।"
 
     private suspend fun openLocationSettings(): ToolExecutionResult {
         return withContext(Dispatchers.Main) {
