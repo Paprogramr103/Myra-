@@ -547,7 +547,8 @@ class AccessibilityHelperService : AccessibilityService() {
             for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
         }
         visit(root, 0)
-        if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return false
+        if (rootInActiveWindow?.packageName?.toString() != foreground) return false
+        if (matches.size != 1) return focusUniqueVisibleEditableField(query)
         return matches.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
