@@ -606,6 +606,32 @@ class AccessibilityHelperService : AccessibilityService() {
         return node.isChecked.takeIf { rootInActiveWindow?.packageName?.toString() == foreground }
     }
 
+    /** Read-only verification for one uniquely labelled app switch. */
+    fun readUniqueVisibleAppToggle(label: String): Boolean? {
+        val query = label.trim()
+        if (query.isBlank() || query.length > 100) return null
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName ||
+            foreground in setOf("com.android.settings", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")) return null
+        fun norm(s: CharSequence?) = s?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)?.replace(Regex("[^\\p{L}\\p{N}]"), "").orEmpty()
+        val wanted = norm(query)
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22 || !node.isVisibleToUser) return
+            val cls = node.className?.toString().orEmpty()
+            val toggle = node.isCheckable || cls.contains("Switch", true) || cls.contains("CompoundButton", true)
+            val parent = node.parent
+            val labels = listOf(norm(node.text), norm(node.contentDescription), norm(parent?.text), norm(parent?.contentDescription))
+            if (toggle && labels.any { it == wanted }) matches += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        if (matches.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return null
+        val node = matches.single()
+        if (!node.refresh() || !node.isVisibleToUser || !node.isEnabled || !node.isCheckable) return null
+        return node.isChecked.takeIf { rootInActiveWindow?.packageName?.toString() == foreground }
+    }
     fun clickOnText(query: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val matches = root.findAccessibilityNodeInfosByText(query)
