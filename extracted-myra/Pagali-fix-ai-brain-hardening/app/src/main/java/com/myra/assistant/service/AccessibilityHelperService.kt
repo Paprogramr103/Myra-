@@ -251,6 +251,24 @@ class AccessibilityHelperService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /** Reads only text exposed by the currently active Accessibility window. */
+    fun readVisibleScreenText(maxChars: Int = 5000): String {
+        val root = rootInActiveWindow ?: return "No readable active screen. Open the target app and enable MYRA Accessibility permission."
+        val parts = linkedSetOf<String>()
+        fun collect(node: AccessibilityNodeInfo) {
+            if (!node.isVisibleToUser || parts.sumOf { it.length } >= maxChars) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(parts::add)
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(parts::add)
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child)
+                if (parts.sumOf { it.length } >= maxChars) break
+            }
+        }
+        collect(root)
+        return parts.joinToString("\\n").take(maxChars).ifBlank { "The current screen exposes no readable text." }
+    }
+
     fun closeCurrentApp(): Boolean {
         return performGlobalAction(GLOBAL_ACTION_HOME)
     }
