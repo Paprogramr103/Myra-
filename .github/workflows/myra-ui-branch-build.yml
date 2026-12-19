@@ -1,6 +1,5 @@
 name: MYRA UI branch build
-# Final verification for productivity tools latest revision.
-# Build verification for native productivity and safe screen-access additions.
+# Build and verify the third-backup MYRA source; keep APK available for device testing.
 
 on:
   push:
@@ -47,7 +46,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Download and prepare offline Hindi wake-word model
+      - name: Download and prepare Hindi wake-word model
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
@@ -57,10 +56,9 @@ jobs:
           mkdir -p app/src/main/assets
           curl --fail --location --retry 4 --retry-all-errors "${MODEL_URL}" --output /tmp/myra-hindi-vosk.zip
           unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
-          test -d "app/src/main/assets/${MODEL_NAME}"
-          printf 'myra-hindi-vosk-0.22-v1\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
           test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
           test -s "app/src/main/assets/${MODEL_NAME}/conf/model.conf"
+          printf 'myra-hindi-vosk-0.22-v1\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
           rm -f /tmp/myra-hindi-vosk.zip
 
       - name: Prepare debug signing
@@ -77,11 +75,9 @@ jobs:
           set -euo pipefail
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest; then
-              exit 0
-            fi
+            if ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest; then exit 0; fi
             if [ "$attempt" -lt 3 ]; then
-              echo "Gradle test attempt $attempt failed; retrying after Maven Central cooldown."
+              echo "Gradle test attempt $attempt failed; retrying."
               sleep $((attempt * 30))
             fi
           done
@@ -90,9 +86,7 @@ jobs:
       - name: Run Android lint
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
+        run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
@@ -101,23 +95,32 @@ jobs:
           set -euo pipefail
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug; then
-              exit 0
-            fi
+            if ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug; then exit 0; fi
             if [ "$attempt" -lt 3 ]; then
-              echo "Gradle APK build attempt $attempt failed; retrying after dependency cooldown."
+              echo "Gradle APK build attempt $attempt failed; retrying."
               sleep $((attempt * 30))
             fi
           done
           exit 1
 
-      - name: Upload debug APK
+      - name: Generate APK checksum
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find . -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)"
+          test -n "$APK"
+          sha256sum "$APK" > myra-debug-apk.sha256
+
+      - name: Upload debug APK and checksum
         uses: actions/upload-artifact@v7
         with:
-          name: MYRA-ui-preview-debug-apk
-          path: extracted-myra/**/build/outputs/apk/debug/*.apk
+          name: MYRA-third-backup-debug-apk
+          path: |
+            extracted-myra/**/build/outputs/apk/debug/*.apk
+            extracted-myra/**/myra-debug-apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
       - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
@@ -128,7 +131,6 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          # Avoid extra adb settings writes immediately after a slow emulator boot.
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -partition-size 2048
