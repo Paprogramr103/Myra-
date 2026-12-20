@@ -1,13 +1,16 @@
 package com.myra.assistant.service
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.myra.assistant.ui.main.MainActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,7 +91,19 @@ object ReminderScheduler {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        // Android 13+ notification permission is runtime-controlled. A reminder
+        // remains safely consumed even when the user has disabled notifications.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        val notifications = NotificationManagerCompat.from(context)
+        if (!notifications.areNotificationsEnabled()) return
+        try {
+            notifications.notify(id, notification)
+        } catch (_: SecurityException) {
+            // Permission may be revoked between the check and notify().
+        }
     }
 
     private fun scheduleAlarm(context: Context, id: Int, at: Long) {
