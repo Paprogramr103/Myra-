@@ -115,16 +115,16 @@ object CommandParser {
 
         // 7. Maps Navigation
         Regex("""^(?:navigate|directions|route)\s+(?:to\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(text)?.let {
-            val dest = it.groupValues[1].trim()
+            val dest = it.groupValues.getOrNull(1)?.trim().orEmpty()
             if (dest.isNotEmpty()) return AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to dest))
         }
         Regex("""^(.+?)\s+(?:ka\s+rasta|directions|navigate)\s+(?:dikhao|batao|chalo)$""", RegexOption.IGNORE_CASE).find(text)?.let {
-            val dest = it.groupValues[1].trim()
+            val dest = it.groupValues.getOrNull(1)?.trim().orEmpty()
             if (dest.isNotEmpty()) return AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to dest))
         }
 
         Regex("""^(.+?)\s+का रास्ता\s+(?:दिखाओ|बताओ)$""").find(text)?.let {
-            val dest = it.groupValues[1].trim()
+            val dest = it.groupValues.getOrNull(1)?.trim().orEmpty()
             if (dest.isNotEmpty()) return AppCommand(AppCommand.NAVIGATE_MAPS, mapOf("destination" to dest))
         }
 
@@ -154,8 +154,8 @@ object CommandParser {
         )
         for (pattern in homeMovePatterns) {
             val match = pattern.find(text) ?: continue
-            val appName = match.groupValues[1].trim()
-            val place = match.groupValues[2].lowercase()
+            val appName = match.groupValues.getOrNull(1)?.trim().orEmpty()
+            val place = match.groupValues.getOrNull(2)?.lowercase().orEmpty()
             if (appName.isNotBlank()) {
                 val position = if (place == "top" || place.contains("upar") || place.contains("ऊपर")) "top" else "bottom"
                 return AppCommand(AppCommand.ORGANIZE_MYRA_HOME, mapOf("app_name" to appName, "position" to position))
@@ -184,7 +184,7 @@ object CommandParser {
 
         // 10. Open App
         Regex("""^(?:open|launch|start)\s+(.+)$""", RegexOption.IGNORE_CASE).find(text)?.let {
-            val appName = it.groupValues[1].trim()
+            val appName = it.groupValues.getOrNull(1)?.trim().orEmpty()
             if (appName.isNotEmpty() && !appName.equals("settings", true)) {
                 return AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to appName))
             } else if (appName.equals("settings", true)) {
@@ -192,7 +192,7 @@ object CommandParser {
             }
         }
         Regex("""^(.+?)\s+(?:kholo|open\s+karo|chalu\s+karo)$""", RegexOption.IGNORE_CASE).find(text)?.let {
-            val appName = it.groupValues[1].trim()
+            val appName = it.groupValues.getOrNull(1)?.trim().orEmpty()
             if (appName.isNotEmpty()) {
                 return AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to appName))
             }
@@ -227,8 +227,8 @@ object CommandParser {
                 Regex("""^whatsapp\s+(?:karo|message|msg)\s+(.+?)\s+ko\s+(.+)$""", RegexOption.IGNORE_CASE),
             )
             whatsappMessagePatterns.firstNotNullOfOrNull { it.find(text) }?.let { match ->
-                val target = match.groupValues[1].trim()
-                val message = match.groupValues[2].trim()
+                val target = match.groupValues.getOrNull(1)?.trim().orEmpty()
+                val message = match.groupValues.getOrNull(2)?.trim().orEmpty()
                 if (target.isNotBlank() && message.isNotBlank()) {
                     return AppCommand(AppCommand.WHATSAPP_MSG, mapOf("target" to target, "message" to message))
                 }
@@ -238,13 +238,13 @@ object CommandParser {
         // 11. SMS Draft
         Regex("""(?:sms|message|msg)\s+(?:bhejo|send(?:\s+to)?)\s+(.+?)\s+ko(?:\s+(.+))?$""", RegexOption.IGNORE_CASE)
             .find(text)?.let {
-                val target = it.groupValues[1].trim()
+                val target = it.groupValues.getOrNull(1)?.trim().orEmpty()
                 val msg = it.groupValues.getOrNull(2)?.trim().orEmpty()
                 if (target.isNotEmpty()) return AppCommand(AppCommand.SMS, mapOf("target" to target, "message" to msg))
             }
         Regex("""^(?:send\s+)?sms\s+(?:to\s+)?(.+?)(?:\s+saying\s+(.+))?$""", RegexOption.IGNORE_CASE)
             .find(text)?.let {
-                val target = it.groupValues[1].trim()
+                val target = it.groupValues.getOrNull(1)?.trim().orEmpty()
                 val msg = it.groupValues.getOrNull(2)?.trim().orEmpty()
                 if (target.isNotEmpty()) return AppCommand(AppCommand.SMS, mapOf("target" to target, "message" to msg))
             }
