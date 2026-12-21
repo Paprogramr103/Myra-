@@ -95,6 +95,24 @@ class CommandParserTest {
     }
 
     @Test
+    fun `parses MYRA Home app reorder commands in English Hinglish and Hindi`() {
+        val english = CommandParser.parse("move WhatsApp to the top of MYRA Home")
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, english?.type)
+        assertEquals("WhatsApp", english?.params?.get("app_name"))
+        assertEquals("top", english?.params?.get("position"))
+
+        val hinglish = CommandParser.parse("Spotify ko sabse niche rakho")
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, hinglish?.type)
+        assertEquals("Spotify", hinglish?.params?.get("app_name"))
+        assertEquals("bottom", hinglish?.params?.get("position"))
+
+        val hindi = CommandParser.parse("यूट्यूब को सबसे ऊपर रखो")
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, hindi?.type)
+        assertEquals("यूट्यूब", hindi?.params?.get("app_name"))
+        assertEquals("top", hindi?.params?.get("position"))
+    }
+
+    @Test
     fun `parses YouTube play requests before generic app launch`() {
         val hinglish = CommandParser.parse("Hey MYRA open YouTube play romantic songs")
         assertEquals(AppCommand.YOUTUBE_SEARCH_PLAY, hinglish?.type)
