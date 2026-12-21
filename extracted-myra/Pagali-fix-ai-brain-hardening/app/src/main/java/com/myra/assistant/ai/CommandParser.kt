@@ -146,11 +146,11 @@ object CommandParser {
 
         // MYRA Home Launcher app ordering (only changes MYRA's own launcher layout).
         val homeMovePatterns = listOf(
-            Regex("""^(?:move|put|place|reorder)\\s+(.+?)\\s+(?:to|at)\\s+(?:the\\s+)?(top|bottom)(?:\\s+of\\s+(?:myra\\s+)?home)?$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+ko\\s+(?:myra\\s+)?home\\s+(?:par\\s+)?(sabse\\s+upar|upar|sabse\\s+niche|neeche)\\s+(?:rakho|rakh\\s+do)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+ko\\s+(?:sabse\\s+upar|upar|sabse\\s+niche|neeche)\\s+(?:rakho|rakh\\s+do)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(.+?)\\s+को\\s+(?:मायरा\\s+)?होम(?:\\s+पर)?\\s+(सबसे\\s+ऊपर|ऊपर|सबसे\\s+नीचे|नीचे)\\s+(?:रखो|रख\\s+दो)$"""),
-            Regex("""^(.+?)\\s+को\\s+(सबसे\\s+ऊपर|ऊपर|सबसे\\s+नीचे|नीचे)\\s+(?:रखो|रख\\s+दो)$"""),
+            Regex("""^(?:move|put|place|reorder)\s+(.+?)\s+(?:to|at)\s+(?:the\s+)?(top|bottom)(?:\s+of\s+(?:myra\s+)?home)?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+ko\s+(?:myra\s+)?home\s+(?:par\s+)?(sabse\s+upar|upar|sabse\s+niche|neeche)\s+(?:rakho|rakh\s+do)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+ko\s+(?:sabse\s+upar|upar|sabse\s+niche|neeche)\s+(?:rakho|rakh\s+do)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+को\s+(?:मायरा\s+)?होम(?:\s+पर)?\s+(सबसे\s+ऊपर|ऊपर|सबसे\s+नीचे|नीचे)\s+(?:रखो|रख\s+दो)$"""),
+            Regex("""^(.+?)\s+को\s+(सबसे\s+ऊपर|ऊपर|सबसे\s+नीचे|नीचे)\s+(?:रखो|रख\s+दो)$"""),
         )
         for (pattern in homeMovePatterns) {
             val match = pattern.find(text) ?: continue
@@ -275,6 +275,6 @@ object CommandParser {
         keywords.forEach { kw ->
             cleaned = cleaned.replace(Regex("\\b$kw\\b", RegexOption.IGNORE_CASE), " ")
         }
-        return cleaned.trim().replace(Regex("\\s+"), " ")
+        return cleaned.trim().replace(Regex("\s+"), " ")
     }
 }
