@@ -356,6 +356,28 @@ fun CreativeStudioScreen(
             Text("AI Preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp))
             generatedDescription?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        status = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val wallpaperManager = android.app.WallpaperManager.getInstance(context)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                    wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    wallpaperManager.setBitmap(bitmap)
+                                }
+                                "Home screen wallpaper सफलतापूर्वक बदल दिया गया।"
+                            }.getOrElse { "Wallpaper नहीं बदल सका: ${it.message ?: "Android ने अनुमति नहीं दी"}" }
+                        }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Set as Home Wallpaper") }
             Button(
                 onClick = {
                     scope.launch {
