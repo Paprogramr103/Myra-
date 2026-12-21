@@ -118,6 +118,24 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps MYRA Home app ordering action`() {
+        assertNotNull(ToolRegistry.validationError("organize_myra_home", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "organize_myra_home",
+                JSONObject().put("app_name", "WhatsApp").put("position", "middle"),
+            ),
+        )
+        val command = ToolRegistry.toAppCommand(
+            "organize_myra_home",
+            JSONObject().put("app_name", "WhatsApp").put("position", "top"),
+        )
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, command?.type)
+        assertEquals("WhatsApp", command?.params?.get("app_name"))
+        assertEquals("top", command?.params?.get("position"))
+    }
+
+    @Test
     fun `exposes SOS alert as a no-argument explicit action`() {
         assertNull(ToolRegistry.validationError("send_sos_alert", JSONObject()))
         val command = ToolRegistry.toAppCommand("send_sos_alert", JSONObject())
