@@ -86,6 +86,19 @@
 
         <activity android:name=".system.DocumentToolsActivity" android:exported="false" />
 
+        <!-- MYRA's optional, user-selected Home Launcher. It never replaces the system launcher silently. -->
+        <activity
+            android:name=".ui.main.MyraHomeLauncherActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Myra">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"
