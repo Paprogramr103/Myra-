@@ -145,9 +145,14 @@ class AndroidToolsExecutor(
             }
             AppCommand.ANALYZE_SCREEN -> analyzeCurrentScreen()
             AppCommand.READ_SCREEN_TEXT -> {
-                val screenText = AccessibilityHelperService.instance?.readVisibleScreenText()
-                    ?: "Screen Reader के लिए MYRA Accessibility permission चालू करें और target app सामने खोलें।"
-                ToolExecutionResult(true, screenText)
+                val service = AccessibilityHelperService.instance
+                    ?: return@withContext ToolExecutionResult(false, "Screen Reader के लिए MYRA Accessibility permission चालू करें और target app सामने खोलें।")
+                val screenText = service.readVisibleScreenText()
+                if (screenText.isBlank() || screenText.startsWith("No readable active screen")) {
+                    ToolExecutionResult(false, screenText.ifBlank { "इस screen पर पढ़ने योग्य text उपलब्ध नहीं है।" })
+                } else {
+                    ToolExecutionResult(true, screenText)
+                }
             }
             AppCommand.DEVICE_STATUS -> {
                 val status = telemetry.readSystemStatus(torchEnabled)
