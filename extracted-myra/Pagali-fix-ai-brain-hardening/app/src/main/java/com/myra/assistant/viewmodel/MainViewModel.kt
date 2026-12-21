@@ -819,11 +819,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         result.navigateRoute?.let { route ->
             _navigationRequests.tryEmit(route)
         }
-        if (command.type == AppCommand.WHATSAPP_MSG && result.success) {
-            if (promptWhatsApp) sendWhatsAppReadbackPrompt(command)
-        } else if (alsoTellGemini && geminiLive?.isConnected() == true) {
-            geminiLive?.sendText("Tool '${command.type}' result: ${result.message}. Acknowledge briefly to the user.")
-        }
         if (command.type == AppCommand.ANALYZE_SCREEN) {
             val sent = sendPendingScreenVision()
             result = if (sent) {
@@ -831,6 +826,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 result.copy(success = false, message = "स्क्रीन capture हुई, लेकिन Gemini Live Vision को नहीं भेजी जा सकी। कनेक्शन जाँचकर दोबारा कोशिश करें।")
             }
+        }
+        if (command.type == AppCommand.WHATSAPP_MSG && result.success) {
+            if (promptWhatsApp) sendWhatsAppReadbackPrompt(command)
+        } else if (alsoTellGemini && geminiLive?.isConnected() == true) {
+            geminiLive?.sendText("Tool '${command.type}' result: ${result.message}. Acknowledge briefly to the user.")
         }
         return result
     }
