@@ -726,7 +726,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     },
                 )
                 if (cmd.type == AppCommand.ANALYZE_SCREEN && result.success) {
-                    sendPendingScreenVision()
+                    if (!sendPendingScreenVision()) {
+                        geminiLive?.sendText("The screen was captured, but its image could not be sent to Gemini Vision. Tell the user to check the Live connection and retry.")
+                    }
                 }
                 if (cmd.type == AppCommand.WHATSAPP_MSG && result.success) {
                     // Send the readback only after the tool response clears Gemini's pending call.
@@ -819,7 +821,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         result.navigateRoute?.let { route ->
             _navigationRequests.tryEmit(route)
         }
-        if (command.type == AppCommand.ANALYZE_SCREEN) {
+        if (command.type == AppCommand.ANALYZE_SCREEN && promptWhatsApp) {
             val sent = sendPendingScreenVision()
             result = if (sent) {
                 result.copy(message = "स्क्रीन capture हुई और Gemini Live Vision को भेज दी गई है; विश्लेषण chat में आएगा।")
