@@ -340,9 +340,12 @@ class AndroidToolsExecutor(
                     return@withContext ToolExecutionResult(false, "पहले Android Settings में MYRA को Default Home Launcher चुनें। दूसरे Launcher के आइकन MYRA नहीं बदल सकती।")
                 }
                 val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val candidates = try {
-                    context.packageManager.queryIntentActivities(query, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
-                } catch (_: NoSuchMethodError) {
+                val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.queryIntentActivities(
+                        query,
+                        PackageManager.ResolveInfoFlags.of(0),
+                    )
+                } else {
                     @Suppress("DEPRECATION")
                     context.packageManager.queryIntentActivities(query, 0)
                 }
