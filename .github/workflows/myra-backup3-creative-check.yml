@@ -1,6 +1,7 @@
 name: MYRA Backup 3 Checks and APK
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - work/backup3-creative-studio-20261219
