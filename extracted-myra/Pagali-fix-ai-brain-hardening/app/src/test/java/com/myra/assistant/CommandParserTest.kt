@@ -110,6 +110,21 @@ class CommandParserTest {
         assertEquals(AppCommand.ORGANIZE_MYRA_HOME, hindi?.type)
         assertEquals("यूट्यूब", hindi?.params?.get("app_name"))
         assertEquals("top", hindi?.params?.get("position"))
+
+        val wakePrefixedHindi = CommandParser.parse("Hey MYRA, WhatsApp ko MYRA Home par sabse upar rakho")
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, wakePrefixedHindi?.type)
+        assertEquals("WhatsApp", wakePrefixedHindi?.params?.get("app_name"))
+        assertEquals("top", wakePrefixedHindi?.params?.get("position"))
+
+        val englishBottom = CommandParser.parse("put Spotify at the bottom of MYRA Home")
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, englishBottom?.type)
+        assertEquals("Spotify", englishBottom?.params?.get("app_name"))
+        assertEquals("bottom", englishBottom?.params?.get("position"))
+
+        val romanHindiBottom = CommandParser.parse("Chrome ko MYRA Home par sabse niche rakh do")
+        assertEquals(AppCommand.ORGANIZE_MYRA_HOME, romanHindiBottom?.type)
+        assertEquals("Chrome", romanHindiBottom?.params?.get("app_name"))
+        assertEquals("bottom", romanHindiBottom?.params?.get("position"))
     }
 
     @Test
