@@ -455,7 +455,7 @@ fun SettingsScreen(
 
             // 3. Personality Mode
             item {
-                SettingsCard(title = "PERSONALITY MODE") {
+                SettingsCard(title = "MYRA MOOD") {
                     PersonalityMode.entries.forEach { mode ->
                         Row(
                             modifier = Modifier
