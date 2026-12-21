@@ -37,13 +37,20 @@ enum class GeminiModelOption(val modelId: String, val displayName: String) {
 }
 
 enum class PersonalityMode(val key: String, val displayName: String) {
-    GF("GF", "GF Mode (Hinglish)"),
-    PROFESSIONAL("PROFESSIONAL", "Professional Mode (English)"),
-    ASSISTANT("ASSISTANT", "Assistant Mode (Balanced)");
+    FRIENDLY("FRIENDLY", "Friendly"),
+    CARING("CARING", "Caring"),
+    PROFESSIONAL("PROFESSIONAL", "Professional"),
+    ENERGETIC("ENERGETIC", "Energetic"),
+    CALM("CALM", "Calm"),
+    PLAYFUL("PLAYFUL", "Playful"),
+    STUDY("STUDY", "Study Mode"),
+    FOCUS("FOCUS", "Focus Mode");
 
     companion object {
-        fun fromKey(key: String?): PersonalityMode =
-            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: GF
+        fun fromKey(key: String?): PersonalityMode = when (key?.uppercase()) {
+            "GF", "ASSISTANT", "FRIENDLY" -> FRIENDLY
+            else -> entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: FRIENDLY
+        }
     }
 }
 
