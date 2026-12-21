@@ -171,7 +171,27 @@ fun CreativeStudioScreen(
                     }
                     result = finalBitmap
                     generatedDescription = generated.description
-                    status = "आपकी AI तस्वीर तैयार है। Save दबाकर गैलरी में रखें।"
+                    val isWallpaperRequest = requestedMode == StudioMode.CREATE &&
+                        (initialPrompt.contains("wallpaper", ignoreCase = true) ||
+                            initialPrompt.contains("वॉलपेपर", ignoreCase = true))
+                    if (isWallpaperRequest) {
+                        status = "AI wallpaper तैयार है; Home Screen पर लागू किया जा रहा है…"
+                        status = withContext(Dispatchers.IO) {
+                            runCatching {
+                                android.app.WallpaperManager.getInstance(context).setBitmap(
+                                    finalBitmap,
+                                    null,
+                                    true,
+                                    android.app.WallpaperManager.FLAG_SYSTEM,
+                                )
+                                "आपका नया Home Screen wallpaper सफलतापूर्वक लागू हो गया।"
+                            }.getOrElse {
+                                "AI wallpaper तैयार है, लेकिन Android इसे लागू नहीं कर सका: ${it.message ?: "अनुमति या system error"}। नीचे दिए बटन से दोबारा कोशिश करें।"
+                            }
+                        }
+                    } else {
+                        status = "आपकी AI तस्वीर तैयार है। Save दबाकर गैलरी में रखें।"
+                    }
                 } catch (error: Exception) {
                     status = error.message ?: "Gemini image generation विफल हुआ।"
                 } finally {
