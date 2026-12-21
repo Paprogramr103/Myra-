@@ -134,6 +134,7 @@ fun SettingsScreen(
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenNotificationListenerSettings: () -> Unit,
+    onSetDefaultHome: () -> Unit,
     onClearChat: () -> Unit,
     onExportBackup: (String) -> Unit,
     onImportBackup: (String) -> Unit,
@@ -226,6 +227,23 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                SettingsCard(title = "MYRA HOME LAUNCHER") {
+                    Text(
+                        "MYRA ko optional Default Home Launcher banayein. Iske baad MYRA ki apni Home Screen par installed apps dikhengi; aap reorder mode mein icons ko upar/neeche karke apna layout save kar sakte hain.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MyraTextSecondary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onSetDefaultHome,
+                        modifier = Modifier.fillMaxWidth().testTag("set_myra_default_home"),
+                    ) {
+                        Text("Set MYRA as Default Home")
+                    }
+                }
+            }
+
             item { SettingsSectionHeader("AI & VOICE", "Gemini connection, model, voice and personality") }
 
             // 1. Gemini API & Profile
