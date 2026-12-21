@@ -41,6 +41,16 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "organize_myra_home",
+            description = "Reorder an installed app on MYRA's own Home Launcher. Use only when MYRA is the selected Android default Home app. Move the named app to the top or bottom of MYRA's app order. This does not rearrange icons in another launcher.",
+            commandType = AppCommand.ORGANIZE_MYRA_HOME,
+            parameters = mapOf(
+                "app_name" to ("STRING" to "Installed app display name"),
+                "position" to ("STRING" to "'top' or 'bottom'"),
+            ),
+            requiredParams = listOf("app_name", "position"),
+        ),
+        ToolDefinition(
             name = "open_app",
             description = "Open an installed Android application by its name (e.g. YouTube, WhatsApp, Maps, Spotify).",
             commandType = AppCommand.OPEN_APP,
@@ -327,6 +337,7 @@ object ToolRegistry {
             "search_play_youtube" -> AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to args.getString("query")))
             "search_spotify" -> AppCommand(AppCommand.SPOTIFY_SEARCH, mapOf("query" to args.getString("query")))
             "control_spotify_playback" -> AppCommand(AppCommand.SPOTIFY_CONTROL, mapOf("action" to args.getString("action")) )
+            "organize_myra_home" -> AppCommand(AppCommand.ORGANIZE_MYRA_HOME, mapOf("app_name" to args.getString("app_name"), "position" to args.getString("position")))
             "open_app" -> AppCommand(AppCommand.OPEN_APP, mapOf("app_name" to args.getString("app_name")))
             "close_app" -> AppCommand(AppCommand.CLOSE_APP)
             "make_call" -> AppCommand(
