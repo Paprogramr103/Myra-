@@ -144,6 +144,24 @@ object CommandParser {
             return AppCommand(AppCommand.SCROLL_UP)
         }
 
+        // MYRA Home Launcher app ordering (only changes MYRA's own launcher layout).
+        val homeMovePatterns = listOf(
+            Regex("""^(?:move|put|place|reorder)\\s+(.+?)\\s+(?:to|at)\\s+(?:the\\s+)?(top|bottom)(?:\\s+of\\s+(?:myra\\s+)?home)?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\\s+ko\\s+(?:myra\\s+)?home\\s+(?:par\\s+)?(sabse\\s+upar|upar|sabse\\s+niche|neeche)\\s+(?:rakho|rakh\\s+do)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\\s+ko\\s+(?:sabse\\s+upar|upar|sabse\\s+niche|neeche)\\s+(?:rakho|rakh\\s+do)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\\s+को\\s+(?:मायरा\\s+)?होम(?:\\s+पर)?\\s+(सबसे\\s+ऊपर|ऊपर|सबसे\\s+नीचे|नीचे)\\s+(?:रखो|रख\\s+दो)$"""),
+            Regex("""^(.+?)\\s+को\\s+(सबसे\\s+ऊपर|ऊपर|सबसे\\s+नीचे|नीचे)\\s+(?:रखो|रख\\s+दो)$"""),
+        )
+        for (pattern in homeMovePatterns) {
+            val match = pattern.find(text) ?: continue
+            val appName = match.groupValues[1].trim()
+            val place = match.groupValues[2].lowercase()
+            if (appName.isNotBlank()) {
+                val position = if (place == "top" || place.contains("upar") || place.contains("ऊपर")) "top" else "bottom"
+                return AppCommand(AppCommand.ORGANIZE_MYRA_HOME, mapOf("app_name" to appName, "position" to position))
+            }
+        }
+
         // 9. YouTube media intent must be checked BEFORE generic "open app" parsing.
         val youtubePatterns = listOf(
             Regex("""^(?:open|launch|start)\s+youtube\s+(?:and\s+)?(?:play|search|chalao|bajao)\s+(.+)$""", RegexOption.IGNORE_CASE),
