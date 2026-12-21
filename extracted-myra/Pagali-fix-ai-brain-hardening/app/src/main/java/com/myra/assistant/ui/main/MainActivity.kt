@@ -309,6 +309,18 @@ class MainActivity : ComponentActivity() {
                             onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                             onOpenOverlaySettings = { viewModel.openOverlaySettings() },
                             onOpenNotificationListenerSettings = { viewModel.openNotificationListenerSettings() },
+                            onSetDefaultHome = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    val roleManager = getSystemService(android.app.role.RoleManager::class.java)
+                                    if (roleManager != null && roleManager.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) {
+                                        startActivity(roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
+                                    } else {
+                                        startActivity(Intent("android.settings.HOME_SETTINGS"))
+                                    }
+                                } else {
+                                    startActivity(Intent("android.settings.HOME_SETTINGS"))
+                                }
+                            },
                             onClearChat = { viewModel.clearChatHistory() },
                             onExportBackup = { passphrase ->
                                 viewModel.createEncryptedBackup(passphrase) { bytes ->
