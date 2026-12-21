@@ -387,20 +387,27 @@ class AndroidToolsExecutor(
 
     private suspend fun closeCurrentApp(): ToolExecutionResult {
         val service = AccessibilityHelperService.instance
-        if (service == null || !AccessibilityHelperService.isEnabled(context)) {
-            withContext(Dispatchers.Main) {
-                telemetry.openAccessibilitySettings()
-            }
-            return ToolExecutionResult(
-                false,
-                "MYRA Accessibility Service is OFF. Opened Accessibility settings so you can enable it.",
-            )
+        if (service != null && AccessibilityHelperService.isEnabled(context)) {
+            val ok = withContext(Dispatchers.Main) { service.closeCurrentApp() }
+            if (ok) return ToolExecutionResult(true, "Home screen खोली गई। Android में यह ऐप को force-stop नहीं करता; ऐप recent apps में रह सकती है।")
         }
-        val ok = withContext(Dispatchers.Main) { service.closeCurrentApp() }
-        return if (ok) {
-            ToolExecutionResult(true, "Returned to Home screen.")
-        } else {
-            ToolExecutionResult(false, "Could not perform Home action via Accessibility.")
+
+        // Returning to the launcher is a public Android intent and does not
+        // require Accessibility. Do not claim that another app was force-stopped.
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(homeIntent)
+                ToolExecutionResult(
+                    true,
+                    "Accessibility के बिना Home screen खोली गई। Android सुरक्षा के कारण MYRA दूसरे ऐप को force-stop नहीं कर सकती; वह recent apps में रह सकती है।",
+                )
+            }.getOrElse {
+                ToolExecutionResult(false, "Home screen नहीं खुल सकी: ${it.message}")
+            }
         }
     }
 
@@ -614,8 +621,8 @@ class AndroidToolsExecutor(
 
                 if (!AccessibilityHelperService.isEnabled(context) || AccessibilityHelperService.instance == null) {
                     return@runCatching ToolExecutionResult(
-                        false,
-                        "WhatsApp chat खुल गई और पूरा message तैयार है, लेकिन MYRA Accessibility अनुमति बंद है। Send अपने-आप नहीं दबाया गया।",
+                        true,
+                        "WhatsApp chat खुल गई और पूरा message तैयार है। Accessibility बंद है, इसलिए MYRA Send बटन नहीं दबा सकती। कृपया message देखकर WhatsApp में Send स्वयं दबाएँ।",
                     )
                 }
 
