@@ -275,6 +275,6 @@ object CommandParser {
         keywords.forEach { kw ->
             cleaned = cleaned.replace(Regex("\\b$kw\\b", RegexOption.IGNORE_CASE), " ")
         }
-        return cleaned.trim().replace(Regex("\s+"), " ")
+        return cleaned.trim().replace(Regex("\\s+"), " ")
     }
 }
