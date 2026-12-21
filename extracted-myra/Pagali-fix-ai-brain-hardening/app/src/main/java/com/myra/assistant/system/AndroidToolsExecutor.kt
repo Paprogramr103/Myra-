@@ -191,15 +191,17 @@ class AndroidToolsExecutor(
             withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine { continuation ->
                     service.analyzeVisibleScreen { analysis ->
-                        if (continuation.isActive) continuation.resume(
+                        if (continuation.isActive) {
                             val failed = analysis.startsWith("इस Android version") ||
                                 analysis.startsWith("Android ने screen capture") ||
                                 analysis.startsWith("Android screenshot मिला, लेकिन image decode")
-                            ToolExecutionResult(
-                                success = !failed,
-                                message = "Visible screen OCR analysis (Hindi/English):\n$analysis",
+                            continuation.resume(
+                                ToolExecutionResult(
+                                    success = !failed,
+                                    message = "Visible screen OCR analysis (Hindi/English):\\n$analysis",
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
