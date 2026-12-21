@@ -1,4 +1,13 @@
 pluginManagement {
+  // Resolve Kotlin Compose compiler directly from its published implementation artifact.
+  // This avoids relying on the plugin marker artifact when CI mirrors lag behind.
+  resolutionStrategy {
+    eachPlugin {
+      if (requested.id.id == "org.jetbrains.kotlin.plugin.compose") {
+        useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
+      }
+    }
+  }
   repositories {
     google {
       content {
