@@ -1,6 +1,7 @@
 package com.myra.assistant.service
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -115,6 +116,7 @@ class WakeWordService : Service() {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun runKeywordSpotter() {
         var model: Model? = null
         var recognizer: Recognizer? = null
@@ -143,6 +145,13 @@ class WakeWordService : Service() {
                 AudioFormat.ENCODING_PCM_16BIT,
             )
             check(minimumBuffer > 0) { "Android could not allocate a 16 kHz microphone buffer ($minimumBuffer)" }
+
+            // Re-check at the point of microphone acquisition: the user may revoke
+            // RECORD_AUDIO after the service's start command has been received.
+            check(
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+            ) { "Microphone permission was revoked before wake listening started." }
 
             val recorder = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
