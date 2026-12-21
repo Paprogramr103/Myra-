@@ -5,6 +5,7 @@ data class AppCommand(
     val params: Map<String, String> = emptyMap(),
 ) {
     companion object {
+        const val ORGANIZE_MYRA_HOME = "ORGANIZE_MYRA_HOME"
         const val OPEN_APP = "OPEN_APP"
         const val YOUTUBE_SEARCH_PLAY = "YOUTUBE_SEARCH_PLAY"
         const val SPOTIFY_SEARCH = "SPOTIFY_SEARCH"
