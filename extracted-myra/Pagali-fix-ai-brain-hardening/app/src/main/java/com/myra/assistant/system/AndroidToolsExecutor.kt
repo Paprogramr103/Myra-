@@ -56,6 +56,7 @@ class AndroidToolsExecutor(
 
     suspend fun execute(command: AppCommand): ToolExecutionResult = withContext(Dispatchers.IO) {
         when (command.type) {
+            AppCommand.ORGANIZE_MYRA_HOME -> organizeMyraHome(command.params["app_name"].orEmpty(), command.params["position"].orEmpty())
             AppCommand.OPEN_APP -> openApp(command.params["app_name"].orEmpty())
             AppCommand.YOUTUBE_SEARCH_PLAY -> searchYouTube(command.params["query"].orEmpty())
             AppCommand.SPOTIFY_SEARCH -> searchSpotify(command.params["query"].orEmpty())
@@ -322,6 +323,44 @@ class AndroidToolsExecutor(
                     }
                 }
             }.getOrElse { ToolExecutionResult(false, "YouTube नहीं खुल पाया: ${it.message}") }
+        }
+    }
+
+    private suspend fun organizeMyraHome(rawName: String, position: String): ToolExecutionResult {
+        val requested = rawName.trim()
+        val targetPosition = position.trim().lowercase()
+        if (requested.isBlank() || targetPosition !in setOf("top", "bottom")) {
+            return ToolExecutionResult(false, "कृपया ऐप का नाम और top या bottom स्थान बताइए।")
+        }
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                val resolved = context.packageManager.resolveActivity(homeIntent, 0)
+                if (resolved?.activityInfo?.packageName != context.packageName) {
+                    return@withContext ToolExecutionResult(false, "पहले Android Settings में MYRA को Default Home Launcher चुनें। दूसरे Launcher के आइकन MYRA नहीं बदल सकती।")
+                }
+                val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val candidates = try {
+                    context.packageManager.queryIntentActivities(query, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
+                } catch (_: NoSuchMethodError) {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.queryIntentActivities(query, 0)
+                }
+                val match = candidates.firstOrNull {
+                    it.loadLabel(context.packageManager).toString().equals(requested, ignoreCase = true)
+                } ?: candidates.firstOrNull {
+                    it.loadLabel(context.packageManager).toString().contains(requested, ignoreCase = true)
+                } ?: return@withContext ToolExecutionResult(false, "Installed apps में '$requested' नहीं मिला।")
+                val packageName = match.activityInfo.packageName
+                val prefs = context.getSharedPreferences("myra_home_launcher", android.content.Context.MODE_PRIVATE)
+                val current = candidates.map { it.activityInfo.packageName }.distinct().toMutableList()
+                val saved = prefs.getString("app_order", null)?.split("|")?.filter { it.isNotBlank() }.orEmpty()
+                val ordered = (saved + current).distinct().filter { it in current }.toMutableList()
+                ordered.remove(packageName)
+                if (targetPosition == "top") ordered.add(0, packageName) else ordered.add(packageName)
+                prefs.edit().putString("app_order", ordered.joinToString("|")).apply()
+                ToolExecutionResult(true, "${match.loadLabel(context.packageManager)} को MYRA Home पर ${if (targetPosition == "top") "सबसे ऊपर" else "सबसे नीचे"} रखा गया। Home screen refresh करें।")
+            }.getOrElse { ToolExecutionResult(false, "MYRA Home व्यवस्था नहीं बदल सकी: ${it.message}") }
         }
     }
 
