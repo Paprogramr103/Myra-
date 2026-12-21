@@ -122,7 +122,7 @@ class DocumentToolsActivity : Activity() {
                     val latinText = if (latinTask.isSuccessful) latinTask.result.text else ""
                     devanagariRecognizer.process(image).continueWith { devanagariTask ->
                         val hindiText = if (devanagariTask.isSuccessful) devanagariTask.result.text else ""
-                        listOf(latinText, hindiText).filter { it.isNotBlank() }.distinct().joinToString("\\n\\n")
+                        listOf(latinText, hindiText).filter { it.isNotBlank() }.distinct().joinToString("\n\n")
                     }
                 }
                 .addOnSuccessListener { recognized ->
