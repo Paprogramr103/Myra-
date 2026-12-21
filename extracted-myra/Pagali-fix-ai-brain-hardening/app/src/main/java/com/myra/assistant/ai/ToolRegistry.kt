@@ -305,6 +305,7 @@ object ToolRegistry {
         }
 
         when (functionName) {
+            "organize_myra_home" -> if (args.optString("position").lowercase() !in setOf("top", "bottom")) return "Argument 'position' must be 'top' or 'bottom'."
             "control_spotify_playback" -> if (args.optString("action").lowercase() !in setOf("play_pause", "play", "pause", "next", "previous")) return "Action must be play_pause, play, pause, next, or previous."
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
