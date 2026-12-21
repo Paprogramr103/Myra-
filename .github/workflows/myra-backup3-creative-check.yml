@@ -1,4 +1,4 @@
-name: MYRA Backup 3 Creative Studio Checks
+name: MYRA Backup 3 Checks and APK
 
 on:
   push:
@@ -20,9 +20,9 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  verify-and-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,10 +45,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Kotlin compilation, unit tests and lint only (no APK assembly)
+      - name: Run Kotlin compilation, unit tests and lint
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
         run: |
           set -euo pipefail
           chmod +x ./gradlew
           ./gradlew --no-daemon --console=plain compileDebugKotlin testDebugUnitTest lintDebug
+
+      - name: Build debug APK
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --console=plain assembleDebug
+
+      - name: Upload MYRA debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-Backup3-debug-APK
+          path: extracted-myra/Pagali-fix-ai-brain-hardening/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
