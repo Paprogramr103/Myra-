@@ -28,7 +28,7 @@ class DeviceTelemetryHelper(private val context: Context) {
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val batteryPct = if (level >= 0 && scale > 0) (level * 100) / scale else 100
+        val batteryPct = if (level >= 0 && scale > 0) (level * 100) / scale else -1
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
 
