@@ -54,6 +54,21 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --console=plain compileDebugKotlin testDebugUnitTest lintDebug
 
+      - name: Create CI debug keystore
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
       - name: Build debug APK
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         shell: bash
