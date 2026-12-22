@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.myra.assistant.service.CallMonitorService
+import com.myra.assistant.service.MyraScreenRecordingService
 import com.myra.assistant.service.MyraOverlayService
 import com.myra.assistant.service.MyraEdgeLightingService
 import com.myra.assistant.service.WakeWordService
@@ -44,6 +45,7 @@ import com.myra.assistant.ui.screens.ConnectAndCompanionScreen
 import com.myra.assistant.ui.screens.DiagnosticsAndPermissionsScreen
 import com.myra.assistant.ui.screens.MainDashboardScreen
 import com.myra.assistant.ui.screens.MacroAutomationScreen
+import com.myra.assistant.ui.screens.ScreenRecordingScreen
 import com.myra.assistant.ui.screens.SettingsScreen
 import com.myra.assistant.ui.theme.MyraTheme
 import com.myra.assistant.viewmodel.MainViewModel
@@ -72,6 +74,9 @@ object RouteCameraVision
 
 @Serializable
 object RouteDocuments
+
+@Serializable
+object RouteScreenRecording
 
 @Serializable
 data class RouteCreativeStudio(val initialPrompt: String = "", val initialMode: String = "SKETCH")
@@ -208,6 +213,7 @@ class MainActivity : ComponentActivity() {
                             "scanner" -> navController.navigate(RouteScanner)
                             "camera" -> navController.navigate(RouteCameraVision)
                             "documents" -> navController.navigate(RouteDocuments)
+                            "recording" -> navController.navigate(RouteScreenRecording)
                             "creative" -> navController.navigate(RouteCreativeStudio())
                             else -> {
                                 if (target.startsWith("creative|")) {
@@ -250,6 +256,7 @@ class MainActivity : ComponentActivity() {
                             onOpenConnect = { navController.navigate(RouteConnect) },
                             onOpenScanner = { navController.navigate(RouteScanner) },
                             onOpenCamera = { navController.navigate(RouteCameraVision) },
+                            onOpenRecording = { navController.navigate(RouteScreenRecording) },
                         )
                     }
 
@@ -389,6 +396,10 @@ class MainActivity : ComponentActivity() {
 
                     composable<RouteDocuments> {
                         DocumentToolsScreen(onBack = { navController.popBackStack() })
+                    }
+
+                    composable<RouteScreenRecording> {
+                        ScreenRecordingScreen(onBack = { navController.popBackStack() })
                     }
 
                     composable<RouteScanner> {
