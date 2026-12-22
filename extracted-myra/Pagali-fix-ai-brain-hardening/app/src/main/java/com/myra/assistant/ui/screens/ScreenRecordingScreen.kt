@@ -28,7 +28,7 @@ import com.myra.assistant.service.MyraScreenRecordingService
 @Composable
 fun ScreenRecordingScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var recording by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(MyraScreenRecordingService.isRecording) }
     val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             val serviceIntent = Intent(context, MyraScreenRecordingService::class.java).apply {
