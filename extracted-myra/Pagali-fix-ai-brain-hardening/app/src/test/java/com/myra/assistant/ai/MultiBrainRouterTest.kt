@@ -8,8 +8,9 @@ import org.junit.Test
 class MultiBrainRouterTest {
 
     @Test
-    fun `defines exactly nine specialist roles`() {
+    fun `defines one coordinator and eight integrated systems`() {
         assertEquals(9, MultiBrainRouter.Brain.values().size)
+        assertEquals(8, MultiBrainRouter.Brain.values().count { it != MultiBrainRouter.Brain.MASTER })
     }
 
     @Test
@@ -21,7 +22,7 @@ class MultiBrainRouterTest {
     }
 
     @Test
-    fun `system instruction describes all nine roles`() {
+    fun `system instruction describes the one Main Brain and all eight systems` {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         MultiBrainRouter.Brain.values().forEach { brain ->
             assertTrue("Missing role: ${brain.title}", prompt.contains(brain.title))
@@ -31,6 +32,8 @@ class MultiBrainRouterTest {
     @Test
     fun `master coordinator and semantic multilingual routing are explicit`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        assertTrue(prompt.contains("one Main Brain"))
+        assertTrue(prompt.contains("eight integrated specialist systems"))
         assertTrue(prompt.contains("Master Coordinator"))
         assertTrue(prompt.contains("Selection is semantic"))
         assertTrue(prompt.contains("Hindi, Hinglish, English"))
@@ -49,7 +52,7 @@ class MultiBrainRouterTest {
     fun `architecture does not claim separate paid models`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         assertTrue(prompt.contains("one currently configured Gemini Live model"))
-        assertTrue(prompt.contains("NINE SPECIALIST REASONING ROLES"))
+        assertTrue(prompt.contains("ONE MAIN BRAIN — EIGHT INTEGRATED SYSTEMS"))
         assertTrue(prompt.contains("Advanced Planning & Research"))
         assertTrue(prompt.contains("Do not call extra paid APIs"))
         assertFalse(prompt.contains("nine independent models"))
