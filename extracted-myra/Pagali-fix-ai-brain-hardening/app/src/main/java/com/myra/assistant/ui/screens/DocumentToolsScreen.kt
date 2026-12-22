@@ -182,7 +182,8 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                     scope.launch {
                         val generated = withContext(Dispatchers.Default) {
                             runCatching {
-                                PdfDocument().use { document ->
+                                val document = PdfDocument()
+                                try {
                                     val pageInfo = PdfDocument.PageInfo.Builder(
                                         bitmap.width.coerceAtLeast(1),
                                         bitmap.height.coerceAtLeast(1),
@@ -191,10 +192,11 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                                     val page = document.startPage(pageInfo)
                                     page.canvas.drawBitmap(bitmap, 0f, 0f, null)
                                     document.finishPage(page)
-                                    ByteArrayOutputStream().use { output ->
-                                        document.writeTo(output)
-                                        output.toByteArray()
-                                    }
+                                    val output = ByteArrayOutputStream()
+                                    document.writeTo(output)
+                                    output.toByteArray()
+                                } finally {
+                                    document.close()
                                 }
                             }
                         }
