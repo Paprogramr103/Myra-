@@ -168,6 +168,17 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `registers user-approved file and folder pickers`() {
+        assertNull(ToolRegistry.validationError("find_and_open_file", JSONObject()))
+        val fileCommand = ToolRegistry.toAppCommand("find_and_open_file", JSONObject())
+        assertEquals(AppCommand.FIND_AND_OPEN_FILE, fileCommand?.type)
+
+        assertNull(ToolRegistry.validationError("pick_folder", JSONObject()))
+        val folderCommand = ToolRegistry.toAppCommand("pick_folder", JSONObject())
+        assertEquals(AppCommand.PICK_FOLDER, folderCommand?.type)
+    }
+
+    @Test
     fun `registers visible screen reading as an explicit permission based tool`() {
         assertNull(ToolRegistry.validationError("read_visible_screen", JSONObject()))
         val command = ToolRegistry.toAppCommand("read_visible_screen", JSONObject())
