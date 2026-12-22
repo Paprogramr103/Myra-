@@ -206,6 +206,29 @@ class AccessibilityHelperService : AccessibilityService() {
         return removed
     }
 
+    /**
+     * Creates a private copy of an existing macro without changing its original
+     * target package or recorded steps. The copy remains subject to the same
+     * preview, foreground-app checks, and explicit run confirmation.
+     */
+    fun duplicateMacro(sourceName: String, requestedName: String): Boolean {
+        val source = savedMacros[sourceName] ?: return false
+        val safeName = requestedName.trim().take(40)
+        if (safeName.isBlank() || savedMacros.containsKey(safeName) ||
+            savedMacros.size >= MAX_SAVED_MACROS || recordingMacro || replayingMacro ||
+            pendingMacroName != null
+        ) return false
+
+        savedMacros[safeName] = source.first to source.second.toList()
+        if (!persistSavedMacros()) {
+            savedMacros.remove(safeName)
+            _macroStatus.value = "Macro copy could not be saved to device storage."
+            return false
+        }
+        _macroStatus.value = "Copied macro: $sourceName → $safeName"
+        return true
+    }
+
     fun launchAndReplayMacro(name: String): Boolean {
         val macro = savedMacros[name] ?: return false
         if (recordingMacro || replayingMacro || pendingMacroName != null) return false
