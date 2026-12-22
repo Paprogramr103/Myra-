@@ -882,16 +882,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun sendSessionGreeting() {        val s = settingsRepo.settings.value
-        val greeting = when (s.personality) {
-            PersonalityMode.FRIENDLY -> "Hello ${s.userName}! Main MYRA hoon. Kaise help karun aapki?"
-            PersonalityMode.CARING -> "Hey ${s.userName}! Main yahin hoon. Bataiye, main kaise madad karun?"
-            PersonalityMode.PROFESSIONAL -> "Good day ${s.userName}. MYRA is online and ready to assist you."
-            PersonalityMode.ENERGETIC -> "Hello ${s.userName}! Chaliye, aaj ka kaam shuru karte hain!"
-            PersonalityMode.CALM -> "Namaste ${s.userName}. Aaram se bataiye, main sun rahi hoon."
-            PersonalityMode.PLAYFUL -> "Hey ${s.userName}! MYRA ready hai—kya interesting karna hai aaj?"
-            PersonalityMode.STUDY -> "Namaste ${s.userName}. Aaj kya seekhna ya revise karna hai?"
-            PersonalityMode.FOCUS -> "Hello ${s.userName}. Main ready hoon. Aapka pehla task kya hai?"
-        }
+        val greeting = "Hey ${s.userName}! Main MYRA hoon—pyaar se, samajhdaari se aur aapke context ke hisaab se aapke saath. Bataiye, kya karna hai?"
         geminiLive?.sendText("Greet the user right now naturally by saying: $greeting")
     }
 
