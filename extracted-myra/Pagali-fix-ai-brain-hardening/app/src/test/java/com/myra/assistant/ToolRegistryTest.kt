@@ -142,6 +142,17 @@ class ToolRegistryTest {
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
     @Test
+    fun `registers explicit screenshot capture and maps it to native command`() {
+        assertNull(ToolRegistry.validationError("capture_screenshot", JSONObject()))
+        val command = ToolRegistry.toAppCommand("capture_screenshot", JSONObject())
+        assertEquals(AppCommand.CAPTURE_SCREENSHOT, command?.type)
+        assertTrue(
+            ToolRegistry.definitions.first { it.name == "capture_screenshot" }
+                .description.contains("explicitly asks"),
+        )
+    }
+
+    @Test
     fun `registers visible screen reading as an explicit permission based tool`() {
         assertNull(ToolRegistry.validationError("read_visible_screen", JSONObject()))
         val command = ToolRegistry.toAppCommand("read_visible_screen", JSONObject())
