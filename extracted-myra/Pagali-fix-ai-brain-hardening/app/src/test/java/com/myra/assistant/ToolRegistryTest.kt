@@ -142,6 +142,15 @@ class ToolRegistryTest {
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
     @Test
+    fun `registers explicit visible screen analysis without arbitrary parameters`() {
+        assertNull(ToolRegistry.validationError("analyze_visible_screen", JSONObject()))
+        assertNull(ToolRegistry.toAppCommand("analyze_visible_screen", JSONObject()))
+        assertTrue(
+            ToolRegistry.geminiToolDeclarationsJson().toString().contains("analyze_visible_screen"),
+        )
+    }
+
+    @Test
     fun `registers Spotify play pause next media control`() {
         for (action in listOf("play", "pause", "next")) {
             val args = JSONObject().put("action", action)
