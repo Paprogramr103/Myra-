@@ -46,7 +46,7 @@ class DeviceTelemetryHelper(private val context: Context) {
                 reader.readLine()?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.toDoubleOrNull()
             }
         }.getOrNull()
-        val storage = StatFs(context.filesDir.absolutePath)
+        val storage = StatFs(android.os.Environment.getDataDirectory().absolutePath)
         val totalStorageMb = (storage.blockCountLong * storage.blockSizeLong) / (1024L * 1024L)
         val freeStorageMb = (storage.availableBlocksLong * storage.blockSizeLong) / (1024L * 1024L)
 
