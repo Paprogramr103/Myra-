@@ -81,6 +81,8 @@ class AccessibilityHelperService : AccessibilityService() {
     private val recordedSteps = mutableListOf<MacroStep>()
     private var recordingMacro = false
     private var replayingMacro = false
+    private var macroRunGeneration = 0L
+    private var macroFinishedCallback: ((Boolean) -> Unit)? = null
     @Volatile private var whatsappUiEventVersion: Long = 0L
     private var macroName: String = ""
     private var macroPackage: String = ""
@@ -197,6 +199,24 @@ class AccessibilityHelperService : AccessibilityService() {
 
     fun isMacroRecording(): Boolean = recordingMacro
 
+    /** True while a macro is waiting for its target app or actively replaying. */
+    fun isMacroPlaying(): Boolean = replayingMacro || pendingMacroName != null
+
+    /** Immediately cancels queued playback and any delayed macro steps. */
+    fun cancelMacroPlayback(): Boolean {
+        val wasActive = replayingMacro || pendingMacroName != null
+        if (!wasActive) return false
+        macroRunGeneration++
+        macroHandler.removeCallbacksAndMessages(null)
+        pendingMacroName = null
+        replayingMacro = false
+        val callback = macroFinishedCallback
+        macroFinishedCallback = null
+        _macroStatus.value = "Macro playback cancelled by the user."
+        callback?.invoke(false)
+        return true
+    }
+
     fun removeMacro(name: String): Boolean {
         val removed = savedMacros.remove(name) != null
         if (removed) {
@@ -249,17 +269,22 @@ class AccessibilityHelperService : AccessibilityService() {
         val (expectedPackage, steps) = macro
         if (steps.isEmpty() || steps.size > maxMacroSteps || isFinancialOrPaymentPackage(rootInActiveWindow?.packageName?.toString().orEmpty())) return false
         replayingMacro = true
+        val runId = ++macroRunGeneration
+        macroFinishedCallback = onFinished
         var index = 0
         fun runNext() {
+            if (runId != macroRunGeneration || !replayingMacro) return
             val currentPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
             if (currentPackage != expectedPackage) {
                 replayingMacro = false
+                macroFinishedCallback = null
                 _macroStatus.value = "Playback stopped: target app changed."
                 onFinished(false)
                 return
             }
             if (index >= steps.size) {
                 replayingMacro = false
+                macroFinishedCallback = null
                 _macroStatus.value = "Macro completed successfully."
                 onFinished(true)
                 return
@@ -274,6 +299,7 @@ class AccessibilityHelperService : AccessibilityService() {
             }
             if (!success) {
                 replayingMacro = false
+                macroFinishedCallback = null
                 _macroStatus.value = "Playback stopped: an action was not verified."
                 onFinished(false)
             } else {
