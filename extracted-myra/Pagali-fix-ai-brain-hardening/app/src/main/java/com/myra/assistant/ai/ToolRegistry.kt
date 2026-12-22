@@ -344,6 +344,8 @@ object ToolRegistry {
             "read_visible_screen" -> AppCommand(AppCommand.READ_VISIBLE_SCREEN)
             "capture_screenshot" -> AppCommand(AppCommand.CAPTURE_SCREENSHOT)
             "control_spotify" -> AppCommand(AppCommand.SPOTIFY_MEDIA_CONTROL, mapOf("action" to args.getString("action").lowercase()))
+            "find_and_open_file" -> AppCommand(AppCommand.FIND_AND_OPEN_FILE)
+            "pick_folder" -> AppCommand(AppCommand.PICK_FOLDER)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
         }
