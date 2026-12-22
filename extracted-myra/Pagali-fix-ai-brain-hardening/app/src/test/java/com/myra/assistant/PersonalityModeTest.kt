@@ -6,18 +6,15 @@ import org.junit.Test
 
 class PersonalityModeTest {
     @Test
-    fun exposesExactlyEightMoodModes() {
-        assertEquals(
-            setOf("FRIENDLY", "CARING", "PROFESSIONAL", "ENERGETIC", "CALM", "PLAYFUL", "STUDY", "FOCUS"),
-            PersonalityMode.entries.map { it.key }.toSet(),
-        )
-        assertEquals(8, PersonalityMode.entries.size)
+    fun exposesOneUnifiedAdaptivePersonality() {
+        assertEquals(1, PersonalityMode.entries.size)
+        assertEquals(PersonalityMode.ADAPTIVE, PersonalityMode.entries.single())
+        assertEquals("ADAPTIVE", PersonalityMode.ADAPTIVE.key)
     }
 
     @Test
-    fun migratesLegacyPersonalityKeysSafely() {
-        assertEquals(PersonalityMode.CARING, PersonalityMode.fromKey("GF"))
-        assertEquals(PersonalityMode.PROFESSIONAL, PersonalityMode.fromKey("PROFESSIONAL"))
-        assertEquals(PersonalityMode.FRIENDLY, PersonalityMode.fromKey("ASSISTANT"))
+    fun migratesAllLegacyPersonalityKeysToAdaptive() {
+        listOf("GF", "ASSISTANT", "FRIENDLY", "CARING", "PROFESSIONAL", "ENERGETIC", "CALM", "PLAYFUL", "STUDY", "FOCUS", null)
+            .forEach { assertEquals(PersonalityMode.ADAPTIVE, PersonalityMode.fromKey(it)) }
     }
 }
