@@ -44,5 +44,6 @@ data class AppCommand(
         const val SEND_TO_PC = "SEND_TO_PC"
         const val FIND_AND_OPEN_FILE = "FIND_AND_OPEN_FILE"
         const val PICK_FOLDER = "PICK_FOLDER"
+        const val OPEN_DOCUMENT_TOOLS = "OPEN_DOCUMENT_TOOLS"
     }
 }
