@@ -99,7 +99,7 @@ class MyraScreenRecordingService : Service() {
         if (isStopping) return
         isStopping = true
         isRecording = false
-        runCatching { recorder?.stop() }
+        val finalized = runCatching { recorder?.stop() }.isSuccess
         runCatching { recorder?.reset() }
         runCatching { recorder?.release() }
         recorder = null
@@ -110,10 +110,14 @@ class MyraScreenRecordingService : Service() {
         runCatching { projection?.stop() }
         projection = null
         outputUri?.let { uri ->
-            runCatching {
-                val values = ContentValues()
-                if (Build.VERSION.SDK_INT >= 29) values.put(MediaStore.Video.Media.IS_PENDING, 0)
-                contentResolver.update(uri, values, null, null)
+            if (finalized) {
+                runCatching {
+                    val values = ContentValues()
+                    if (Build.VERSION.SDK_INT >= 29) values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                    contentResolver.update(uri, values, null, null)
+                }
+            } else {
+                runCatching { contentResolver.delete(uri, null, null) }
             }
         }
         outputUri = null
