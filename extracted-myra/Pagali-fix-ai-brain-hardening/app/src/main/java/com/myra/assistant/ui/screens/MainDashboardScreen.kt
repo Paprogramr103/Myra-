@@ -526,7 +526,7 @@ private fun QuickActionsStrip(
     onOpenTermux: () -> Unit,
 ) {
     val context = LocalContext.current
-    val defaultOrder = listOf("torch", "save_park", "find_car", "record", "scanner", "vision", "prime", "volume", "connect", "macros", "termux")
+    val defaultOrder = listOf("record", "scanner", "vision", "prime", "volume", "connect", "macros", "termux")
     var order by remember {
         mutableStateOf(
             context.getSharedPreferences("myra_home_layout", Context.MODE_PRIVATE)
@@ -566,17 +566,6 @@ private fun QuickActionsStrip(
                 ) { Text("‹") }
             }
             when (action) {
-                "torch" -> QuickActionChip(
-                    icon = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-                    label = if (isTorchOn) "Torch ON" else "Torch",
-                    testTag = "quick_torch",
-                    highlighted = isTorchOn,
-                    onClick = { onQuickCommand(AppCommand(if (isTorchOn) AppCommand.FLASHLIGHT_OFF else AppCommand.FLASHLIGHT_ON)) },
-                )
-                "save_park" -> QuickActionChip(Icons.Default.LocalParking, "Save Park", "quick_save_parking",
-                    onClick = { onQuickCommand(AppCommand(AppCommand.SAVE_PARKING)) })
-                "find_car" -> QuickActionChip(Icons.Default.DirectionsCar, "Find Car", "quick_find_parking",
-                    onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) })
                 "record" -> QuickActionChip(Icons.Default.Videocam, "Record", "quick_screen_recording", onClick = onOpenRecording)
                 "scanner" -> QuickActionChip(Icons.Default.QrCodeScanner, "Scanner", "quick_scanner", onClick = onOpenScanner)
                 "vision" -> QuickActionChip(Icons.Default.CameraAlt, "Vision", "quick_camera_vision", onClick = onOpenCamera)
