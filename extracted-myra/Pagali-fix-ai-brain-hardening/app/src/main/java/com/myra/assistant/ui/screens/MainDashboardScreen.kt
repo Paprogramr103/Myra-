@@ -520,77 +520,85 @@ private fun QuickActionsStrip(
     onOpenMacros: () -> Unit,
     onOpenRecording: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val defaultOrder = listOf("torch", "save_park", "find_car", "record", "scanner", "vision", "prime", "volume", "connect", "macros")
+    var order by remember {
+        mutableStateOf(
+            context.getSharedPreferences("myra_home_layout", Context.MODE_PRIVATE)
+                .getString("quick_action_order", null)
+                ?.split(",")
+                ?.filter { it in defaultOrder }
+                ?.let { saved -> (saved + defaultOrder).distinct() }
+                ?.take(defaultOrder.size)
+                ?: defaultOrder,
+        )
+    }
+    var arranging by remember { mutableStateOf(false) }
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuickActionChip(
-            icon = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-            label = if (isTorchOn) "Torch ON" else "Torch",
-            testTag = "quick_torch",
-            highlighted = isTorchOn,
-            onClick = {
-                onQuickCommand(
-                    AppCommand(if (isTorchOn) AppCommand.FLASHLIGHT_OFF else AppCommand.FLASHLIGHT_ON),
+        androidx.compose.material3.TextButton(onClick = { arranging = !arranging }) {
+            Text(if (arranging) "Done" else "Arrange")
+        }
+        order.forEachIndexed { index, action ->
+            if (arranging) {
+                IconButton(
+                    onClick = {
+                        if (index > 0) {
+                            val changed = order.toMutableList()
+                            val previous = changed[index - 1]
+                            changed[index - 1] = changed[index]
+                            changed[index] = previous
+                            order = changed
+                            context.getSharedPreferences("myra_home_layout", Context.MODE_PRIVATE)
+                                .edit().putString("quick_action_order", changed.joinToString(",")).apply()
+                        }
+                    },
+                    enabled = index > 0,
+                ) { Text("‹") }
+            }
+            when (action) {
+                "torch" -> QuickActionChip(
+                    icon = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
+                    label = if (isTorchOn) "Torch ON" else "Torch",
+                    testTag = "quick_torch",
+                    highlighted = isTorchOn,
+                    onClick = { onQuickCommand(AppCommand(if (isTorchOn) AppCommand.FLASHLIGHT_OFF else AppCommand.FLASHLIGHT_ON)) },
                 )
-            },
-        )
-        QuickActionChip(
-            icon = Icons.Default.LocalParking,
-            label = "Save Park",
-            testTag = "quick_save_parking",
-            onClick = { onQuickCommand(AppCommand(AppCommand.SAVE_PARKING)) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.DirectionsCar,
-            label = "Find Car",
-            testTag = "quick_find_parking",
-            onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.Videocam,
-            label = "Record",
-            testTag = "quick_screen_recording",
-            onClick = onOpenRecording,
-        )
-        QuickActionChip(
-            icon = Icons.Default.QrCodeScanner,
-            label = "Scanner",
-            testTag = "quick_scanner",
-            onClick = onOpenScanner,
-        )
-        QuickActionChip(
-            icon = Icons.Default.CameraAlt,
-            label = "Vision",
-            testTag = "quick_camera_vision",
-            onClick = onOpenCamera,
-        )
-        QuickActionChip(
-            icon = Icons.Default.Star,
-            label = "Prime Call",
-            testTag = "quick_prime_call",
-            onClick = { onQuickCommand(AppCommand(AppCommand.PRIME_CALL, mapOf("index" to "0"))) },
-        )
-        QuickActionChip(
-            icon = Icons.AutoMirrored.Filled.VolumeUp,
-            label = "Vol +",
-            testTag = "quick_volume_up",
-            onClick = { onQuickCommand(AppCommand(AppCommand.VOLUME_UP)) },
-        )
-        QuickActionChip(
-            icon = Icons.Default.Hub,
-            label = "PC / Sync",
-            testTag = "quick_connect",
-            onClick = onOpenConnect,
-        )
-        QuickActionChip(
-            icon = Icons.Default.Star,
-            label = "Macros",
-            testTag = "quick_macros",
-            onClick = onOpenMacros,
-        )
+                "save_park" -> QuickActionChip(Icons.Default.LocalParking, "Save Park", "quick_save_parking",
+                    onClick = { onQuickCommand(AppCommand(AppCommand.SAVE_PARKING)) })
+                "find_car" -> QuickActionChip(Icons.Default.DirectionsCar, "Find Car", "quick_find_parking",
+                    onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) })
+                "record" -> QuickActionChip(Icons.Default.Videocam, "Record", "quick_screen_recording", onClick = onOpenRecording)
+                "scanner" -> QuickActionChip(Icons.Default.QrCodeScanner, "Scanner", "quick_scanner", onClick = onOpenScanner)
+                "vision" -> QuickActionChip(Icons.Default.CameraAlt, "Vision", "quick_camera_vision", onClick = onOpenCamera)
+                "prime" -> QuickActionChip(Icons.Default.Star, "Prime Call", "quick_prime_call",
+                    onClick = { onQuickCommand(AppCommand(AppCommand.PRIME_CALL, mapOf("index" to "0"))) })
+                "volume" -> QuickActionChip(Icons.AutoMirrored.Filled.VolumeUp, "Vol +", "quick_volume_up",
+                    onClick = { onQuickCommand(AppCommand(AppCommand.VOLUME_UP)) })
+                "connect" -> QuickActionChip(Icons.Default.Hub, "PC / Sync", "quick_connect", onClick = onOpenConnect)
+                "macros" -> QuickActionChip(Icons.Default.Star, "Macros", "quick_macros", onClick = onOpenMacros)
+            }
+            if (arranging) {
+                IconButton(
+                    onClick = {
+                        if (index < order.lastIndex) {
+                            val changed = order.toMutableList()
+                            val next = changed[index + 1]
+                            changed[index + 1] = changed[index]
+                            changed[index] = next
+                            order = changed
+                            context.getSharedPreferences("myra_home_layout", Context.MODE_PRIVATE)
+                                .edit().putString("quick_action_order", changed.joinToString(",")).apply()
+                        }
+                    },
+                    enabled = index < order.lastIndex,
+                ) { Text("›") }
+            }
+        }
     }
 }
 
