@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import java.io.ByteArrayOutputStream
 
 @Composable
@@ -113,12 +114,38 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                         status = "पहले फोटो चुनें।"
                     } else {
                         busy = true
-                        status = "फोटो से टेक्स्ट निकाला जा रहा है…"
+                        status = "हिंदी टेक्स्ट पढ़ा जा रहा है…"
+                        val recognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+                        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                            .addOnSuccessListener { result ->
+                                extractedText = result.text
+                                status = if (result.text.isBlank()) "हिंदी टेक्स्ट नहीं मिला।" else "हिंदी टेक्स्ट पढ़ लिया गया।"
+                                busy = false
+                                recognizer.close()
+                            }
+                            .addOnFailureListener { error ->
+                                status = "Hindi OCR विफल हुआ: ${error.message ?: "unknown error"}"
+                                busy = false
+                                recognizer.close()
+                            }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                enabled = !busy && selectedBitmap != null,
+            ) { Text("हिंदी OCR") }
+            Button(
+                onClick = {
+                    val bitmap = selectedBitmap
+                    if (bitmap == null) {
+                        status = "पहले फोटो चुनें।"
+                    } else {
+                        busy = true
+                        status = "English text पढ़ा जा रहा है…"
                         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                         recognizer.process(InputImage.fromBitmap(bitmap, 0))
                             .addOnSuccessListener { result ->
                                 extractedText = result.text
-                                status = if (result.text.isBlank()) "फोटो में पढ़ने योग्य टेक्स्ट नहीं मिला।" else "टेक्स्ट पढ़ लिया गया।"
+                                status = if (result.text.isBlank()) "पढ़ने योग्य टेक्स्ट नहीं मिला।" else "टेक्स्ट पढ़ लिया गया।"
                                 busy = false
                                 recognizer.close()
                             }
@@ -131,35 +158,35 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                 },
                 modifier = Modifier.weight(1f),
                 enabled = !busy && selectedBitmap != null,
-            ) { Text("Text पढ़ें") }
-            Button(
-                onClick = {
-                    val bitmap = selectedBitmap
-                    if (bitmap == null) {
-                        status = "पहले फोटो चुनें।"
-                    } else {
-                        runCatching {
-                            val document = PdfDocument()
-                            val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width.coerceAtLeast(1), bitmap.height.coerceAtLeast(1), 1).create()
-                            val page = document.startPage(pageInfo)
-                            page.canvas.drawBitmap(bitmap, 0f, 0f, null)
-                            document.finishPage(page)
-                            val output = ByteArrayOutputStream()
-                            document.writeTo(output)
-                            document.close()
-                            output.toByteArray()
-                        }.onSuccess { bytes ->
-                            pendingPdf = bytes
-                            savePdf.launch("MYRA_Document_${System.currentTimeMillis()}.pdf")
-                        }.onFailure { status = "PDF नहीं बन सकी: ${it.message}" }
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                enabled = !busy && selectedBitmap != null,
-            ) {
-                Icon(Icons.Default.Description, contentDescription = null)
-                Text(" PDF बनाएँ")
-            }
+            ) { Text("English OCR") }
+        }
+        Button(
+            onClick = {
+                val bitmap = selectedBitmap
+                if (bitmap == null) {
+                    status = "पहले फोटो चुनें।"
+                } else {
+                    runCatching {
+                        val document = PdfDocument()
+                        val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width.coerceAtLeast(1), bitmap.height.coerceAtLeast(1), 1).create()
+                        val page = document.startPage(pageInfo)
+                        page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+                        document.finishPage(page)
+                        val output = ByteArrayOutputStream()
+                        document.writeTo(output)
+                        document.close()
+                        output.toByteArray()
+                    }.onSuccess { bytes ->
+                        pendingPdf = bytes
+                        savePdf.launch("MYRA_Document_${System.currentTimeMillis()}.pdf")
+                    }.onFailure { status = "PDF नहीं बन सकी: ${it.message}" }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy && selectedBitmap != null,
+        ) {
+            Icon(Icons.Default.Description, contentDescription = null)
+            Text(" PDF बनाएँ और सेव करें")
         }
         if (busy) CircularProgressIndicator()
         if (extractedText.isNotBlank()) {
