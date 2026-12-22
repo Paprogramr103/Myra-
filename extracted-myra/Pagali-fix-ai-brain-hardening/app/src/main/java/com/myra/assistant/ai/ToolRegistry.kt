@@ -195,6 +195,13 @@ object ToolRegistry {
             commandType = AppCommand.CAPTURE_SCREENSHOT,
         ),
         ToolDefinition(
+            name = "control_spotify",
+            description = "Control Spotify playback using its active Android media session. Requires the user to enable MYRA Notification Access in Android Settings and Spotify to have an active media session. Use only for an explicit Play, Pause, or Next request; report failure if no Spotify session is available.",
+            commandType = AppCommand.SPOTIFY_MEDIA_CONTROL,
+            parameters = mapOf("action" to ("STRING" to "One of: play, pause, next")),
+            requiredParams = listOf("action"),
+        ),
+        ToolDefinition(
             name = "send_to_pc_companion",
             description = "Send a non-sensitive command or note to a paired PC Companion session.",
             commandType = AppCommand.SEND_TO_PC,
@@ -326,6 +333,7 @@ object ToolRegistry {
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "read_visible_screen" -> AppCommand(AppCommand.READ_VISIBLE_SCREEN)
             "capture_screenshot" -> AppCommand(AppCommand.CAPTURE_SCREENSHOT)
+            "control_spotify" -> AppCommand(AppCommand.SPOTIFY_MEDIA_CONTROL, mapOf("action" to args.getString("action").lowercase()))
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
         }
