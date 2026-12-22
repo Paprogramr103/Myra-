@@ -92,11 +92,13 @@ class MyraScreenRecordingService : Service() {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, mediaRecorder.surface, null, null,
         ) ?: error("Android did not provide a screen capture display.")
         mediaRecorder.start()
+        isRecording = true
     }
 
     private fun stopRecording() {
         if (isStopping) return
         isStopping = true
+        isRecording = false
         runCatching { recorder?.stop() }
         runCatching { recorder?.reset() }
         runCatching { recorder?.release() }
@@ -147,6 +149,8 @@ class MyraScreenRecordingService : Service() {
         const val ACTION_STOP = "com.myra.assistant.action.SCREEN_RECORD_STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
+        @Volatile var isRecording: Boolean = false
+            private set
         private const val NOTIFICATION_ID = 7402
     }
 }
