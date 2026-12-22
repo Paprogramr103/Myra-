@@ -448,7 +448,7 @@ class AccessibilityHelperService : AccessibilityService() {
             }
         }
         visit(root)
-        return output.toString().replace(Regex("""\\s+"""), " ").trim().take(maxChars)
+        return output.toString().replace(Regex("""\s+"""), " ").trim().take(maxChars)
     }
 
     /**
