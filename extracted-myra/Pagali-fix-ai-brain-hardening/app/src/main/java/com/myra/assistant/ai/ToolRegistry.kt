@@ -190,6 +190,11 @@ object ToolRegistry {
             commandType = AppCommand.READ_VISIBLE_SCREEN,
         ),
         ToolDefinition(
+            name = "capture_screenshot",
+            description = "Capture the currently visible Android screen and save it to the device Pictures/MYRA folder. Only use when the user explicitly asks for a screenshot. Requires MYRA Accessibility Service; Android secure or protected screens may block capture.",
+            commandType = AppCommand.CAPTURE_SCREENSHOT,
+        ),
+        ToolDefinition(
             name = "send_to_pc_companion",
             description = "Send a non-sensitive command or note to a paired PC Companion session.",
             commandType = AppCommand.SEND_TO_PC,
