@@ -169,6 +169,8 @@ class AndroidToolsExecutor(
                     },
                 )
             }
+            AppCommand.FIND_AND_OPEN_FILE -> openSystemFilePicker()
+            AppCommand.PICK_FOLDER -> openSystemFolderPicker()
             AppCommand.SEND_TO_PC -> {
                 val payload = command.params["payload"].orEmpty()
                 if (payload.isBlank()) {
@@ -783,6 +785,29 @@ class AndroidToolsExecutor(
         } catch (error: Exception) {
             ToolExecutionResult(false, "Spotify ${normalized} command failed: ${error.message ?: "media session unavailable"}.")
         }
+    }
+
+
+    private suspend fun openSystemFilePicker(): ToolExecutionResult = withContext(Dispatchers.Main) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(intent)
+            ToolExecutionResult(true, "Android file picker opened. Choose a file; Android will hand it to a compatible app. MYRA has not opened or read any file until you select one.")
+        }.getOrElse { ToolExecutionResult(false, "Could not open Android file picker: ${it.message}") }
+    }
+
+    private suspend fun openSystemFolderPicker(): ToolExecutionResult = withContext(Dispatchers.Main) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            context.startActivity(intent)
+            ToolExecutionResult(true, "Android folder picker opened. Select a folder and confirm access in Android's picker.")
+        }.getOrElse { ToolExecutionResult(false, "Could not open Android folder picker: ${it.message}") }
     }
 
     private suspend fun captureScreenshot(): ToolExecutionResult {
