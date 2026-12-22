@@ -141,4 +141,15 @@ class ToolRegistryTest {
         assertEquals(AppCommand.WHATSAPP_MSG, whatsapp?.type)
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
+    @Test
+    fun `registers visible screen reading as an explicit permission based tool`() {
+        assertNull(ToolRegistry.validationError("read_visible_screen", JSONObject()))
+        val command = ToolRegistry.toAppCommand("read_visible_screen", JSONObject())
+        assertEquals(AppCommand.READ_VISIBLE_SCREEN, command?.type)
+        assertTrue(
+            ToolRegistry.definitions.first { it.name == "read_visible_screen" }
+                .description.contains("explicitly asks"),
+        )
+    }
+
 }
