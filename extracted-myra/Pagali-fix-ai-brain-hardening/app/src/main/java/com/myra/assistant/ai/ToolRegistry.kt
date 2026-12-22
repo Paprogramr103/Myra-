@@ -319,6 +319,8 @@ object ToolRegistry {
         }
     }
 
+}
+
 /**
  * Bounds native tool execution for one user request. Gemini may plan and run
  * several dependent steps, but a runaway or repeated tool loop is stopped.
