@@ -150,7 +150,14 @@ class AndroidToolsExecutor(
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
                     success = true,
-                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, Time ${status.timeLabel}.",
+                    message = buildString {
+                        append("Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, ")
+                        append("RAM ${status.usedRamMb}/${status.totalRamMb} MB, ")
+                        append("CPU ${status.cpuCoreCount} cores")
+                        status.cpuLoadAverage1m?.let { append(", 1-minute load average ${"%.2f".format(Locale.US, it)}") }
+                        append(", App storage ${status.freeStorageMb} MB free of ${status.totalStorageMb} MB, ")
+                        append("Time ${status.timeLabel}.")
+                    },
                 )
             }
             AppCommand.SEND_TO_PC -> {
