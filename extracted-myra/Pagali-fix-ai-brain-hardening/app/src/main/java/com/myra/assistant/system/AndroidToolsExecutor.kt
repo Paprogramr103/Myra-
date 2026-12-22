@@ -13,7 +13,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
 import android.media.AudioManager
-import android.media.MediaSessionManager
+import android.media.session.MediaSessionManager
 import android.content.ComponentName
 import android.provider.Settings
 import android.net.Uri
@@ -21,7 +21,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.MediaStore
-import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
