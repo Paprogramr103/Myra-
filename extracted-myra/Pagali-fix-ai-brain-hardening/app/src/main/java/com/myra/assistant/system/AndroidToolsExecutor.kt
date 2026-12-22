@@ -3,6 +3,8 @@ package com.myra.assistant.system
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.ContentValues
+import android.graphics.Bitmap
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
@@ -15,6 +17,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -129,6 +132,7 @@ class AndroidToolsExecutor(
                     )
                 }
             }
+            AppCommand.CAPTURE_SCREENSHOT -> captureScreenshot()
             AppCommand.READ_VISIBLE_SCREEN -> {
                 val service = AccessibilityHelperService.instance
                 if (service == null || !AccessibilityHelperService.isEnabled(context)) {
@@ -716,6 +720,78 @@ class AndroidToolsExecutor(
         val coordinates = "अक्षांश ${"%.5f".format(Locale.US, location.latitude)}, देशांतर ${"%.5f".format(Locale.US, location.longitude)}"
         val accuracy = if (location.hasAccuracy()) " (लगभग ${location.accuracy.toInt()} मीटर सटीकता)" else ""
         return ToolExecutionResult(true, "आपकी वर्तमान लोकेशन: ${address.ifBlank { coordinates }}। $coordinates$accuracy")
+    }
+
+    /**
+     * Captures only after an explicit screenshot tool request and saves the image
+     * to the app's own Pictures/MYRA media collection. Secure windows are rejected
+     * by Android; a successful result is returned only after the image is written.
+     */
+    private suspend fun captureScreenshot(): ToolExecutionResult {
+        val service = AccessibilityHelperService.instance
+        if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(
+                false,
+                "MYRA Accessibility permission is not enabled. Enable it in Android Settings, then ask for the screenshot again.",
+            )
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return ToolExecutionResult(false, "Screen capture through MYRA Accessibility requires Android 11 or newer.")
+        }
+
+        val captured = withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine<Result<Bitmap>> { continuation ->
+                val accepted = service.captureVisibleScreen { result ->
+                    if (continuation.isActive) continuation.resume(result)
+                    else result.getOrNull()?.recycle()
+                }
+                if (!accepted && continuation.isActive) {
+                    continuation.resume(Result.failure(IllegalStateException("Android did not start screenshot capture.")))
+                }
+            }
+        }
+        val bitmap = captured.getOrElse {
+            return ToolExecutionResult(false, "Screenshot failed: ${it.message ?: "Android blocked capture"}. Secure or protected screens may prevent capture.")
+        }
+
+        return try {
+            val softwareBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: throw IllegalStateException("Could not convert captured screen image.")
+            } else bitmap
+            if (softwareBitmap !== bitmap) bitmap.recycle()
+
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "MYRA_Screenshot_${System.currentTimeMillis()}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MYRA")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val resolver = context.contentResolver
+            val imageUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Android could not create a screenshot file.")
+            try {
+                val written = resolver.openOutputStream(imageUri)?.use { output ->
+                    softwareBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                } ?: false
+                if (!written) throw IllegalStateException("Screenshot image could not be written.")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    resolver.update(imageUri, ContentValues().apply {
+                        put(MediaStore.Images.Media.IS_PENDING, 0)
+                    }, null, null)
+                }
+                ToolExecutionResult(true, "Screenshot saved successfully in Pictures/MYRA. You can open it from Gallery.")
+            } catch (error: Exception) {
+                resolver.delete(imageUri, null, null)
+                throw error
+            } finally {
+                softwareBitmap.recycle()
+            }
+        } catch (error: Exception) {
+            ToolExecutionResult(false, "Screenshot could not be saved: ${error.message ?: "storage error"}.")
+        }
     }
 
     private suspend fun saveParkingSpot(note: String): ToolExecutionResult {
