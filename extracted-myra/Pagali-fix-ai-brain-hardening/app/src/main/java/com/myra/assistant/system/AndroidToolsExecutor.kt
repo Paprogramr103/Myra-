@@ -158,7 +158,7 @@ class AndroidToolsExecutor(
                         append("RAM ${status.usedRamMb}/${status.totalRamMb} MB, ")
                         append("CPU ${status.cpuCoreCount} cores")
                         status.cpuLoadAverage1m?.let { append(", 1-minute load average ${"%.2f".format(Locale.US, it)}") }
-                        append(", App storage ${status.freeStorageMb} MB free of ${status.totalStorageMb} MB, ")
+                        append(", Phone data storage ${status.freeStorageMb} MB free of ${status.totalStorageMb} MB, ")
                         append("Time ${status.timeLabel}.")
                     },
                 )
