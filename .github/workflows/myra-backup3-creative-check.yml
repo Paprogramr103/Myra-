@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - work/backup3-creative-studio-20261219
+      - work/myra-backup3-fixes-2026-12-22
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
@@ -14,7 +14,7 @@ on:
       - '.github/workflows/myra-backup3-creative-check.yml'
 
 concurrency:
-  group: myra-backup3-creative-check-${{ github.ref }}
+  group: myra-backup3-fixes-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -42,6 +42,28 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platforms;android-36.1" "build-tools;36.0.0"
+
+      - name: Package verified Hindi Vosk wake-word model
+        working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_DIR="app/src/main/assets/vosk-model-small-hi-0.22"
+          mkdir -p app/src/main/assets
+          ARCHIVE="$RUNNER_TEMP/vosk-model-small-hi-0.22.zip"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip" \
+            --output "$ARCHIVE"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/vosk-model"
+          SOURCE_DIR="$RUNNER_TEMP/vosk-model/vosk-model-small-hi-0.22"
+          test -s "$SOURCE_DIR/uuid"
+          test -s "$SOURCE_DIR/am/final.mdl"
+          rm -rf "$MODEL_DIR"
+          mkdir -p "$MODEL_DIR"
+          cp -a "$SOURCE_DIR/." "$MODEL_DIR/"
+          test -s "$MODEL_DIR/uuid"
+          test -s "$MODEL_DIR/am/final.mdl"
+          echo "Hindi Vosk model packaged and validated."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
