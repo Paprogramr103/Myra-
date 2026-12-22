@@ -181,7 +181,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_device_status",
-            description = "Get battery percentage and charging state, RAM usage, CPU core count and 1-minute load average when available, device data-partition storage total/free space, and current time. Clearly identify app storage as app-private storage, not total phone storage.",
+            description = "Get battery percentage and charging state, RAM usage, CPU core count and 1-minute load average when available, plus total/used/free space on Android's device data partition and current time. Do not describe this as MYRA app-private storage or as the entire physical disk capacity.",
             commandType = AppCommand.DEVICE_STATUS,
         ),
         ToolDefinition(
