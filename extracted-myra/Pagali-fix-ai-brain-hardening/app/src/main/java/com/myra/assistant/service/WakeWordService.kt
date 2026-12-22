@@ -120,6 +120,11 @@ class WakeWordService : Service() {
         var recognizer: Recognizer? = null
         var detected = false
         try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                _statusNote.value = "Microphone permission is required for wake-word listening."
+                shouldListen.set(false)
+                return
+            }
             val modelDirectory = ensureHindiModelDirectory()
             val activeModel = Model(modelDirectory.absolutePath)
             model = activeModel
