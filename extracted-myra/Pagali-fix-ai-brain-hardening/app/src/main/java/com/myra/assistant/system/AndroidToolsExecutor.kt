@@ -744,7 +744,7 @@ class AndroidToolsExecutor(
         }
         val enabledListeners = Settings.Secure.getString(
             context.contentResolver,
-            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS,
+            "enabled_notification_listeners",
         ).orEmpty()
         val listenerComponent = ComponentName(context, com.myra.assistant.service.MyraNotificationListenerService::class.java)
         val listenerEnabled = enabledListeners.split(':').any { value ->
