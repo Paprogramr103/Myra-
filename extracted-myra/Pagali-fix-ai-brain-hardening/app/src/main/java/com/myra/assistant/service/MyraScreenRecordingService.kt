@@ -13,6 +13,7 @@ import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.os.Build
 import android.os.IBinder
 import android.provider.MediaStore
@@ -26,6 +27,7 @@ class MyraScreenRecordingService : Service() {
     private var recorder: MediaRecorder? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var outputUri: Uri? = null
+    private var outputDescriptor: ParcelFileDescriptor? = null
     private var isStopping = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -69,6 +71,7 @@ class MyraScreenRecordingService : Service() {
             ?: error("Could not create video in gallery.")
         val descriptor = contentResolver.openFileDescriptor(outputUri!!, "w")
             ?: error("Could not open video output.")
+        outputDescriptor = descriptor
         val mediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else {
             @Suppress("DEPRECATION") MediaRecorder()
         }
@@ -81,14 +84,14 @@ class MyraScreenRecordingService : Service() {
         mediaRecorder.setVideoEncodingBitRate(5_000_000)
         mediaRecorder.setOutputFile(descriptor.fileDescriptor)
         mediaRecorder.prepare()
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { stopRecording() }
+        }, null)
         virtualDisplay = projection?.createVirtualDisplay(
             "MYRA-Screen-Recording", width, height, metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, mediaRecorder.surface, null, null,
         ) ?: error("Android did not provide a screen capture display.")
         mediaRecorder.start()
-        projection?.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { stopRecording() }
-        }, null)
     }
 
     private fun stopRecording() {
@@ -98,6 +101,8 @@ class MyraScreenRecordingService : Service() {
         runCatching { recorder?.reset() }
         runCatching { recorder?.release() }
         recorder = null
+        runCatching { outputDescriptor?.close() }
+        outputDescriptor = null
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
         runCatching { projection?.stop() }
