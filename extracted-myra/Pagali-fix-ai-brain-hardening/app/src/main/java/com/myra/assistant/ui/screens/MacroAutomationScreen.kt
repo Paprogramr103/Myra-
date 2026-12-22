@@ -41,6 +41,8 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
     var macroNames by remember { mutableStateOf(AccessibilityHelperService.instance?.availableMacroNames().orEmpty()) }
     var recording by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroRecording() == true) }
     var pendingReplay by remember { mutableStateOf<String?>(null) }
+    var pendingCopy by remember { mutableStateOf<String?>(null) }
+    var copyName by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Macros are saved privately on this device and restored when MYRA Accessibility reconnects.") }
     val accessibilityEnabled = AccessibilityHelperService.isEnabled(context)
 
@@ -56,6 +58,43 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
             refresh()
             delay(700L)
         }
+    }
+
+    if (pendingCopy != null) {
+        AlertDialog(
+            onDismissRequest = { pendingCopy = null; copyName = "" },
+            title = { Text("Copy macro") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Create a separate copy of “$pendingCopy”. The original macro will remain unchanged.")
+                    OutlinedTextField(
+                        value = copyName,
+                        onValueChange = { copyName = it.take(40) },
+                        label = { Text("New macro name") },
+                        singleLine = true,
+                    )
+                    Text("The copy keeps the same target app and steps. MYRA will still show a preview and ask before running it.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = copyName.isNotBlank(),
+                    onClick = {
+                        val source = pendingCopy
+                        val copied = source?.let {
+                            AccessibilityHelperService.instance?.duplicateMacro(it, copyName.trim())
+                        } == true
+                        status = if (copied) "Macro copied as $copyName." else "Copy failed. Check that the name is unique and the 10-macro limit is not reached."
+                        pendingCopy = null
+                        copyName = ""
+                        refresh()
+                    },
+                ) { Text("Create copy") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCopy = null; copyName = "" }) { Text("Cancel") }
+            },
+        )
     }
 
     if (pendingReplay != null) {
@@ -154,6 +193,10 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                         ) {
                             Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             TextButton(onClick = { pendingReplay = name }) { Text("Run") }
+                            TextButton(
+                                enabled = macroNames.size < 10,
+                                onClick = { pendingCopy = name; copyName = "$name copy" },
+                            ) { Text("Copy") }
                             TextButton(onClick = {
                                 AccessibilityHelperService.instance?.removeMacro(name)
                                 status = "Deleted $name"
