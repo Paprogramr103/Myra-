@@ -105,6 +105,10 @@ data class SystemStatus(
     val totalRamMb: Long = 0,
     val timeLabel: String = "--:--",
     val isTorchOn: Boolean = false,
+    val cpuCoreCount: Int = 0,
+    val cpuLoadAverage1m: Double? = null,
+    val totalStorageMb: Long = 0,
+    val freeStorageMb: Long = 0,
 )
 
 data class OtpAlert(
