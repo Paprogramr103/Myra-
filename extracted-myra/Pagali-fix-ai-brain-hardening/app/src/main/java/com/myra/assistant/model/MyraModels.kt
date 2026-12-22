@@ -37,21 +37,10 @@ enum class GeminiModelOption(val modelId: String, val displayName: String) {
 }
 
 enum class PersonalityMode(val key: String, val displayName: String) {
-    FRIENDLY("FRIENDLY", "Friendly"),
-    CARING("CARING", "Caring"),
-    PROFESSIONAL("PROFESSIONAL", "Professional"),
-    ENERGETIC("ENERGETIC", "Energetic"),
-    CALM("CALM", "Calm"),
-    PLAYFUL("PLAYFUL", "Playful"),
-    STUDY("STUDY", "Study Mode"),
-    FOCUS("FOCUS", "Focus Mode");
+    ADAPTIVE("ADAPTIVE", "Unified Adaptive Personality");
 
     companion object {
-        fun fromKey(key: String?): PersonalityMode = when (key?.uppercase()) {
-            "GF" -> CARING
-            "ASSISTANT" -> FRIENDLY
-            else -> entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: FRIENDLY
-        }
+        fun fromKey(key: String?): PersonalityMode = ADAPTIVE
     }
 }
 
@@ -101,7 +90,7 @@ data class MyraSettings(
     val userName: String = "Sir",
     val model: GeminiModelOption = GeminiModelOption.NATIVE_AUDIO,
     val voice: VoiceOption = VoiceOption.AOEDE,
-    val personality: PersonalityMode = PersonalityMode.FRIENDLY,
+    val personality: PersonalityMode = PersonalityMode.ADAPTIVE,
     val primeContacts: List<PrimeContact> = emptyList(),
     val wakeWordEnabled: Boolean = false,
     val overlayEnabled: Boolean = false,
