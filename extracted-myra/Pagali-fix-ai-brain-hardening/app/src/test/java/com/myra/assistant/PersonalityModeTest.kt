@@ -2,7 +2,6 @@ package com.myra.assistant
 
 import com.myra.assistant.model.PersonalityMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PersonalityModeTest {
