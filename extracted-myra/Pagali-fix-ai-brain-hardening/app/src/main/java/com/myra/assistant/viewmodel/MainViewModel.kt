@@ -21,6 +21,7 @@ import com.myra.assistant.ai.CommandParser
 import com.myra.assistant.ai.ChatHistoryToolRegistry
 import com.myra.assistant.ai.GeminiLiveClient
 import com.myra.assistant.ai.ToolRegistry
+import com.myra.assistant.ai.ToolExecutionBudget
 import com.myra.assistant.ai.WhatsAppConfirmationPolicy
 import com.myra.assistant.ai.MemoryToolRegistry
 import com.myra.assistant.ai.EmotionalMemoryToolRegistry
@@ -624,7 +625,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun handleGeminiToolCall(callId: String, name: String, args: JSONObject) {
         if (!toolExecutionBudget.tryAcquire()) {
             val message = "This request reached MYRA's safe limit of 8 tool steps. I stopped further actions to prevent a repeated or runaway automation loop."
-            myraRepo.log("WARN", "ToolOrchestration", "Blocked extra tool call '$name' after 8 steps.")
             geminiLive?.sendToolResponse(
                 callId,
                 name,
