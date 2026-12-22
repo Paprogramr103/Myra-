@@ -325,6 +325,7 @@ object ToolRegistry {
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "read_visible_screen" -> AppCommand(AppCommand.READ_VISIBLE_SCREEN)
+            "capture_screenshot" -> AppCommand(AppCommand.CAPTURE_SCREENSHOT)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
         }
