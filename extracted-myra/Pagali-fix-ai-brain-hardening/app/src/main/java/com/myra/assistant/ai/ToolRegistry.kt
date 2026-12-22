@@ -185,6 +185,11 @@ object ToolRegistry {
             commandType = AppCommand.DEVICE_STATUS,
         ),
         ToolDefinition(
+            name = "read_visible_screen",
+            description = "Read visible, non-password text from the current foreground screen using MYRA Accessibility Service. Only use when the user explicitly asks MYRA to read or inspect the screen. Protected or hidden content may not be available; do not claim to see images or secure fields.",
+            commandType = AppCommand.READ_VISIBLE_SCREEN,
+        ),
+        ToolDefinition(
             name = "send_to_pc_companion",
             description = "Send a non-sensitive command or note to a paired PC Companion session.",
             commandType = AppCommand.SEND_TO_PC,
@@ -314,6 +319,7 @@ object ToolRegistry {
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
+            "read_visible_screen" -> AppCommand(AppCommand.READ_VISIBLE_SCREEN)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
         }
