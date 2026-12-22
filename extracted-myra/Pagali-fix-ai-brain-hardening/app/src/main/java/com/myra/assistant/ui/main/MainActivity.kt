@@ -39,6 +39,7 @@ import com.myra.assistant.service.WakeWordService
 import com.myra.assistant.ui.screens.BarcodeScannerScreen
 import com.myra.assistant.ui.screens.CameraVisionScreen
 import com.myra.assistant.ui.screens.CreativeStudioScreen
+import com.myra.assistant.ui.screens.DocumentToolsScreen
 import com.myra.assistant.ui.screens.ConnectAndCompanionScreen
 import com.myra.assistant.ui.screens.DiagnosticsAndPermissionsScreen
 import com.myra.assistant.ui.screens.MainDashboardScreen
@@ -68,6 +69,9 @@ object RouteScanner
 
 @Serializable
 object RouteCameraVision
+
+@Serializable
+object RouteDocuments
 
 @Serializable
 data class RouteCreativeStudio(val initialPrompt: String = "", val initialMode: String = "SKETCH")
@@ -203,6 +207,7 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             "scanner" -> navController.navigate(RouteScanner)
                             "camera" -> navController.navigate(RouteCameraVision)
+                            "documents" -> navController.navigate(RouteDocuments)
                             "creative" -> navController.navigate(RouteCreativeStudio())
                             else -> {
                                 if (target.startsWith("creative|")) {
@@ -380,6 +385,10 @@ class MainActivity : ComponentActivity() {
                             initialMode = creativeRoute.initialMode,
                             onBack = { navController.popBackStack() },
                         )
+                    }
+
+                    composable<RouteDocuments> {
+                        DocumentToolsScreen(onBack = { navController.popBackStack() })
                     }
 
                     composable<RouteScanner> {
