@@ -797,7 +797,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     toolName,
                     JSONObject().put("success", false).put("error", error.message ?: "Android blocked screen capture."),
                 )
-                myraRepo.log("WARN", "ScreenAnalysis", "Screen capture failed or was blocked by Android.")
+                viewModelScope.launch {
+                    myraRepo.log("WARN", "ScreenAnalysis", "Screen capture failed or was blocked by Android.")
+                }
             }
             capture.onSuccess { capturedBitmap ->
                 viewModelScope.launch {
