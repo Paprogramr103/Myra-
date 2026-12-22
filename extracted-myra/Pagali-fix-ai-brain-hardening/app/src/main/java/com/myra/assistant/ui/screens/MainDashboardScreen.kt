@@ -150,6 +150,7 @@ fun MainDashboardScreen(
     onOpenCamera: () -> Unit,
     onOpenMacros: () -> Unit,
     onOpenRecording: () -> Unit,
+    onOpenTermux: () -> Unit,
 ) {
     val context = LocalContext.current
     var commandText by remember { mutableStateOf("") }
@@ -322,6 +323,7 @@ fun MainDashboardScreen(
                                 onOpenConnect = onOpenConnect,
                                 onOpenMacros = onOpenMacros,
                                 onOpenRecording = onOpenRecording,
+                                onOpenTermux = onOpenTermux,
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             ChatHistoryList(
@@ -354,6 +356,7 @@ fun MainDashboardScreen(
                             onOpenConnect = onOpenConnect,
                             onOpenMacros = onOpenMacros,
                             onOpenRecording = onOpenRecording,
+                            onOpenTermux = onOpenTermux,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         ChatHistoryList(
@@ -519,9 +522,10 @@ private fun QuickActionsStrip(
     onOpenConnect: () -> Unit,
     onOpenMacros: () -> Unit,
     onOpenRecording: () -> Unit,
+    onOpenTermux: () -> Unit,
 ) {
     val context = LocalContext.current
-    val defaultOrder = listOf("torch", "save_park", "find_car", "record", "scanner", "vision", "prime", "volume", "connect", "macros")
+    val defaultOrder = listOf("torch", "save_park", "find_car", "record", "scanner", "vision", "prime", "volume", "connect", "macros", "termux")
     var order by remember {
         mutableStateOf(
             context.getSharedPreferences("myra_home_layout", Context.MODE_PRIVATE)
@@ -581,6 +585,7 @@ private fun QuickActionsStrip(
                     onClick = { onQuickCommand(AppCommand(AppCommand.VOLUME_UP)) })
                 "connect" -> QuickActionChip(Icons.Default.Hub, "PC / Sync", "quick_connect", onClick = onOpenConnect)
                 "macros" -> QuickActionChip(Icons.Default.Star, "Macros", "quick_macros", onClick = onOpenMacros)
+                "termux" -> QuickActionChip(Icons.Default.Terminal, "Termux", "quick_termux", onClick = onOpenTermux)
             }
             if (arranging) {
                 IconButton(
