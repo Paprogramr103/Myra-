@@ -13,15 +13,15 @@ import org.robolectric.annotation.Config
 class DeviceTelemetryHelperTest {
 
     @Test
-    fun `reports valid cpu and app storage telemetry`() {
+    fun `reports valid cpu and device storage telemetry`() {
         val context = RuntimeEnvironment.getApplication()
         val status = DeviceTelemetryHelper(context).readSystemStatus(isTorchOn = false)
 
         assertTrue("CPU core count must be positive", status.cpuCoreCount >= 1)
-        assertTrue("Total app storage must not be negative", status.totalStorageMb >= 0L)
-        assertTrue("Free app storage must not be negative", status.freeStorageMb >= 0L)
+        assertTrue("Total device storage must not be negative", status.totalStorageMb >= 0L)
+        assertTrue("Free device storage must not be negative", status.freeStorageMb >= 0L)
         assertTrue(
-            "Free app storage cannot exceed total app storage",
+            "Free device storage cannot exceed total device storage",
             status.freeStorageMb <= status.totalStorageMb,
         )
         status.cpuLoadAverage1m?.let {
