@@ -99,6 +99,11 @@ class AndroidToolsExecutor(
             AppCommand.GET_LATEST_NEWS -> webResearch.news(command.params["topic"].orEmpty()).toToolExecutionResult()
             AppCommand.SAVE_PARKING -> saveParkingSpot(command.params["note"].orEmpty())
             AppCommand.FIND_PARKING -> findParkingSpot()
+            AppCommand.OPEN_DOCUMENT_TOOLS -> ToolExecutionResult(
+                success = true,
+                message = "Opening MYRA Document Tools. Choose an image to run OCR or save as PDF.",
+                navigateRoute = "documents",
+            )
             AppCommand.CAMERA_VISION -> ToolExecutionResult(
                 success = true,
                 message = "Opening MYRA Camera Vision. Capture a photo to analyze it with Gemini Live.",
