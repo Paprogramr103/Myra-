@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -148,6 +149,7 @@ fun MainDashboardScreen(
     onOpenScanner: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenMacros: () -> Unit,
+    onOpenRecording: () -> Unit,
 ) {
     val context = LocalContext.current
     var commandText by remember { mutableStateOf("") }
@@ -319,6 +321,7 @@ fun MainDashboardScreen(
                                 onOpenCamera = onOpenCamera,
                                 onOpenConnect = onOpenConnect,
                                 onOpenMacros = onOpenMacros,
+                                onOpenRecording = onOpenRecording,
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             ChatHistoryList(
@@ -350,6 +353,7 @@ fun MainDashboardScreen(
                             onOpenCamera = onOpenCamera,
                             onOpenConnect = onOpenConnect,
                             onOpenMacros = onOpenMacros,
+                            onOpenRecording = onOpenRecording,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         ChatHistoryList(
@@ -514,6 +518,7 @@ private fun QuickActionsStrip(
     onOpenCamera: () -> Unit,
     onOpenConnect: () -> Unit,
     onOpenMacros: () -> Unit,
+    onOpenRecording: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -543,6 +548,12 @@ private fun QuickActionsStrip(
             label = "Find Car",
             testTag = "quick_find_parking",
             onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) },
+        )
+        QuickActionChip(
+            icon = Icons.Default.Videocam,
+            label = "Record",
+            testTag = "quick_screen_recording",
+            onClick = onOpenRecording,
         )
         QuickActionChip(
             icon = Icons.Default.QrCodeScanner,
