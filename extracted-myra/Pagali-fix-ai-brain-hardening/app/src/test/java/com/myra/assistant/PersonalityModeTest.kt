@@ -42,7 +42,7 @@ class PersonalityModeTest {
             "Break multi-step tasks",
             "inspect success",
             "obtain clear user confirmation",
-            "report only verified completed actions",
+            "executor-confirmed outcomes",
             "Never pretend"
         ).forEach { phrase ->
             org.junit.Assert.assertTrue("Missing prompt rule: $phrase", prompt.contains(phrase, ignoreCase = true))
