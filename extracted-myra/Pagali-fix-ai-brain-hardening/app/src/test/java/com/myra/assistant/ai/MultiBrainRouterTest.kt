@@ -33,7 +33,7 @@ class MultiBrainRouterTest {
     fun `master coordinator and semantic multilingual routing are explicit`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         assertTrue(prompt.contains("one Main Brain"))
-        assertTrue(prompt.contains("eight integrated specialist systems"))
+        assertTrue(prompt.contains("eight systems below are internal capabilities"))
         assertTrue(prompt.contains("Master Coordinator"))
         assertTrue(prompt.contains("Selection is semantic"))
         assertTrue(prompt.contains("Hindi, Hinglish, English"))
