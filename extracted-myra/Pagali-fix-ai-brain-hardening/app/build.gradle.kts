@@ -114,6 +114,7 @@ dependencies {
   // implementation(libs.logging.interceptor)
   implementation(libs.mlkit.barcode.scanning)
   implementation("com.google.mlkit:text-recognition:16.0.1")
+  implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
   // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
