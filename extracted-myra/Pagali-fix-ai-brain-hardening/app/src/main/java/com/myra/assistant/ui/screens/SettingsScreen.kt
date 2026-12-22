@@ -596,7 +596,7 @@ fun SettingsScreen(
             item {
                 SettingsCard(title = "MYRA MEMORY & PRIVACY") {
                     Text(
-                        text = "MYRA keeps its own chat history on this device. Personal facts and emotional moments are proposed separately and are NOT saved until you approve them here. Chat history, personal facts and emotional memories can be deleted independently. Important: API credentials use Android Keystore-protected preferences when available; the Room chat and memory database is currently app-private but is not encrypted at the database level.",
+                        text = "MYRA keeps its own chat history on this device. Personal facts and emotional moments are proposed separately and are NOT saved until you approve them here. Chat history, personal facts and emotional memories can be deleted independently. Security: API credentials use Android Keystore-protected preferences when available. MYRA chat and memory data is stored in a SQLCipher-encrypted Room database; its database key is wrapped by Android Keystore. If encryption verification or key recovery fails, MYRA refuses to replace the existing database.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MyraTextSecondary,
                     )
