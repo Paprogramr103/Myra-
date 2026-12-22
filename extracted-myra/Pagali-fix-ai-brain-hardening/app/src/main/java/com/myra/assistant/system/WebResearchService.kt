@@ -165,7 +165,7 @@ class WebResearchService {
 
     private fun cleanHtml(raw: String): String =
         Html.fromHtml(raw.replace(Regex("""(?is)<br\s*/?>"""), " "), Html.FROM_HTML_MODE_LEGACY)
-            .toString().replace(Regex("\s+"), " ").trim()
+            .toString().replace(Regex("\\s+"), " ").trim()
 
     private fun weatherDescription(code: Int): String = when (code) {
         0 -> "आसमान साफ़"
