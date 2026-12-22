@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,11 +43,14 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun DocumentToolsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    val scope = rememberCoroutineScope()
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var extractedText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("फोटो चुनें। MYRA उसमें मौजूद टेक्स्ट पढ़ सकती है या उसे PDF में सेव कर सकती है।") }
@@ -71,18 +75,25 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            selectedUri = uri
             extractedText = ""
             busy = true
             status = "फोटो पढ़ी जा रही है…"
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                    ?: error("Selected image could not be opened.")
-            }.onSuccess {
-                selectedBitmap = it
-                status = if (it == null) "इस फोटो को पढ़ा नहीं जा सका।" else "फोटो तैयार है। अब OCR या PDF चुनें।"
-            }.onFailure { status = "फोटो नहीं खुली: ${it.message}" }
-            busy = false
+            scope.launch {
+                val decoded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                            ?: error("Selected image could not be decoded.")
+                    }
+                }
+                decoded.onSuccess { bitmap ->
+                    selectedBitmap = bitmap
+                    status = "फोटो तैयार है। अब OCR या PDF चुनें।"
+                }.onFailure { error ->
+                    selectedBitmap = null
+                    status = "फोटो नहीं खुली: ${error.message}"
+                }
+                busy = false
+            }
         }
     }
 
@@ -166,20 +177,36 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                 if (bitmap == null) {
                     status = "पहले फोटो चुनें।"
                 } else {
-                    runCatching {
-                        val document = PdfDocument()
-                        val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width.coerceAtLeast(1), bitmap.height.coerceAtLeast(1), 1).create()
-                        val page = document.startPage(pageInfo)
-                        page.canvas.drawBitmap(bitmap, 0f, 0f, null)
-                        document.finishPage(page)
-                        val output = ByteArrayOutputStream()
-                        document.writeTo(output)
-                        document.close()
-                        output.toByteArray()
-                    }.onSuccess { bytes ->
-                        pendingPdf = bytes
-                        savePdf.launch("MYRA_Document_${System.currentTimeMillis()}.pdf")
-                    }.onFailure { status = "PDF नहीं बन सकी: ${it.message}" }
+                    busy = true
+                    status = "PDF तैयार की जा रही है…"
+                    scope.launch {
+                        val generated = withContext(Dispatchers.Default) {
+                            runCatching {
+                                PdfDocument().use { document ->
+                                    val pageInfo = PdfDocument.PageInfo.Builder(
+                                        bitmap.width.coerceAtLeast(1),
+                                        bitmap.height.coerceAtLeast(1),
+                                        1,
+                                    ).create()
+                                    val page = document.startPage(pageInfo)
+                                    page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+                                    document.finishPage(page)
+                                    ByteArrayOutputStream().use { output ->
+                                        document.writeTo(output)
+                                        output.toByteArray()
+                                    }
+                                }
+                            }
+                        }
+                        generated.onSuccess { bytes ->
+                            pendingPdf = bytes
+                            status = "PDF तैयार है। सेव करने की जगह चुनें।"
+                            savePdf.launch("MYRA_Document_${System.currentTimeMillis()}.pdf")
+                        }.onFailure { error ->
+                            status = "PDF नहीं बन सकी: ${error.message}"
+                        }
+                        busy = false
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth(),
