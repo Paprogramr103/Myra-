@@ -20,6 +20,21 @@ class PersonalityModeTest {
             .forEach { assertEquals(PersonalityMode.ADAPTIVE, PersonalityMode.fromKey(it)) }
     }
     @Test
+    fun toolExecutionBudgetBoundsStepsAndResetsForNextTurn() {
+        val budget = com.myra.assistant.ai.ToolExecutionBudget(maxSteps = 3)
+        budget.beginTurn()
+        org.junit.Assert.assertTrue(budget.tryAcquire())
+        org.junit.Assert.assertTrue(budget.tryAcquire())
+        org.junit.Assert.assertTrue(budget.tryAcquire())
+        org.junit.Assert.assertFalse(budget.tryAcquire())
+        assertEquals(3, budget.usedSteps())
+
+        budget.beginTurn()
+        assertEquals(0, budget.usedSteps())
+        org.junit.Assert.assertTrue(budget.tryAcquire())
+    }
+
+    @Test
     fun systemPromptIncludesVerifiedReasoningAndSafetyProtocol() {
         val prompt = GeminiLiveClient.buildSystemPrompt(MyraSettings())
         listOf(
