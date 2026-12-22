@@ -42,5 +42,7 @@ data class AppCommand(
         const val SET_REMINDER = "SET_REMINDER"
         const val SEND_SOS_ALERT = "SEND_SOS_ALERT"
         const val SEND_TO_PC = "SEND_TO_PC"
+        const val FIND_AND_OPEN_FILE = "FIND_AND_OPEN_FILE"
+        const val PICK_FOLDER = "PICK_FOLDER"
     }
 }
