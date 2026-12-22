@@ -3,6 +3,7 @@ package com.myra.assistant.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -425,6 +426,62 @@ class AccessibilityHelperService : AccessibilityService() {
             depth++
         }
         return false
+    }
+
+    /**
+     * Returns visible, non-password accessibility text from the current foreground
+     * window. Android and individual apps may intentionally hide protected content.
+     */
+    fun readVisibleScreenText(maxChars: Int = 12000): String {
+        val root = rootInActiveWindow ?: return ""
+        val output = StringBuilder()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (output.length >= maxChars || !node.isVisibleToUser || node.isPassword) return
+            val text = node.text?.toString()?.trim().orEmpty()
+            val description = node.contentDescription?.toString()?.trim().orEmpty()
+            if (text.isNotBlank()) output.append(text).append(' ')
+            if (description.isNotBlank() && description != text) output.append(description).append(' ')
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                if (output.length >= maxChars) break
+            }
+        }
+        visit(root)
+        return output.toString().replace(Regex("""\\s+"""), " ").trim().take(maxChars)
+    }
+
+    /**
+     * Captures the active display only after Accessibility is enabled.
+     * Android 11+ is required; the OS may still reject capture for secure windows.
+     * The caller must handle the bitmap promptly and release it after use.
+     */
+    fun captureVisibleScreen(onResult: (Result<Bitmap>) -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        return runCatching {
+            takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                java.util.concurrent.Executor { command -> command.run() },
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        val bitmap = runCatching {
+                            Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                        }.getOrNull()
+                        result.hardwareBuffer.close()
+                        if (bitmap != null) onResult(Result.success(bitmap))
+                        else onResult(Result.failure(IllegalStateException("Android could not create a screenshot bitmap.")))
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        onResult(Result.failure(IllegalStateException("Android screenshot capture failed (code $errorCode). Secure or protected screens may block capture.")))
+                    }
+                },
+            )
+            true
+        }.getOrElse {
+            onResult(Result.failure(it))
+            false
+        }
     }
 
     fun typeText(text: String): Boolean {
