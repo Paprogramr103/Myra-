@@ -38,7 +38,7 @@ class MyraRobolectricTest {
         val defaults = repo.settings.value
         assertEquals(VoiceOption.AOEDE, defaults.voice)
         assertEquals(GeminiModelOption.NATIVE_AUDIO, defaults.model)
-        assertEquals(PersonalityMode.GF, defaults.personality)
+        assertEquals(PersonalityMode.CARING, defaults.personality)
     }
 
     @Test
@@ -57,7 +57,7 @@ class MyraRobolectricTest {
     @Test
     fun `system prompt builds with personality and user name`() {
         val prompt = GeminiLiveClient.buildSystemPrompt(
-            MyraSettings(userName = "Aarav", personality = PersonalityMode.GF),
+            MyraSettings(userName = "Aarav", personality = PersonalityMode.CARING),
             conversationContext = "User: My favourite language is Hindi\\nMYRA: I will remember that.",
         )
         assertTrue(prompt.contains("Aarav"))
