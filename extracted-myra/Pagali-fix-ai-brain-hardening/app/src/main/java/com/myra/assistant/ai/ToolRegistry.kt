@@ -202,6 +202,16 @@ object ToolRegistry {
             requiredParams = listOf("action"),
         ),
         ToolDefinition(
+            name = "find_and_open_file",
+            description = "Open Android's system document picker so the user can find and select a file. MYRA does not scan private folders; Android returns access only after user selection.",
+            commandType = AppCommand.FIND_AND_OPEN_FILE,
+        ),
+        ToolDefinition(
+            name = "pick_folder",
+            description = "Open Android's system folder picker. The user must choose a folder and confirm access; never claim folder access before that.",
+            commandType = AppCommand.PICK_FOLDER,
+        ),
+        ToolDefinition(
             name = "send_to_pc_companion",
             description = "Send a non-sensitive command or note to a paired PC Companion session.",
             commandType = AppCommand.SEND_TO_PC,
