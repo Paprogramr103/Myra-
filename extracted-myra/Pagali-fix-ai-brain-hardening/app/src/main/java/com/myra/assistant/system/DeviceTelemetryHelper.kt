@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.StatFs
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -39,6 +40,15 @@ class DeviceTelemetryHelper(private val context: Context) {
         val usedMb = (totalMb - availMb).coerceAtLeast(0L)
 
         val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val cpuCoreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val cpuLoadAverage1m = runCatching {
+            java.io.File("/proc/loadavg").bufferedReader().use { reader ->
+                reader.readLine()?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.toDoubleOrNull()
+            }
+        }.getOrNull()
+        val storage = StatFs(context.filesDir.absolutePath)
+        val totalStorageMb = (storage.blockCountLong * storage.blockSizeLong) / (1024L * 1024L)
+        val freeStorageMb = (storage.availableBlocksLong * storage.blockSizeLong) / (1024L * 1024L)
 
         return SystemStatus(
             batteryPercent = batteryPct,
@@ -47,6 +57,10 @@ class DeviceTelemetryHelper(private val context: Context) {
             totalRamMb = totalMb,
             timeLabel = timeLabel,
             isTorchOn = isTorchOn,
+            cpuCoreCount = cpuCoreCount,
+            cpuLoadAverage1m = cpuLoadAverage1m,
+            totalStorageMb = totalStorageMb,
+            freeStorageMb = freeStorageMb,
         )
     }
 
