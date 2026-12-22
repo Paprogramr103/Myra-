@@ -289,6 +289,7 @@ class MainActivity : ComponentActivity() {
                             onClearMemories = { viewModel.clearAllMemories() },
                             onClearEmotionalMemories = { viewModel.clearAllEmotionalMemories() },
                             onBack = { navController.popBackStack() },
+                            onQuickCommand = { viewModel.runQuickCommand(it) },
                             onSave = { mode, key, proxyUrl, proxyToken, name, model, voice, personality, port ->
                                 viewModel.saveSettings(
                                     connectionMode = mode,
