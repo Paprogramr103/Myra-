@@ -176,7 +176,6 @@ class AccessibilityHelperService : AccessibilityService() {
                 "click_text" -> clickOnText(step.value)
                 "scroll_down" -> scrollDown()
                 "scroll_up" -> scrollUp()
-                "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
                 else -> false
             }
             if (!success) {
@@ -547,7 +546,7 @@ class AccessibilityHelperService : AccessibilityService() {
         private const val MACRO_PREFS = "myra_macro_automation_v1"
         private const val MACRO_ITEMS = "saved_macros"
         private const val MAX_SAVED_MACROS = 10
-        private val SAFE_MACRO_ACTIONS = setOf("click_text", "scroll_down", "scroll_up", "back")
+        private val SAFE_MACRO_ACTIONS = setOf("click_text", "scroll_down", "scroll_up")
         private val _macroStatus = MutableStateFlow("Macro automation is idle.")
         val macroStatus: StateFlow<String> = _macroStatus
 
