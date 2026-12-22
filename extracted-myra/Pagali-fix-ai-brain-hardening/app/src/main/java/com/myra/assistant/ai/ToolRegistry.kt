@@ -318,4 +318,29 @@ object ToolRegistry {
             else -> null
         }
     }
+
+/**
+ * Bounds native tool execution for one user request. Gemini may plan and run
+ * several dependent steps, but a runaway or repeated tool loop is stopped.
+ */
+class ToolExecutionBudget(private val maxSteps: Int = 8) {
+    private val used = java.util.concurrent.atomic.AtomicInteger(0)
+
+    init {
+        require(maxSteps > 0) { "maxSteps must be positive" }
+    }
+
+    fun beginTurn() {
+        used.set(0)
+    }
+
+    fun tryAcquire(): Boolean {
+        while (true) {
+            val current = used.get()
+            if (current >= maxSteps) return false
+            if (used.compareAndSet(current, current + 1)) return true
+        }
+    }
+
+    fun usedSteps(): Int = used.get()
 }
