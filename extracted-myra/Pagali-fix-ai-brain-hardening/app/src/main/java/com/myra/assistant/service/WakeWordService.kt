@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Permission-based offline wake-word foreground service.
  *
  * A Hindi Vosk acoustic model is packaged into the CI-built APK and used for
- * offline Hindi phrase recognition. This service owns the microphone only while the app is in
+ * Hindi phrase recognition. This service owns the microphone only while the app is in
  * the background. MainActivity pauses this service before Gemini Live takes the mic.
  */
 class WakeWordService : Service() {
@@ -108,8 +108,8 @@ class WakeWordService : Service() {
         }
         acquireCpuWakeLock()
         shouldListen.set(true)
-        _statusNote.value = "Loading offline Hindi MYRA model..."
-        updateNotification("Loading offline Hindi wake-word model...")
+        _statusNote.value = "Loading Hindi MYRA wake model..."
+        updateNotification("Loading Hindi wake-word model...")
         workerThread = thread(name = "MYRA-Offline-WakeWord", isDaemon = true) {
             runKeywordSpotter()
         }
@@ -162,8 +162,8 @@ class WakeWordService : Service() {
             }
             audioRecord = recorder
             recorder.startRecording()
-            _statusNote.value = "Hindi offline wake listening active — कहें ‘हे मायरा’ या ‘सुनो मायरा’।"
-            updateNotification("Hindi offline listening: हे मायरा / सुनो मायरा")
+            _statusNote.value = "Wake listening active — कहें ‘हे मायरा’ या ‘सुनो मायरा’।"
+            updateNotification("Wake listening: हे मायरा / सुनो मायरा")
 
             val pcm = ShortArray(CHUNK_SAMPLES)
             val pcmBytes = ByteArray(CHUNK_SAMPLES * 2)
@@ -197,7 +197,7 @@ class WakeWordService : Service() {
             }
         } catch (error: Exception) {
             if (shouldListen.get()) {
-                _statusNote.value = "Hindi offline wake engine could not start: ${error.message ?: error.javaClass.simpleName}"
+                _statusNote.value = "Hindi wake engine could not start: ${error.message ?: error.javaClass.simpleName}"
                 updateNotification("Wake listener error. Retrying automatically...")
             }
         } finally {
@@ -378,7 +378,7 @@ class WakeWordService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_myra_notif)
-            .setContentTitle("MYRA Offline Wake Word")
+            .setContentTitle("MYRA Wake Word")
             .setContentText(contentText)
             .setContentIntent(openIntent)
             .addAction(0, "Stop", stopIntent)
@@ -407,7 +407,7 @@ class WakeWordService : Service() {
             private set
 
         private val _statusNote = kotlinx.coroutines.flow.MutableStateFlow(
-            "Inactive (offline Hindi wake model is loaded by the app build)",
+            "Inactive (Hindi wake model is included in the app build)",
         )
         val statusNote: kotlinx.coroutines.flow.StateFlow<String> = _statusNote.asStateFlow()
     }
