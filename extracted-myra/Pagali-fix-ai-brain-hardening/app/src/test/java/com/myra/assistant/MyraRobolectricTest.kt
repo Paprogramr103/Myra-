@@ -57,7 +57,7 @@ class MyraRobolectricTest {
     @Test
     fun `system prompt builds with personality and user name`() {
         val prompt = GeminiLiveClient.buildSystemPrompt(
-            MyraSettings(userName = "Aarav", personality = PersonalityMode.CARING),
+            MyraSettings(userName = "Aarav", personality = PersonalityMode.ADAPTIVE),
             conversationContext = "User: My favourite language is Hindi\\nMYRA: I will remember that.",
         )
         assertTrue(prompt.contains("Aarav"))
