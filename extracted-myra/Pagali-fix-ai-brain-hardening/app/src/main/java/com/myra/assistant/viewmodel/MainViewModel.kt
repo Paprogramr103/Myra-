@@ -53,7 +53,9 @@ import com.myra.assistant.service.MyraOverlayService
 import com.myra.assistant.service.PcCompanionService
 import com.myra.assistant.service.WakeWordService
 import com.myra.assistant.service.MyraEdgeLightingService
+import com.myra.assistant.service.AccessibilityHelperService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -638,6 +640,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        if (name == "analyze_visible_screen") {
+            val validationError = ToolRegistry.validationError(name, args)
+            if (validationError != null) {
+                geminiLive?.sendToolResponse(callId, name, JSONObject().put("success", false).put("error", validationError))
+            } else {
+                analyzeVisibleScreenForTool(callId, name)
+            }
+            return
+        }
+
         if (name == "search_myra_history") {
             val request = ChatHistoryToolRegistry.validate(args)
             if (request == null) {
@@ -760,6 +772,91 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     },
                 )
             }
+        }
+    }
+
+    private fun analyzeVisibleScreenForTool(callId: String, toolName: String) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            geminiLive?.sendToolResponse(callId, toolName, JSONObject().put("success", false).put("error", "Android 11 or newer is required for visible-screen capture."))
+            return
+        }
+        if (geminiLive?.isConnected() != true) {
+            geminiLive?.sendToolResponse(callId, toolName, JSONObject().put("success", false).put("error", "Gemini Live is not connected; no screenshot was captured or sent."))
+            return
+        }
+        val service = AccessibilityHelperService.instance
+        if (service == null) {
+            geminiLive?.sendToolResponse(callId, toolName, JSONObject().put("success", false).put("error", "Enable MYRA Accessibility Service in Android Settings, then ask again."))
+            return
+        }
+        val callbackHandled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val accepted = service.captureVisibleScreen { capture ->
+            if (!callbackHandled.compareAndSet(false, true)) return@captureVisibleScreen
+            capture.onFailure { error ->
+                geminiLive?.sendToolResponse(
+                    callId,
+                    toolName,
+                    JSONObject().put("success", false).put("error", error.message ?: "Android blocked screen capture."),
+                )
+                myraRepo.log("WARN", "ScreenAnalysis", "Screen capture failed or was blocked by Android.")
+            }
+            capture.onSuccess { capturedBitmap ->
+                viewModelScope.launch {
+                    val encoded = runCatching {
+                        withContext(Dispatchers.Default) {
+                            val software = if (capturedBitmap.config == android.graphics.Bitmap.Config.HARDWARE) {
+                                capturedBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                                    ?: error("Could not prepare the screen image.")
+                            } else capturedBitmap
+                            val scale = minOf(1f, 1600f / maxOf(software.width, software.height))
+                            val scaled = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+                                software,
+                                (software.width * scale).toInt().coerceAtLeast(1),
+                                (software.height * scale).toInt().coerceAtLeast(1),
+                                true,
+                            ) else software
+                            try {
+                                java.io.ByteArrayOutputStream().use { output ->
+                                    check(scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, output)) {
+                                        "Could not encode the screen image."
+                                    }
+                                    output.toByteArray().takeIf { it.isNotEmpty() && it.size <= 4 * 1024 * 1024 }
+                                        ?: error("The captured screen image is too large.")
+                                }
+                            } finally {
+                                if (scaled !== software) scaled.recycle()
+                                if (software !== capturedBitmap) software.recycle()
+                                capturedBitmap.recycle()
+                            }
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (encoded.isFailure) {
+                            geminiLive?.sendToolResponse(
+                                callId,
+                                toolName,
+                                JSONObject().put("success", false).put("error", encoded.exceptionOrNull()?.message ?: "Screen image preparation failed."),
+                            )
+                            return@withContext
+                        }
+                        val prompt = "Analyze this user-requested screenshot of the currently visible Android screen. Explain the visible interface and non-sensitive content. Do not read out or repeat OTPs, PINs, passwords, bank/card details, private authentication codes, or similarly sensitive text; if any are visible, only say sensitive information is present. Do not infer anything hidden behind secure/protected regions."
+                        val sent = geminiLive?.sendImageWithPrompt(encoded.getOrThrow(), prompt) == true
+                        geminiLive?.sendToolResponse(
+                            callId,
+                            toolName,
+                            JSONObject().apply {
+                                put("success", sent)
+                                put("imageSent", sent)
+                                put("message", if (sent) "The visible screen image was sent to Gemini Live for analysis. Describe only visible, non-sensitive content." else "The screenshot was captured but could not be sent to Gemini Live.")
+                            },
+                        )
+                        if (sent) myraRepo.log("INFO", "ScreenAnalysis", "User-requested visible-screen image sent to Gemini Live.")
+                    }
+                }
+            }
+        }
+        if (!accepted && callbackHandled.compareAndSet(false, true)) {
+            geminiLive?.sendToolResponse(callId, toolName, JSONObject().put("success", false).put("error", "Android did not accept the screenshot request."))
         }
     }
 
