@@ -200,6 +200,11 @@ object ToolRegistry {
             commandType = AppCommand.CAPTURE_SCREENSHOT,
         ),
         ToolDefinition(
+            name = "analyze_visible_screen",
+            description = "Visually inspect the currently visible Android app screen only when the user explicitly asks MYRA to analyze or explain what is on their screen. Requires MYRA Accessibility Service and Android screenshot support. Send a user-consented screenshot to Gemini Live for visual analysis. Never expose OTPs, PINs, passwords, banking data, or other sensitive text; never claim to capture secure/protected windows.",
+            commandType = "ANALYZE_VISIBLE_SCREEN",
+        ),
+        ToolDefinition(
             name = "control_spotify",
             description = "Control Spotify playback using its active Android media session. Requires the user to enable MYRA Notification Access in Android Settings and Spotify to have an active media session. Use only for an explicit Play, Pause, or Next request; report failure if no Spotify session is available.",
             commandType = AppCommand.SPOTIFY_MEDIA_CONTROL,
