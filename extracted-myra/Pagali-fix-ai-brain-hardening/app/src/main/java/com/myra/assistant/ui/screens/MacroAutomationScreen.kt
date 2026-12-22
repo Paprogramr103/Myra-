@@ -40,6 +40,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
     var macroName by remember { mutableStateOf("") }
     var macroNames by remember { mutableStateOf(AccessibilityHelperService.instance?.availableMacroNames().orEmpty()) }
     var recording by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroRecording() == true) }
+    var macroPlaying by remember { mutableStateOf(AccessibilityHelperService.instance?.isMacroPlaying() == true) }
     var pendingReplay by remember { mutableStateOf<String?>(null) }
     var pendingCopy by remember { mutableStateOf<String?>(null) }
     var copyName by remember { mutableStateOf("") }
@@ -50,6 +51,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
         val current = AccessibilityHelperService.instance
         macroNames = current?.availableMacroNames().orEmpty()
         recording = current?.isMacroRecording() == true
+        macroPlaying = current?.isMacroPlaying() == true
         serviceConnected = current != null
     }
 
@@ -174,7 +176,15 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
                         status = if (saved) "Macro saved on this device." else "No safe actions were recorded, or device storage could not save the macro."
                         refresh()
                     },
-                ) { Text("Stop") }
+                ) { Text("Stop recording") }
+                OutlinedButton(
+                    enabled = macroPlaying,
+                    onClick = {
+                        val cancelled = AccessibilityHelperService.instance?.cancelMacroPlayback() == true
+                        status = if (cancelled) "Macro playback cancelled immediately." else "No macro is currently running."
+                        refresh()
+                    },
+                ) { Text("Stop playback") }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -209,7 +219,7 @@ fun MacroAutomationScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(2.dp))
         Text(
-            "Safety: up to 30 steps per macro; max 10 macros. Safe click labels, scrolling and Back actions are stored in MYRA private app storage. Playback is bound to the original app and stops if that app changes. Text entry and sensitive actions are not recorded.",
+            "Safety: up to 30 steps per macro; max 10 macros. Safe click labels, scrolling and Back actions are stored in MYRA private app storage. Playback is bound to the original app, stops if that app changes, and can be cancelled immediately with Stop playback. Text entry and sensitive actions are not recorded.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
