@@ -179,6 +179,17 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `registers OCR and image to PDF document tools`() {
+        assertNull(ToolRegistry.validationError("open_document_tools", JSONObject()))
+        val command = ToolRegistry.toAppCommand("open_document_tools", JSONObject())
+        assertEquals(AppCommand.OPEN_DOCUMENT_TOOLS, command?.type)
+        assertTrue(
+            ToolRegistry.definitions.first { it.name == "open_document_tools" }
+                .description.contains("ML Kit text recognition"),
+        )
+    }
+
+    @Test
     fun `registers visible screen reading as an explicit permission based tool`() {
         assertNull(ToolRegistry.validationError("read_visible_screen", JSONObject()))
         val command = ToolRegistry.toAppCommand("read_visible_screen", JSONObject())
