@@ -158,7 +158,13 @@ class AndroidToolsExecutor(
                         append("RAM ${status.usedRamMb}/${status.totalRamMb} MB, ")
                         append("CPU ${status.cpuCoreCount} cores")
                         status.cpuLoadAverage1m?.let { append(", 1-minute load average ${"%.2f".format(Locale.US, it)}") }
-                        append(", Phone data storage ${status.freeStorageMb} MB free of ${status.totalStorageMb} MB, ")
+                        val usedStorageMb = (status.totalStorageMb - status.freeStorageMb).coerceAtLeast(0L)
+                        val storagePercent = if (status.totalStorageMb > 0L) {
+                            (usedStorageMb * 100L / status.totalStorageMb).coerceIn(0L, 100L)
+                        } else null
+                        append(", Device storage ${usedStorageMb} MB used, ${status.freeStorageMb} MB free of ${status.totalStorageMb} MB")
+                        storagePercent?.let { append(" (${it}% used)") }
+                        append(", ")
                         append("Time ${status.timeLabel}.")
                     },
                 )
