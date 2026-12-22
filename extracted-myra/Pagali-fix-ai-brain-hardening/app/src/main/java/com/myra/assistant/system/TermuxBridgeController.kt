@@ -42,7 +42,7 @@ object TermuxBridgeController {
     val state: StateFlow<TermuxExecutionState> = mutableState
     @Volatile private var activeNonce: String? = null
 
-    fun execute(context: Context, rawCommand: String): Boolean {
+    fun execute(context: Context, rawCommand: String, background: Boolean = false): Boolean {
         val command = rawCommand.trim()
         mutableState.value = TermuxExecutionState(command = command, status = TermuxExecutionStatus.VALIDATING)
         if (command.isBlank() || command.length > 4000) {
@@ -79,8 +79,8 @@ object TermuxBridgeController {
             putExtra(EXTRA_COMMAND_PATH, "/data/data/com.termux/files/usr/bin/bash")
             putExtra(EXTRA_ARGUMENTS, arrayOf("-lc", command))
             putExtra(EXTRA_WORKDIR, "/data/data/com.termux/files/home")
-            putExtra(EXTRA_BACKGROUND, false)
-            putExtra(EXTRA_SESSION_ACTION, "0")
+            putExtra(EXTRA_BACKGROUND, background)
+            if (!background) putExtra(EXTRA_SESSION_ACTION, "0")
             putExtra(EXTRA_PENDING_INTENT, callback)
         }
         return try {
@@ -89,7 +89,7 @@ object TermuxBridgeController {
             mutableState.value = TermuxExecutionState(
                 command = command,
                 status = TermuxExecutionStatus.WAITING_FOR_RESULT,
-                detail = "Command sent to Termux. Waiting for terminal result.",
+                detail = if (background) "Command sent to Termux background runner. Waiting for separate stdout/stderr and exit code." else "Command sent to visible Termux terminal. Waiting for session transcript and exit code.",
                 startedAtElapsed = startedAt,
             )
             handler.postDelayed({
@@ -125,7 +125,7 @@ object TermuxBridgeController {
             return
         }
         val stdout = result.getString("stdout").orEmpty()
-        val stderr = result.getString("stderr").orEmpty()
+        val stderr = result.getString("stderr") ?: if (mutableState.value.detail.contains("visible Termux")) "Not separately returned for foreground terminal sessions; errors may be included in the session transcript." else ""
         val exitCode = if (result.containsKey("exitCode")) result.getInt("exitCode") else null
         val internalError = result.getInt("err", Activity.RESULT_OK)
         val errorMessage = result.getString("errmsg").orEmpty()
