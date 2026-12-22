@@ -38,7 +38,7 @@ class MyraRobolectricTest {
         val defaults = repo.settings.value
         assertEquals(VoiceOption.AOEDE, defaults.voice)
         assertEquals(GeminiModelOption.NATIVE_AUDIO, defaults.model)
-        assertEquals(PersonalityMode.CARING, defaults.personality)
+        assertEquals(PersonalityMode.ADAPTIVE, defaults.personality)
     }
 
     @Test
