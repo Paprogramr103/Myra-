@@ -16,6 +16,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ fun TermuxBridgeScreen(onBack: () -> Unit) {
     val state by TermuxBridgeController.state.collectAsStateWithLifecycle()
     var command by remember { mutableStateOf("") }
     var showApproval by remember { mutableStateOf(false) }
+    var backgroundExecution by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -52,6 +55,13 @@ fun TermuxBridgeScreen(onBack: () -> Unit) {
             placeholder = { Text("Example: python --version") },
             minLines = 3,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Background execution", style = MaterialTheme.typography.titleSmall)
+                Text("Separate stdout/stderr; Termux UI may not open.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = backgroundExecution, onCheckedChange = { backgroundExecution = it })
+        }
         Button(
             onClick = { showApproval = true },
             enabled = command.isNotBlank() && state.status != TermuxExecutionStatus.WAITING_FOR_RESULT,
@@ -89,7 +99,7 @@ fun TermuxBridgeScreen(onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     showApproval = false
-                    TermuxBridgeController.execute(context, command)
+                    TermuxBridgeController.execute(context, command, backgroundExecution)
                 }) { Text("Run") }
             },
             dismissButton = {
