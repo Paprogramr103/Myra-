@@ -46,6 +46,7 @@ import com.myra.assistant.ui.screens.DiagnosticsAndPermissionsScreen
 import com.myra.assistant.ui.screens.MainDashboardScreen
 import com.myra.assistant.ui.screens.MacroAutomationScreen
 import com.myra.assistant.ui.screens.ScreenRecordingScreen
+import com.myra.assistant.ui.screens.TermuxBridgeScreen
 import com.myra.assistant.ui.screens.SettingsScreen
 import com.myra.assistant.ui.theme.MyraTheme
 import com.myra.assistant.viewmodel.MainViewModel
@@ -77,6 +78,9 @@ object RouteDocuments
 
 @Serializable
 object RouteScreenRecording
+
+@Serializable
+object RouteTermuxBridge
 
 @Serializable
 data class RouteCreativeStudio(val initialPrompt: String = "", val initialMode: String = "SKETCH")
@@ -214,6 +218,7 @@ class MainActivity : ComponentActivity() {
                             "camera" -> navController.navigate(RouteCameraVision)
                             "documents" -> navController.navigate(RouteDocuments)
                             "recording" -> navController.navigate(RouteScreenRecording)
+                            "termux" -> navController.navigate(RouteTermuxBridge)
                             "creative" -> navController.navigate(RouteCreativeStudio())
                             else -> {
                                 if (target.startsWith("creative|")) {
@@ -257,6 +262,7 @@ class MainActivity : ComponentActivity() {
                             onOpenScanner = { navController.navigate(RouteScanner) },
                             onOpenCamera = { navController.navigate(RouteCameraVision) },
                             onOpenRecording = { navController.navigate(RouteScreenRecording) },
+                            onOpenTermux = { navController.navigate(RouteTermuxBridge) },
                         )
                     }
 
@@ -400,6 +406,10 @@ class MainActivity : ComponentActivity() {
 
                     composable<RouteScreenRecording> {
                         ScreenRecordingScreen(onBack = { navController.popBackStack() })
+                    }
+
+                    composable<RouteTermuxBridge> {
+                        TermuxBridgeScreen(onBack = { navController.popBackStack() })
                     }
 
                     composable<RouteScanner> {
