@@ -129,6 +129,19 @@ class AndroidToolsExecutor(
                     )
                 }
             }
+            AppCommand.READ_VISIBLE_SCREEN -> {
+                val service = AccessibilityHelperService.instance
+                if (service == null || !AccessibilityHelperService.isEnabled(context)) {
+                    ToolExecutionResult(false, "MYRA Accessibility permission is not enabled. Turn it on in Android Settings, then ask me to read the screen again.")
+                } else {
+                    val visibleText = withContext(Dispatchers.Main) { service.readVisibleScreenText(maxChars = 6000) }
+                    if (visibleText.isBlank()) {
+                        ToolExecutionResult(false, "No readable visible text was exposed by the current screen. The app may hide its content or the screen may be protected.")
+                    } else {
+                        ToolExecutionResult(true, "Visible screen text (password fields are excluded): $visibleText")
+                    }
+                }
+            }
             AppCommand.DEVICE_STATUS -> {
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
