@@ -146,6 +146,11 @@ object ToolRegistry {
             commandType = AppCommand.FIND_PARKING,
         ),
         ToolDefinition(
+            name = "open_document_tools",
+            description = "Open MYRA Document Tools so the user can explicitly choose a photo or document image, run on-device ML Kit text recognition, or create and save a PDF copy of the selected image. Never claim OCR or PDF completion until the user selects a file and the operation succeeds.",
+            commandType = AppCommand.OPEN_DOCUMENT_TOOLS,
+        ),
+        ToolDefinition(
             name = "open_camera_vision",
             description = "Open MYRA's in-app CameraX visual capture screen and analyze a user-approved photo with Gemini Live.",
             commandType = AppCommand.CAMERA_VISION,
@@ -337,6 +342,7 @@ object ToolRegistry {
             "save_parking_spot" -> AppCommand(AppCommand.SAVE_PARKING, mapOf("note" to args.optString("note")))
             "find_parking_spot" -> AppCommand(AppCommand.FIND_PARKING)
             "open_camera_vision" -> AppCommand(AppCommand.CAMERA_VISION)
+            "open_document_tools" -> AppCommand(AppCommand.OPEN_DOCUMENT_TOOLS)
             "open_barcode_scanner" -> AppCommand(AppCommand.SCAN_BARCODE)
             "send_sos_alert" -> AppCommand(AppCommand.SEND_SOS_ALERT)
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
