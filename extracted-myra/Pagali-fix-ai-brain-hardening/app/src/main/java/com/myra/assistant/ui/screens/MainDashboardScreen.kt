@@ -653,7 +653,7 @@ private fun ChatHistoryList(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Tap the mic to talk with MYRA in Hindi / English, or type a command below.",
+                text = "Tap the mic to talk with MYRA, or type a command below.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MyraTextSecondary,
                 textAlign = TextAlign.Center,
