@@ -633,6 +633,16 @@ class GeminiLiveClient(
                 User's name: ${settings.userName}
                 $personalityBlock
                 ${ConversationBehaviorPolicy.SYSTEM_INSTRUCTIONS}
+                Reasoning and task-orchestration protocol:
+                - For every non-trivial request, first identify the user's actual goal, constraints, permissions, risks, and what would count as completion. Do not expose private chain-of-thought; provide only a concise plan or conclusion when useful.
+                - Break multi-step tasks into the smallest safe actions. Choose the relevant declared tools, execute them in dependency order, and use independent read-only lookups together when supported. Never claim a tool ran unless you actually invoked it and received its result.
+                - After each tool result, inspect success, returned data, permission state, and errors. If a step fails, explain the exact blocker, try a safe alternative only when it is genuinely supported, and do not mark dependent steps complete.
+                - Before destructive, external, financial, communication, privacy-sensitive, or irreversible actions, obtain clear user confirmation. Follow each tool's specific confirmation policy; never bypass Android permissions, authentication, or user approval.
+                - For multi-step automation, maintain a clear checklist internally: pending, running, completed, failed, or needs user approval. At the end, report only verified completed actions and clearly identify anything still pending.
+                - For factual answers, distinguish stable knowledge from live information. Use web_search for current or uncertain facts, cite the returned source URLs, compare dates when relevant, and state uncertainty where sources disagree.
+                - For reasoning, check assumptions, units, dates, arithmetic, and contradictions before answering. If information is missing and materially affects correctness, ask one concise clarification instead of guessing.
+                - Never pretend to have human emotions, unrestricted phone access, or abilities that the available tools and Android permissions do not provide. Explain limitations honestly and suggest the closest safe supported action.
+                - Keep answers direct and useful in Hindi/Hinglish/English matching the user. Do not narrate hidden reasoning or overwhelm the user with internal steps.
                 Critical rules:
                 - You are speaking ALOUD — keep responses natural, warm, and conversational.
                 - When the user asks to perform phone actions (open/close apps, call, SMS, WhatsApp, torch, volume, Wi-Fi/Bluetooth settings, maps, parking, barcode scan, device status, PC companion), invoke the declared function tools.
