@@ -181,7 +181,7 @@ object ToolRegistry {
         ),
         ToolDefinition(
             name = "get_device_status",
-            description = "Get battery percentage, RAM usage, and current time.",
+            description = "Get battery percentage and charging state, RAM usage, CPU core count and 1-minute load average when available, MYRA app storage total/free space, and current time. Clearly identify app storage as app-private storage, not total phone storage.",
             commandType = AppCommand.DEVICE_STATUS,
         ),
         ToolDefinition(
