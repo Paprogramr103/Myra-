@@ -2,6 +2,7 @@ package com.myra.assistant.ui.screens
 
 import com.myra.assistant.ai.GeminiImageGenerationService
 import android.Manifest
+import android.app.WallpaperManager
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -156,7 +157,28 @@ fun CreativeStudioScreen(
                     }
                     result = generated.bitmap
                     generatedDescription = generated.description
-                    status = "आपकी AI तस्वीर तैयार है। Save दबाकर गैलरी में रखें।"
+                    val wallpaperRequested = requestedMode == StudioMode.CREATE &&
+                        (initialPrompt.contains("wallpaper", ignoreCase = true) ||
+                            initialPrompt.contains("वॉलपेपर", ignoreCase = true))
+                    if (wallpaperRequested) {
+                        val applied = withContext(Dispatchers.IO) {
+                            runCatching {
+                                WallpaperManager.getInstance(context).setBitmap(
+                                    generated.bitmap,
+                                    null,
+                                    true,
+                                    WallpaperManager.FLAG_SYSTEM,
+                                )
+                            }.isSuccess
+                        }
+                        status = if (applied) {
+                            "AI तस्वीर तैयार है और Home Screen wallpaper लगा दिया गया है।"
+                        } else {
+                            "AI तस्वीर तैयार है, लेकिन wallpaper लागू नहीं हुआ। Save करके फिर से लगाएँ।"
+                        }
+                    } else {
+                        status = "आपकी AI तस्वीर तैयार है। Save दबाकर गैलरी में रखें।"
+                    }
                 } catch (error: Exception) {
                     status = error.message ?: "Gemini image generation विफल हुआ।"
                 } finally {
