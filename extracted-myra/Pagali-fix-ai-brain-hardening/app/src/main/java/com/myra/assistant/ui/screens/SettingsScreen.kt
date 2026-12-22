@@ -72,6 +72,7 @@ import com.myra.assistant.data.db.UserMemoryEntity
 import com.myra.assistant.data.db.EmotionalMemoryEntity
 import com.myra.assistant.data.db.PendingMemoryEntity
 import com.myra.assistant.data.db.ActionAuditEntity
+import com.myra.assistant.model.AppCommand
 import com.myra.assistant.model.ConnectionMode
 import com.myra.assistant.model.GeminiModelOption
 import com.myra.assistant.model.MyraSettings
@@ -113,6 +114,7 @@ fun SettingsScreen(
     onClearMemories: () -> Unit,
     onClearEmotionalMemories: () -> Unit,
     onBack: () -> Unit,
+    onQuickCommand: (AppCommand) -> Unit,
     onSave: (
         connectionMode: ConnectionMode,
         apiKey: String,
@@ -458,7 +460,31 @@ fun SettingsScreen(
                 }
             }
 
-            item { SettingsSectionHeader("PERSONALIZATION", "Your trusted contacts and assistant identity") }
+            item { SettingsSectionHeader("DEVICE SHORTCUTS", "Torch and parking controls") }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        onQuickCommand(AppCommand(if (uiState.systemStatus.isTorchOn) AppCommand.FLASHLIGHT_OFF else AppCommand.FLASHLIGHT_ON))
+                    },
+                ) { Text(if (uiState.systemStatus.isTorchOn) "Torch OFF" else "Torch ON") }
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { onQuickCommand(AppCommand(AppCommand.SAVE_PARKING)) },
+                ) { Text("Save Park") }
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { onQuickCommand(AppCommand(AppCommand.FIND_PARKING)) },
+                ) { Text("Find Car") }
+            }
+        }
+
+        item { SettingsSectionHeader("PERSONALIZATION", "Your trusted contacts and assistant identity") }
 
             // 4. Prime Contacts
             item {
