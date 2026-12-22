@@ -577,7 +577,7 @@ fun SettingsScreen(
                     )
                     ServiceToggleRow(
                         title = "Foreground Voice Trigger",
-                        subtitle = "Uses OS SpeechRecognizer with a persistent notification ($wakeWordStatusNote). Prefers on-device speech recognition when Android supports it; otherwise may use network. Not a dedicated hotword model. Open MYRA after reboot to restart.",
+                        subtitle = "Uses MYRA's Hindi wake-phrase engine with a persistent notification ($wakeWordStatusNote). It pauses while Gemini Live uses the microphone. Open MYRA after reboot to restart.",
                         checked = settings.wakeWordEnabled || uiState.wakeWordRunning,
                         testTag = "toggle_wake_word",
                         onCheckedChange = onToggleWakeWord,
