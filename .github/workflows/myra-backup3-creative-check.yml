@@ -55,9 +55,12 @@ jobs:
             "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip" \
             --output "$ARCHIVE"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/vosk-model"
-          SOURCE_DIR="$RUNNER_TEMP/vosk-model/vosk-model-small-hi-0.22"
-          test -s "$SOURCE_DIR/uuid"
-          test -s "$SOURCE_DIR/am/final.mdl"
+          SOURCE_DIR="$(find "$RUNNER_TEMP/vosk-model" -type f -name uuid -print -quit | xargs -r dirname)"
+          if [ -z "$SOURCE_DIR" ] || [ ! -s "$SOURCE_DIR/am/final.mdl" ]; then
+            echo "Downloaded archive does not contain the expected Hindi Vosk model layout."
+            find "$RUNNER_TEMP/vosk-model" -maxdepth 4 -type f | head -80
+            exit 1
+          fi
           rm -rf "$MODEL_DIR"
           mkdir -p "$MODEL_DIR"
           cp -a "$SOURCE_DIR/." "$MODEL_DIR/"
