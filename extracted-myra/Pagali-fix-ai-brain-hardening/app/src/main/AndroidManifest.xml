@@ -4,6 +4,7 @@
 
     <!-- Network & Connectivity -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
@@ -72,6 +73,7 @@
         <package android:name="com.instagram.android" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.spotify.music" />
+        <package android:name="com.termux" />
     </queries>
 
     <application
@@ -169,6 +171,11 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <receiver
+            android:name=".system.TermuxResultReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <!-- Accessibility Helper Service -->
         <service
