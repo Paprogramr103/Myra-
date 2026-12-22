@@ -105,6 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastPromptedWhatsAppMessage: PendingWhatsAppMessage? = null
     private val commandExecutionLock = Any()
     private val recentCommandExecutions = mutableMapOf<String, Long>()
+    private val toolExecutionBudget = ToolExecutionBudget(maxSteps = 8)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -299,7 +300,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             onInputTranscript = { chunk ->
                 synchronized(inputTranscriptBuffer) {
-                    if (inputTranscriptBuffer.isEmpty()) latestUserUtterance = ""
+                    if (inputTranscriptBuffer.isEmpty()) {
+                        latestUserUtterance = ""
+                        toolExecutionBudget.beginTurn()
+                    }
                     inputTranscriptBuffer.append(chunk)
                 }
             }
@@ -511,6 +515,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        toolExecutionBudget.beginTurn()
         latestUserUtterance = text
         viewModelScope.launch {
             myraRepo.addChatMessage(text, isUser = true, source = "text")
@@ -617,6 +622,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun handleGeminiToolCall(callId: String, name: String, args: JSONObject) {
+        if (!toolExecutionBudget.tryAcquire()) {
+            val message = "This request reached MYRA's safe limit of 8 tool steps. I stopped further actions to prevent a repeated or runaway automation loop."
+            myraRepo.log("WARN", "ToolOrchestration", "Blocked extra tool call '$name' after 8 steps.")
+            geminiLive?.sendToolResponse(
+                callId,
+                name,
+                JSONObject().apply {
+                    put("success", false)
+                    put("status", "step_limit_reached")
+                    put("error", message)
+                    put("completedSteps", toolExecutionBudget.usedSteps())
+                },
+            )
+            return
+        }
+
         if (name == "search_myra_history") {
             val request = ChatHistoryToolRegistry.validate(args)
             if (request == null) {
@@ -717,7 +738,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     name,
                     JSONObject().apply {
                         put("success", result.success)
+                        put("status", if (result.success) "executor_reported_success" else "failed")
+                        put("executorReportedSuccess", result.success)
                         put("message", result.message)
+                        put("recoveryHint", if (result.success) "" else "Inspect the error. If a safe, supported alternative exists and the action is not an external or irreversible side effect, try it at most once; otherwise explain the blocker.")
                     },
                 )
                 if (cmd.type == AppCommand.WHATSAPP_MSG && result.success) {
