@@ -13,6 +13,9 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
 import android.media.AudioManager
+import android.media.MediaSessionManager
+import android.content.ComponentName
+import android.provider.Settings
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -133,6 +136,7 @@ class AndroidToolsExecutor(
                 }
             }
             AppCommand.CAPTURE_SCREENSHOT -> captureScreenshot()
+            AppCommand.SPOTIFY_MEDIA_CONTROL -> controlSpotify(command.params["action"].orEmpty())
             AppCommand.READ_VISIBLE_SCREEN -> {
                 val service = AccessibilityHelperService.instance
                 if (service == null || !AccessibilityHelperService.isEnabled(context)) {
@@ -734,6 +738,48 @@ class AndroidToolsExecutor(
      * to the app's own Pictures/MYRA media collection. Secure windows are rejected
      * by Android; a successful result is returned only after the image is written.
      */
+    private fun controlSpotify(action: String): ToolExecutionResult {
+        val normalized = action.trim().lowercase()
+        if (normalized !in setOf("play", "pause", "next")) {
+            return ToolExecutionResult(false, "Spotify action not supported. Use play, pause, or next.")
+        }
+        val enabledListeners = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS,
+        ).orEmpty()
+        val listenerComponent = ComponentName(context, com.myra.assistant.service.MyraNotificationListenerService::class.java)
+        val listenerEnabled = enabledListeners.split(':').any { value ->
+            runCatching { ComponentName.unflattenFromString(value) == listenerComponent }.getOrDefault(false)
+        }
+        if (!listenerEnabled) {
+            return ToolExecutionResult(
+                false,
+                "Spotify control needs MYRA Notification Access. Enable Notification access for MYRA in Android Settings, then try again.",
+            )
+        }
+        val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+            ?: return ToolExecutionResult(false, "Android Media Session service is unavailable.")
+        val controllers = try {
+            manager.getActiveSessions(listenerComponent)
+        } catch (_: SecurityException) {
+            return ToolExecutionResult(false, "Android denied Spotify media-session access. Check MYRA Notification Access.")
+        } catch (error: Exception) {
+            return ToolExecutionResult(false, "Could not read active media sessions: ${error.message ?: "unknown error"}.")
+        }
+        val spotify = controllers.firstOrNull { it.packageName == "com.spotify.music" }
+            ?: return ToolExecutionResult(false, "Spotify has no active media session. Open Spotify and start or resume a track first.")
+        return try {
+            when (normalized) {
+                "play" -> spotify.transportControls.play()
+                "pause" -> spotify.transportControls.pause()
+                "next" -> spotify.transportControls.skipToNext()
+            }
+            ToolExecutionResult(true, "Spotify ${normalized} command sent to its active media session.")
+        } catch (error: Exception) {
+            ToolExecutionResult(false, "Spotify ${normalized} command failed: ${error.message ?: "media session unavailable"}.")
+        }
+    }
+
     private suspend fun captureScreenshot(): ToolExecutionResult {
         val service = AccessibilityHelperService.instance
         if (service == null || !AccessibilityHelperService.isEnabled(context)) {
