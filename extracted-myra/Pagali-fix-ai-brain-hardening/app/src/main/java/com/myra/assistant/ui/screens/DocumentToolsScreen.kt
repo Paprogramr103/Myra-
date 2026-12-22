@@ -125,17 +125,17 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                         status = "पहले फोटो चुनें।"
                     } else {
                         busy = true
-                        status = "हिंदी टेक्स्ट पढ़ा जा रहा है…"
+                        status = "Devanagari text is being recognized…"
                         val recognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
                         recognizer.process(InputImage.fromBitmap(bitmap, 0))
                             .addOnSuccessListener { result ->
                                 extractedText = result.text
-                                status = if (result.text.isBlank()) "हिंदी टेक्स्ट नहीं मिला।" else "हिंदी टेक्स्ट पढ़ लिया गया।"
+                                status = if (result.text.isBlank()) "No Devanagari text found." else "Devanagari text recognized."
                                 busy = false
                                 recognizer.close()
                             }
                             .addOnFailureListener { error ->
-                                status = "Hindi OCR विफल हुआ: ${error.message ?: "unknown error"}"
+                                status = "Devanagari OCR failed: ${error.message ?: "unknown error"}"
                                 busy = false
                                 recognizer.close()
                             }
@@ -143,7 +143,7 @@ fun DocumentToolsScreen(onBack: () -> Unit) {
                 },
                 modifier = Modifier.weight(1f),
                 enabled = !busy && selectedBitmap != null,
-            ) { Text("हिंदी OCR") }
+            ) { Text("Devanagari OCR") }
             Button(
                 onClick = {
                     val bitmap = selectedBitmap
