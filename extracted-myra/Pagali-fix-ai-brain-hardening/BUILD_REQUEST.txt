@@ -1,0 +1,3 @@
+Build request for MYRA fast-voice, no-Termux baseline.
+Source branch: work/branch4-fast-voice-no-guardian
+Preserve Gemini Live Aoede voice configuration.
