@@ -142,6 +142,21 @@ class ToolRegistryTest {
         assertEquals("I will be late", whatsapp?.params?.get("message"))
     }
     @Test
+    fun `registers Spotify play pause next media control`() {
+        for (action in listOf("play", "pause", "next")) {
+            val args = JSONObject().put("action", action)
+            assertNull(ToolRegistry.validationError("control_spotify", args))
+            val command = ToolRegistry.toAppCommand("control_spotify", args)
+            assertEquals(AppCommand.SPOTIFY_MEDIA_CONTROL, command?.type)
+            assertEquals(action, command?.params?.get("action"))
+        }
+        assertTrue(
+            ToolRegistry.definitions.first { it.name == "control_spotify" }
+                .description.contains("Notification Access"),
+        )
+    }
+
+    @Test
     fun `registers explicit screenshot capture and maps it to native command`() {
         assertNull(ToolRegistry.validationError("capture_screenshot", JSONObject()))
         val command = ToolRegistry.toAppCommand("capture_screenshot", JSONObject())
