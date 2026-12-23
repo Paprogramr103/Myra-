@@ -361,6 +361,22 @@ object ToolRegistry {
             requiredParams = listOf("title", "repeat_days"),
         ),
         ToolDefinition(
+            name = "list_reminders",
+            description = "List the user's saved one-time and recurring MYRA reminders, including their IDs and next scheduled times. Read-only; do not change or cancel anything.",
+            commandType = AppCommand.LIST_REMINDERS,
+            parameters = emptyMap(),
+            requiredParams = emptyList(),
+        ),
+        ToolDefinition(
+            name = "cancel_reminder",
+            description = "Cancel one saved MYRA reminder by its exact numeric reminder_id. Only cancel when the user clearly asks to cancel that reminder.",
+            commandType = AppCommand.CANCEL_REMINDER,
+            parameters = mapOf(
+                "reminder_id" to ("STRING" to "Exact numeric ID returned by list_reminders"),
+            ),
+            requiredParams = listOf("reminder_id"),
+        ),
+        ToolDefinition(
             name = "get_device_status",
             description = "Get battery percentage, RAM usage, and current time.",
             commandType = AppCommand.DEVICE_STATUS,
@@ -499,6 +515,9 @@ object ToolRegistry {
             "set_recurring_reminder" -> if (args.optString("repeat_days").toIntOrNull()?.let { it in 1..365 } != true) {
                 return "Argument 'repeat_days' must be between 1 and 365."
             }
+            "cancel_reminder" -> if (args.optString("reminder_id").toIntOrNull()?.let { it > 0 } != true) {
+                return "Argument 'reminder_id' must be a positive integer returned by list_reminders."
+            }
             "set_alarm" -> {
                 if (args.optString("hour").toIntOrNull()?.let { it in 0..23 } != true) return "Argument 'hour' must be 0..23."
                 if (args.optString("minute").toIntOrNull()?.let { it in 0..59 } != true) return "Argument 'minute' must be 0..59."
@@ -599,6 +618,8 @@ object ToolRegistry {
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
             "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "repeat_days" to args.getString("repeat_days")))
+            "list_reminders" -> AppCommand(AppCommand.LIST_REMINDERS)
+            "cancel_reminder" -> AppCommand(AppCommand.CANCEL_REMINDER, mapOf("reminder_id" to args.getString("reminder_id")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
