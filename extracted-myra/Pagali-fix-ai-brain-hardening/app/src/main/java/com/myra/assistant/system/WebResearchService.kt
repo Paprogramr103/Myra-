@@ -223,63 +223,47 @@ internal fun wikipediaHostForQuery(query: String): String =
 
 
 /**
- * Parses both Google News RSS (<item>) and Atom (<entry>) feeds.
- * Keeping this parser pure makes provider-format changes testable without network access.
+ * Parses Google News RSS (<item>) and Atom (<entry>) feeds.
+ * This small parser deliberately avoids platform XML-pull implementations so the
+ * same feed fixtures behave identically in local JVM tests and on Android.
  */
-internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> = runCatching {
-    val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
-    val parser = factory.newPullParser()
-    parser.setInput(StringReader(xml))
-    val found = mutableListOf<Triple<String, String, String>>()
-    var inEntry = false
-    var childTag = ""
-    var title = ""
-    var link = ""
-    var date = ""
-    var event = parser.eventType
-    while (event != XmlPullParser.END_DOCUMENT) {
-        when (event) {
-            XmlPullParser.START_TAG -> {
-                val tag = parser.name.substringAfter(':').lowercase()
-                when (tag) {
-                    "item", "entry" -> {
-                        inEntry = true
-                        title = ""
-                        link = ""
-                        date = ""
-                        childTag = ""
-                    }
-                    "title", "pubdate", "published", "updated" -> if (inEntry) childTag = tag
-                    "link" -> if (inEntry) {
-                        val href = parser.getAttributeValue(null, "href")
-                        val rel = parser.getAttributeValue(null, "rel")
-                        if (!href.isNullOrBlank() && (rel.isNullOrBlank() || rel == "alternate")) {
-                            link = href.trim()
-                            childTag = ""
-                        } else childTag = "link"
-                    }
-                }
+internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> {
+    val entryPattern = Regex(
+        """(?is)<(?:[\\w.-]+:)?(item|entry)\\b[^>]*>(.*?)</(?:[\\w.-]+:)?\\1\\s*>"""
+    )
+    val results = entryPattern.findAll(xml).mapNotNull { match ->
+        val body = match.groupValues[2]
+        val titleRaw = Regex("""(?is)<(?:[\\w.-]+:)?title\\b[^>]*>(.*?)</(?:[\\w.-]+:)?title\\s*>""")
+            .find(body)?.groupValues?.get(1).orEmpty()
+        val title = decodeNewsXmlText(titleRaw)
+        val linkTag = Regex("""(?is)<(?:[\\w.-]+:)?link\\b([^>]*)>(.*?)</(?:[\\w.-]+:)?link\\s*>|<(?:[\\w.-]+:)?link\\b([^>]*)/\s*>""")
+            .findAll(body).firstOrNull { linkMatch ->
+                val attrs = linkMatch.groupValues[1] + linkMatch.groupValues[3]
+                val rel = Regex("""(?i)\\brel\\s*=\\s*["']([^"']+)["']""")
+                    .find(attrs)?.groupValues?.get(1)
+                rel.isNullOrBlank() || rel.equals("alternate", ignoreCase = true)
             }
-            XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (inEntry) {
-                val value = parser.text.orEmpty().trim()
-                when (childTag) {
-                    "title" -> title += value
-                    "link" -> link += value
-                    "pubdate", "published", "updated" -> if (date.isBlank()) date = value
-                }
-            }
-            XmlPullParser.END_TAG -> {
-                val tag = parser.name.substringAfter(':').lowercase()
-                if (tag == "item" || tag == "entry") {
-                    if (inEntry && title.isNotBlank() && link.startsWith("https://")) {
-                        found += Triple(title, date, link)
-                    }
-                    inEntry = false
-                    childTag = ""
-                } else if (tag == childTag) childTag = ""
-            }
-        }
-        event = parser.next()
-    }
-    found.distinctBy { it.third }
-}.getOrDefault(emptyList())
+        val attrs = linkTag?.let { it.groupValues[1] + it.groupValues[3] }.orEmpty()
+        val href = Regex("""(?i)\\bhref\\s*=\\s*["']([^"']+)["']""")
+            .find(attrs)?.groupValues?.get(1)
+        val linkRaw = href ?: linkTag?.groupValues?.get(2).orEmpty()
+        val link = decodeNewsXmlText(linkRaw)
+        val dateRaw = Regex(
+            """(?is)<(?:[\\w.-]+:)?(?:pubDate|published|updated)\\b[^>]*>(.*?)</(?:[\\w.-]+:)?(?:pubDate|published|updated)\\s*>"""
+        ).find(body)?.groupValues?.get(1).orEmpty()
+        val date = decodeNewsXmlText(dateRaw)
+        val validUrl = runCatching {
+            val uri = java.net.URI(link)
+            uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
+        }.getOrDefault(false)
+        if (title.isBlank() || !validUrl) null else Triple(title, date, link)
+    }.toList()
+    return results.distinctBy { it.third }
+}
+
+private fun decodeNewsXmlText(raw: String): String {
+    val unwrapped = raw.trim()
+        .removePrefix("<![CDATA[").removeSuffix("]]>")
+    return Html.fromHtml(unwrapped, Html.FROM_HTML_MODE_LEGACY)
+        .toString().replace(Regex("\\s+"), " ").trim()
+}
