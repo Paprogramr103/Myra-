@@ -36,14 +36,29 @@ enum class GeminiModelOption(val modelId: String, val displayName: String) {
     }
 }
 
+/**
+ * One MYRA brain with selectable response styles. These are behavior profiles,
+ * not separate assistants, models, or voice engines.
+ */
 enum class PersonalityMode(val key: String, val displayName: String) {
-    GF("GF", "GF Mode (Hinglish)"),
-    PROFESSIONAL("PROFESSIONAL", "Professional Mode (English)"),
-    ASSISTANT("ASSISTANT", "Assistant Mode (Balanced)");
+    FRIENDLY("FRIENDLY", "Friendly"),
+    CARING("CARING", "Caring"),
+    PROFESSIONAL("PROFESSIONAL", "Professional"),
+    ENERGETIC("ENERGETIC", "Energetic"),
+    CALM("CALM", "Calm"),
+    PLAYFUL("PLAYFUL", "Playful"),
+    STUDY("STUDY", "Study Mode"),
+    FOCUS("FOCUS", "Focus Mode");
 
     companion object {
-        fun fromKey(key: String?): PersonalityMode =
-            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: GF
+        // Backward-compatible aliases for settings saved by earlier MYRA builds.
+        val GF: PersonalityMode get() = FRIENDLY
+        val ASSISTANT: PersonalityMode get() = FRIENDLY
+
+        fun fromKey(key: String?): PersonalityMode = when (key?.uppercase()) {
+            "GF", "ASSISTANT" -> FRIENDLY
+            else -> entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: FRIENDLY
+        }
     }
 }
 
