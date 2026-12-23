@@ -14,6 +14,7 @@ import com.myra.assistant.network.MyraConnectManager
 import com.myra.assistant.network.PairingCrypto
 import com.myra.assistant.network.PcCompanionServer
 import com.myra.assistant.network.isAllowedPcCompanionOrigin
+import com.myra.assistant.network.isValidPcWebSocketKey
 import com.myra.assistant.security.OtpSanitizer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
