@@ -184,7 +184,6 @@ class PcCompanionServer(
             val requestTarget = requestHeaders.firstOrNull()?.split(" ")?.getOrNull(1).orEmpty()
             val wsKey = headerMap["sec-websocket-key"]
             val origin = headerMap["origin"]
-            val hostHeader = headerMap["host"]
             val originAllowed = isAllowedPcCompanionOrigin(origin, _state.value.hostIp)
             val wsVersionValid = headerMap["sec-websocket-version"] == "13"
             if (
