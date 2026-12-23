@@ -209,7 +209,7 @@ class PcCompanionServer(
                 wsVersionValid &&
                 originAllowed
             ) {
-                val acceptKey = computeWebSocketAccept(wsKey)
+                val acceptKey = computeWebSocketAccept(wsKey.orEmpty())
                 val handshake = buildString {
                     append("HTTP/1.1 101 Switching Protocols\r\n")
                     append("Upgrade: websocket\r\n")
