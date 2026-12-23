@@ -1,18 +1,14 @@
 package com.myra.assistant.model
 
+/**
+ * MYRA uses one fixed voice identity. Legacy voice IDs are normalized to Aoede
+ * so old preferences cannot switch the assistant to a different voice.
+ */
 enum class VoiceOption(val voiceId: String, val displayName: String) {
-    AOEDE("Aoede", "Aoede (Female)"),
-    CHARON("Charon", "Charon (Male)"),
-    KORE("Kore", "Kore (Female)"),
-    FENRIR("Fenrir", "Fenrir (Male)"),
-    PUCK("Puck", "Puck (Male)"),
-    LEDA("Leda", "Leda (Female)"),
-    ORUS("Orus", "Orus (Male)"),
-    ZEPHYR("Zephyr", "Zephyr (Female)");
+    AOEDE("Aoede", "Aoede (Female)");
 
     companion object {
-        fun fromId(id: String?): VoiceOption =
-            entries.firstOrNull { it.voiceId.equals(id, ignoreCase = true) } ?: AOEDE
+        fun fromId(id: String?): VoiceOption = AOEDE
     }
 }
 
