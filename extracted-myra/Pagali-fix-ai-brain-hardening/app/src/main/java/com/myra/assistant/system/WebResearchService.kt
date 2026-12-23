@@ -187,30 +187,9 @@ class WebResearchService {
         }
     }.getOrNull()
 
-    private fun parseNews(xml: String): List<Triple<String, String, String>> = runCatching {
-        val parser = XmlPullParserFactory.newInstance().newPullParser()
-        parser.setInput(StringReader(xml))
-        val found = mutableListOf<Triple<String, String, String>>()
-        var inItem = false
-        var title = ""; var link = ""; var date = ""
-        var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            when (event) {
-                XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
-                    "item" -> { inItem = true; title = ""; link = ""; date = "" }
-                    "title" -> if (inItem) title = parser.nextText().trim()
-                    "link" -> if (inItem) link = parser.nextText().trim()
-                    "pubdate" -> if (inItem) date = parser.nextText().trim()
-                }
-                XmlPullParser.END_TAG -> if (parser.name.equals("item", true) && inItem) {
-                    if (title.isNotBlank() && link.startsWith("http")) found += Triple(title, date, link)
-                    inItem = false
-                }
-            }
-            event = parser.next()
-        }
-        found
-    }.getOrDefault(emptyList())
+    private fun parseNews(xml: String): List<Triple<String, String, String>> =
+        parseNewsFeed(xml)
+
 
     private fun resolveDuckDuckGoUrl(raw: String): String {
         val decoded = Html.fromHtml(raw, Html.FROM_HTML_MODE_LEGACY).toString()
@@ -241,3 +220,57 @@ class WebResearchService {
 /** Selects the matching Wikipedia language for Hindi (Devanagari) or English queries. */
 internal fun wikipediaHostForQuery(query: String): String =
     if (query.any { it.code in 0x0900..0x097F }) "hi.wikipedia.org" else "en.wikipedia.org"
+
+
+/**
+ * Parses both Google News RSS (<item>) and Atom (<entry>) feeds.
+ * Keeping this parser pure makes provider-format changes testable without network access.
+ */
+internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> = runCatching {
+    val parser = XmlPullParserFactory.newInstance().newPullParser()
+    parser.setInput(StringReader(xml))
+    val found = mutableListOf<Triple<String, String, String>>()
+    var inEntry = false
+    var title = ""
+    var link = ""
+    var date = ""
+    var event = parser.eventType
+    while (event != XmlPullParser.END_DOCUMENT) {
+        when (event) {
+            XmlPullParser.START_TAG -> {
+                when (parser.name.substringAfter(':').lowercase()) {
+                    "item", "entry" -> {
+                        inEntry = true
+                        title = ""
+                        link = ""
+                        date = ""
+                    }
+                    "title" -> if (inEntry) title = parser.nextText().trim()
+                    "link" -> if (inEntry) {
+                        val href = parser.getAttributeValue(null, "href")
+                        val rel = parser.getAttributeValue(null, "rel")
+                        if (!href.isNullOrBlank() && (rel.isNullOrBlank() || rel == "alternate")) {
+                            link = href.trim()
+                        } else if (href.isNullOrBlank()) {
+                            link = parser.nextText().trim()
+                        }
+                    }
+                    "pubdate", "published", "updated" -> if (inEntry && date.isBlank()) {
+                        date = parser.nextText().trim()
+                    }
+                }
+            }
+            XmlPullParser.END_TAG -> if (
+                parser.name.substringAfter(':').equals("item", true) ||
+                parser.name.substringAfter(':').equals("entry", true)
+            ) {
+                if (inEntry && title.isNotBlank() && link.startsWith("https://")) {
+                    found += Triple(title, date, link)
+                }
+                inEntry = false
+            }
+        }
+        event = parser.next()
+    }
+    found.distinctBy { it.third }
+}.getOrDefault(emptyList())
