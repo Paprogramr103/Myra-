@@ -59,4 +59,18 @@ class WebResearchLanguageTest {
         assertEquals(1, items.size)
         assertEquals("First", items[0].first)
     }
+    @Test
+    fun `RSS parser decodes named and numeric XML entities without Android Html`() {
+        val xml = """<rss><channel>
+            <item><title>Tom &amp; Jerry &#x1F431; &#233;</title>
+            <link>https://news.example/story?a=1&amp;b=2</link>
+            <pubDate><![CDATA[Wed, 23 Dec 2026 01:00:00 GMT]]></pubDate></item>
+        </channel></rss>"""
+        val items = parseNewsFeed(xml)
+        assertEquals(1, items.size)
+        assertEquals("Tom & Jerry 🐱 é", items[0].first)
+        assertEquals("Wed, 23 Dec 2026 01:00:00 GMT", items[0].second)
+        assertEquals("https://news.example/story?a=1&b=2", items[0].third)
+    }
+
 }
