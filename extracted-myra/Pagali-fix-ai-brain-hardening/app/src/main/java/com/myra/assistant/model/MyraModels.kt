@@ -108,7 +108,7 @@ data class MyraSettings(
     val userName: String = "Sir",
     val model: GeminiModelOption = GeminiModelOption.NATIVE_AUDIO,
     val voice: VoiceOption = VoiceOption.AOEDE,
-    val personality: PersonalityMode = PersonalityMode.GF,
+    val personality: PersonalityMode = PersonalityMode.FRIENDLY,
     val primeContacts: List<PrimeContact> = emptyList(),
     val wakeWordEnabled: Boolean = false,
     val overlayEnabled: Boolean = false,
