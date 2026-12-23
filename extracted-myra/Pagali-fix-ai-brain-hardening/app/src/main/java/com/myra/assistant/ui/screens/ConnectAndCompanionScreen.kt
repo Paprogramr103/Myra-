@@ -148,6 +148,11 @@ fun ConnectAndCompanionScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MyraTextSecondary,
                             )
+                            Text(
+                                "सुरक्षा सूचना: यह LAN कनेक्शन अभी encrypted नहीं है। केवल अपने भरोसेमंद निजी Wi-Fi पर उपयोग करें; public/shared Wi-Fi पर चालू न करें। PIN बदलने से पुराने paired sessions बंद हो जाते हैं।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
