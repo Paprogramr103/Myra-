@@ -25,8 +25,10 @@ object ReminderScheduler {
     private const val CHANNEL_ID = "myra_reminders"
 
     @Synchronized
-    fun schedule(context: Context, title: String, delayMinutes: Int): Boolean =
-        scheduleInternal(context, title, delayMinutes, 0)
+    fun schedule(context: Context, title: String, delayMinutes: Int): Boolean {
+        if (delayMinutes !in 1..10_080) return false
+        return scheduleInternal(context, title, delayMinutes, 0)
+    }
 
     /** Repeats every repeatDays; 1 means daily and 7 means weekly. */
     @Synchronized
