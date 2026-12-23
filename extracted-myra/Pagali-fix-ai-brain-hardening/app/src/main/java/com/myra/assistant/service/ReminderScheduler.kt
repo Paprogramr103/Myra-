@@ -16,8 +16,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Local one-shot reminders. Uses inexact idle-capable alarms so MYRA does not
- * request the special exact-alarm access. Android may defer delivery.
+ * Local one-shot and recurring reminders. Uses inexact idle-capable alarms so
+ * MYRA does not request special exact-alarm access. Android may defer delivery.
  */
 object ReminderScheduler {
     private const val PREFS = "myra_local_reminders"
@@ -25,12 +25,23 @@ object ReminderScheduler {
     private const val CHANNEL_ID = "myra_reminders"
 
     @Synchronized
-    fun schedule(context: Context, title: String, delayMinutes: Int): Boolean {
+    fun schedule(context: Context, title: String, delayMinutes: Int): Boolean =
+        scheduleInternal(context, title, delayMinutes, 0)
+
+    /** Repeats every repeatDays; 1 means daily and 7 means weekly. */
+    @Synchronized
+    fun scheduleRecurring(context: Context, title: String, repeatDays: Int): Boolean {
+        if (repeatDays !in 1..365) return false
+        return scheduleInternal(context, title, repeatDays * 24 * 60, repeatDays)
+    }
+
+    private fun scheduleInternal(context: Context, title: String, delayMinutes: Int, repeatDays: Int): Boolean {
         val cleanTitle = title.trim().take(180)
-        if (cleanTitle.isBlank() || delayMinutes !in 1..10_080) return false
+        if (cleanTitle.isBlank() || delayMinutes !in 1..525_600) return false
         val id = (UUID.randomUUID().hashCode() and 0x7fffffff).coerceAtLeast(1)
         val triggerAt = System.currentTimeMillis() + delayMinutes * 60_000L
-        val item = JSONObject().put("id", id).put("title", cleanTitle).put("at", triggerAt)
+        val item = JSONObject().put("id", id).put("title", cleanTitle)
+            .put("at", triggerAt).put("repeatDays", repeatDays)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val items = readItems(prefs.getString(ITEMS, "[]"))
         items.put(item)
@@ -48,10 +59,19 @@ object ReminderScheduler {
         for (i in 0 until oldItems.length()) {
             val item = oldItems.optJSONObject(i) ?: continue
             val id = item.optInt("id", 0)
-            val at = item.optLong("at", 0L)
-            if (id > 0 && at > now && item.optString("title").isNotBlank()) {
-                validItems.put(item)
-                scheduleAlarm(context, id, at)
+            var at = item.optLong("at", 0L)
+            val repeatDays = item.optInt("repeatDays", 0).coerceIn(0, 365)
+            if (id > 0 && item.optString("title").isNotBlank()) {
+                if (repeatDays > 0 && at <= now) {
+                    val interval = repeatDays * 86_400_000L
+                    val missedIntervals = ((now - at) / interval) + 1L
+                    at += missedIntervals * interval
+                    item.put("at", at)
+                }
+                if (at > now) {
+                    validItems.put(item)
+                    scheduleAlarm(context, id, at)
+                }
             }
         }
         prefs.edit().putString(ITEMS, validItems.toString()).apply()
@@ -62,11 +82,26 @@ object ReminderScheduler {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldItems = readItems(prefs.getString(ITEMS, "[]"))
         val remaining = JSONArray()
+        var nextAt: Long? = null
         for (i in 0 until oldItems.length()) {
             val item = oldItems.optJSONObject(i) ?: continue
-            if (item.optInt("id") != id) remaining.put(item)
+            if (item.optInt("id") == id) {
+                val repeatDays = item.optInt("repeatDays", 0).coerceIn(0, 365)
+                if (repeatDays > 0) {
+                    val interval = repeatDays * 86_400_000L
+                    val previousAt = item.optLong("at", System.currentTimeMillis())
+                    val now = System.currentTimeMillis()
+                    val missedIntervals = ((now - previousAt).coerceAtLeast(0L) / interval) + 1L
+                    nextAt = previousAt + missedIntervals * interval
+                    item.put("at", nextAt)
+                    remaining.put(item)
+                }
+            } else {
+                remaining.put(item)
+            }
         }
         prefs.edit().putString(ITEMS, remaining.toString()).apply()
+        nextAt?.let { scheduleAlarm(context, id, it) }
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
