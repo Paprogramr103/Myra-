@@ -26,20 +26,16 @@ import java.util.concurrent.atomic.AtomicInteger
  * omit Origin, as permitted by the WebSocket protocol; malformed or opaque origins
  * are rejected instead of being treated as absent.
  */
-internal fun isAllowedPcCompanionOrigin(origin: String?, hostIp: String, hostHeader: String?): Boolean {
+internal fun isAllowedPcCompanionOrigin(origin: String?, hostIp: String): Boolean {
     if (origin == null) return true
     val parsed = runCatching { URI(origin) }.getOrNull() ?: return false
     val scheme = parsed.scheme?.lowercase()
     val originHost = parsed.host ?: return false
     if (scheme != "http" && scheme != "https") return false
-    val normalizedHostHeader = hostHeader
-        ?.substringBeforeLast(':')
-        ?.trim()
-        ?.removePrefix("[")
-        ?.removeSuffix("]")
+    // Never trust the request's Host header as an allow-list entry: a hostile
+    // browser origin could otherwise make Host and Origin match each other.
     return originHost.equals(hostIp, ignoreCase = true) ||
-        originHost.equals("localhost", ignoreCase = true) ||
-        (!normalizedHostHeader.isNullOrBlank() && originHost.equals(normalizedHostHeader, ignoreCase = true))
+        originHost.equals("localhost", ignoreCase = true)
 }
 
 data class PcCompanionState(
@@ -189,7 +185,7 @@ class PcCompanionServer(
             val wsKey = headerMap["sec-websocket-key"]
             val origin = headerMap["origin"]
             val hostHeader = headerMap["host"]
-            val originAllowed = isAllowedPcCompanionOrigin(origin, _state.value.hostIp, hostHeader)
+            val originAllowed = isAllowedPcCompanionOrigin(origin, _state.value.hostIp)
             val wsVersionValid = headerMap["sec-websocket-version"] == "13"
             if (
                 headerMap["upgrade"].equals("websocket", ignoreCase = true) &&
