@@ -14,8 +14,10 @@ class VoiceOptionCompatibilityTest {
     }
 
     @Test
-    fun `persisted Aoede voice id remains compatible case insensitively`() {
+    fun `all legacy voice ids normalize to the single Aoede voice`() {
         assertEquals(VoiceOption.AOEDE, VoiceOption.fromId("Aoede"))
         assertEquals(VoiceOption.AOEDE, VoiceOption.fromId("aoede"))
+        assertEquals(VoiceOption.AOEDE, VoiceOption.fromId("Charon"))
+        assertEquals(1, VoiceOption.entries.size)
     }
 }
