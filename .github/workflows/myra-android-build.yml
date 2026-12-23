@@ -75,10 +75,12 @@ jobs:
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       - name: Build debug APK
+        if: github.event_name == 'workflow_dispatch'
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug
 
       - name: Upload debug APK
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-debug-apk
