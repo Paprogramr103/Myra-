@@ -229,8 +229,15 @@ internal fun wikipediaHostForQuery(query: String): String =
 internal fun isSafeNewsSourceUrl(value: String): Boolean = runCatching {
     if (value.isBlank() || value.any { it.isWhitespace() || it.isISOControl() }) return@runCatching false
     val uri = java.net.URI(value)
+    val host = uri.host?.removePrefix("[")?.removeSuffix("]")?.lowercase().orEmpty()
+    val ipv4Literal = host.matches(Regex("""\\d{1,3}(?:\\.\\d{1,3}){3}""")) &&
+        host.split('.').all { it.toIntOrNull() in 0..255 }
+    val localHost = host == "localhost" ||
+        host.endsWith(".localhost") || host.endsWith(".local") ||
+        host.endsWith(".internal") || host.endsWith(".lan") || host.endsWith(".home")
     uri.scheme.equals("https", ignoreCase = true) &&
-        !uri.host.isNullOrBlank() &&
+        host.isNotBlank() && host.contains('.') &&
+        !host.contains(':') && !ipv4Literal && !localHost &&
         uri.rawUserInfo == null &&
         (uri.port == -1 || uri.port == 443)
 }.getOrDefault(false)
