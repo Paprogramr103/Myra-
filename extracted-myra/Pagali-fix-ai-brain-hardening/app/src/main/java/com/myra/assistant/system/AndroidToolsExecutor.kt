@@ -275,7 +275,7 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(true, "अभी कोई सेव किया हुआ रिमाइंडर नहीं है।")
                 } else {
                     val formatter = java.text.DateFormat.getDateTimeInstance()
-                    val summary = reminders.joinToString("\\n") { reminder ->
+                    val summary = reminders.joinToString("\n") { reminder ->
                         val cadence = when (reminder.repeatDays) {
                             1 -> " (हर दिन)"
                             7 -> " (हर सप्ताह)"
@@ -284,7 +284,7 @@ class AndroidToolsExecutor(
                         }
                         "ID ${reminder.id}: ${reminder.title}$cadence — अगला समय: ${formatter.format(java.util.Date(reminder.atMillis))}"
                     }
-                    ToolExecutionResult(true, "आपके सेव किए हुए रिमाइंडर:\\n$summary")
+                    ToolExecutionResult(true, "आपके सेव किए हुए रिमाइंडर:\n$summary")
                 }
             }
             AppCommand.CANCEL_REMINDER -> {
@@ -1144,7 +1144,7 @@ class AndroidToolsExecutor(
                 if (!tapped) return ToolExecutionResult(false, "इस label का एक unique और सुरक्षित clickable control नहीं मिला; कोई अनुमानित क्लिक नहीं किया गया।")
                 delay(650L)
                 val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
-                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\\n" + after)
+                if (!after.isNullOrBlank() && after != before) ToolExecutionResult(true, "क्लिक के बाद ऐप की स्क्रीन बदली; UI बदलाव दिखाई दिया।\n" + after)
                 else ToolExecutionResult(false, "क्लिक स्वीकार हुआ, लेकिन स्क्रीन में सत्यापित बदलाव नहीं दिखा। इसे पूरा हुआ नहीं मान रहा हूँ और दोबारा क्लिक नहीं करूँगा।")
             }
             "toggle" -> {
