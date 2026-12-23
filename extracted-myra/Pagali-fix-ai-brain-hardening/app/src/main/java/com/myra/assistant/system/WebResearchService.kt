@@ -223,6 +223,20 @@ internal fun wikipediaHostForQuery(query: String): String =
 
 
 /**
+ * Accept only ordinary public HTTPS source URLs before exposing feed links to the UI.
+ * Reject credentials, non-standard ports, malformed hosts, and control/space characters.
+ */
+internal fun isSafeNewsSourceUrl(value: String): Boolean = runCatching {
+    if (value.isBlank() || value.any { it.isWhitespace() || it.isISOControl() }) return@runCatching false
+    val uri = java.net.URI(value)
+    uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.host.isNullOrBlank() &&
+        uri.rawUserInfo == null &&
+        (uri.port == -1 || uri.port == 443)
+}.getOrDefault(false)
+
+
+/**
  * Parses Google News RSS (<item>) and Atom (<entry>) feeds.
  * This small parser deliberately avoids platform XML-pull implementations so the
  * same feed fixtures behave identically in local JVM tests and on Android.
@@ -252,11 +266,7 @@ internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> {
             """(?is)<(?:[\w.-]+:)?(?:pubDate|published|updated)\b[^>]*>(.*?)</(?:[\w.-]+:)?(?:pubDate|published|updated)\s*>"""
         ).find(body)?.groupValues?.get(1).orEmpty()
         val date = decodeNewsXmlText(dateRaw)
-        val validUrl = runCatching {
-            val uri = java.net.URI(link)
-            uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
-        }.getOrDefault(false)
-        if (title.isBlank() || !validUrl) null else Triple(title, date, link)
+        if (title.isBlank() || !isSafeNewsSourceUrl(link)) null else Triple(title, date, link)
     }.toList()
     return results.distinctBy { it.third }
 }
