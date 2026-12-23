@@ -230,7 +230,7 @@ internal fun isSafeNewsSourceUrl(value: String): Boolean = runCatching {
     if (value.isBlank() || value.any { it.isWhitespace() || it.isISOControl() }) return@runCatching false
     val uri = java.net.URI(value)
     val host = uri.host?.removePrefix("[")?.removeSuffix("]")?.lowercase().orEmpty()
-    val ipv4Literal = host.matches(Regex("""\\d{1,3}(?:\\.\\d{1,3}){3}""")) &&
+    val ipv4Literal = host.matches(Regex("""\d{1,3}(?:\.\d{1,3}){3}""")) &&
         host.split('.').all { it.toIntOrNull() in 0..255 }
     val localHost = host == "localhost" ||
         host.endsWith(".localhost") || host.endsWith(".local") ||
