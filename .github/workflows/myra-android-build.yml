@@ -2,7 +2,7 @@ name: MYRA Android build (canonical source)
 
 on:
   push:
-    branches: [main, myra-original-baseline-2026-12-19]
+    branches: [myra-original-baseline-2026-12-19]
     paths:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
