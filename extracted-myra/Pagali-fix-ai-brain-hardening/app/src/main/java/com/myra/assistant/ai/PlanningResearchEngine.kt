@@ -64,7 +64,7 @@ object PlanningResearchEngine {
 
         val budgetGap = (workingCapital - input.startingBudgetInr).coerceAtLeast(0.0)
         val marginPercent = contribution / input.unitSellingPriceInr * 100.0
-        val fmt: (Double) -> String = { "₹" + String.format(Locale("en", "IN"), "%,.2f", it) }
+        val fmt: (Double) -> String = { "₹" + String.format(Locale.forLanguageTag("en-IN"), "%,.2f", it) }
         val status = when {
             operatingProfit > 0 -> "दिए गए अनुमान पर मासिक ऑपरेटिंग लाभ"
             operatingProfit < 0 -> "दिए गए अनुमान पर मासिक ऑपरेटिंग घाटा"
