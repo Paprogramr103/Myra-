@@ -191,11 +191,16 @@ class MyraRepository(private val database: MyraDatabase) {
         )
     }
 
-    suspend fun approvePendingMemory(id: Long): Boolean {
-        val pending = pendingMemoryDao.getById(id) ?: return false
+    suspend fun approvePendingMemory(id: Long): Boolean = database.withTransaction {
+        // Read, persist and remove the proposal atomically. This prevents two
+        // concurrent approval taps from racing or leaving a half-approved record.
+        val pending = pendingMemoryDao.getById(id) ?: return@withTransaction false
         if (pending.category == "emotion") {
-            val emotion = Regex("emotion=([^;]+)").find(pending.value)?.groupValues?.getOrNull(1) ?: "unknown"
-            val context = Regex("context=(.*)$").find(pending.value)?.groupValues?.getOrNull(1) ?: pending.value
+            val emotion = Regex("emotion=([^;]+)").find(pending.value)?.groupValues?.getOrNull(1)
+                ?: return@withTransaction false
+            val context = Regex("context=(.*)$").find(pending.value)?.groupValues?.getOrNull(1)
+                ?: return@withTransaction false
+            if (emotion.isBlank() || context.isBlank()) return@withTransaction false
             emotionalMemoryDao.upsert(
                 EmotionalMemoryEntity(
                     memoryKey = pending.memoryKey,
@@ -207,6 +212,9 @@ class MyraRepository(private val database: MyraDatabase) {
                 ),
             )
         } else {
+            if (pending.category.isBlank() || pending.memoryKey.isBlank() || pending.value.isBlank()) {
+                return@withTransaction false
+            }
             memoryDao.upsert(
                 UserMemoryEntity(
                     category = pending.category,
@@ -221,7 +229,7 @@ class MyraRepository(private val database: MyraDatabase) {
             )
         }
         pendingMemoryDao.deleteById(id)
-        return true
+        true
     }
 
     suspend fun rejectPendingMemory(id: Long) {
