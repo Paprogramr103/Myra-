@@ -134,6 +134,26 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `lists reminders without arguments and validates exact cancellation id`() {
+        assertNull(ToolRegistry.validationError("list_reminders", JSONObject()))
+        assertEquals(AppCommand.LIST_REMINDERS, ToolRegistry.toAppCommand("list_reminders", JSONObject())?.type)
+
+        assertNotNull(ToolRegistry.validationError("cancel_reminder", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "cancel_reminder",
+                JSONObject().put("reminder_id", "0"),
+            ),
+        )
+        val cancel = ToolRegistry.toAppCommand(
+            "cancel_reminder",
+            JSONObject().put("reminder_id", "1234"),
+        )
+        assertEquals(AppCommand.CANCEL_REMINDER, cancel?.type)
+        assertEquals("1234", cancel?.params?.get("reminder_id"))
+    }
+
+    @Test
     fun `validates and maps alarm timer and clipboard tools safely`() {
         assertNotNull(ToolRegistry.validationError("set_alarm", JSONObject().put("hour", "24").put("minute", "0")))
         assertNotNull(ToolRegistry.validationError("set_alarm", JSONObject().put("hour", "7").put("minute", "60")))
