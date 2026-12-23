@@ -351,6 +351,16 @@ object ToolRegistry {
             requiredParams = listOf("title", "delay_minutes"),
         ),
         ToolDefinition(
+            name = "set_recurring_reminder",
+            description = "Set a recurring local reminder on this device. Use repeat_days from 1 to 365 (1=daily, 7=weekly, or another number of days). The first reminder occurs after that interval; reminders are restored after reboot. Android may defer background alarms. Only use when the user explicitly asks for a repeating reminder.",
+            commandType = AppCommand.SET_RECURRING_REMINDER,
+            parameters = mapOf(
+                "title" to ("STRING" to "What the user wants to be reminded about"),
+                "repeat_days" to ("STRING" to "Repeat interval in days, from 1 to 365; 1=daily and 7=weekly"),
+            ),
+            requiredParams = listOf("title", "repeat_days"),
+        ),
+        ToolDefinition(
             name = "get_device_status",
             description = "Get battery percentage, RAM usage, and current time.",
             commandType = AppCommand.DEVICE_STATUS,
@@ -486,6 +496,9 @@ object ToolRegistry {
             "set_reminder" -> if (args.optString("delay_minutes").toIntOrNull()?.let { it in 1..10080 } != true) {
                 return "Argument 'delay_minutes' must be between 1 and 10080."
             }
+            "set_recurring_reminder" -> if (args.optString("repeat_days").toIntOrNull()?.let { it in 1..365 } != true) {
+                return "Argument 'repeat_days' must be between 1 and 365."
+            }
             "set_alarm" -> {
                 if (args.optString("hour").toIntOrNull()?.let { it in 0..23 } != true) return "Argument 'hour' must be 0..23."
                 if (args.optString("minute").toIntOrNull()?.let { it in 0..59 } != true) return "Argument 'minute' must be 0..59."
@@ -585,6 +598,7 @@ object ToolRegistry {
             "update_mission_status" -> AppCommand(AppCommand.TRANSITION_MISSION, mapOf("mission_id" to args.getString("mission_id"), "status" to args.getString("status").uppercase()))
             "copy_to_clipboard" -> AppCommand(AppCommand.COPY_TO_CLIPBOARD, mapOf("text" to args.getString("text")))
             "set_reminder" -> AppCommand(AppCommand.SET_REMINDER, mapOf("title" to args.getString("title"), "delay_minutes" to args.getString("delay_minutes")))
+            "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "repeat_days" to args.getString("repeat_days")))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null
