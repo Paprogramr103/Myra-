@@ -229,27 +229,27 @@ internal fun wikipediaHostForQuery(query: String): String =
  */
 internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> {
     val entryPattern = Regex(
-        """(?is)<(?:[\\w.-]+:)?(item|entry)\\b[^>]*>(.*?)</(?:[\\w.-]+:)?\\1\\s*>"""
+        """(?is)<(?:[\w.-]+:)?(item|entry)\b[^>]*>(.*?)</(?:[\w.-]+:)?\1\s*>"""
     )
     val results = entryPattern.findAll(xml).mapNotNull { match ->
         val body = match.groupValues[2]
-        val titleRaw = Regex("""(?is)<(?:[\\w.-]+:)?title\\b[^>]*>(.*?)</(?:[\\w.-]+:)?title\\s*>""")
+        val titleRaw = Regex("""(?is)<(?:[\w.-]+:)?title\b[^>]*>(.*?)</(?:[\w.-]+:)?title\s*>""")
             .find(body)?.groupValues?.get(1).orEmpty()
         val title = decodeNewsXmlText(titleRaw)
-        val linkTag = Regex("""(?is)<(?:[\\w.-]+:)?link\\b([^>]*)>(.*?)</(?:[\\w.-]+:)?link\\s*>|<(?:[\\w.-]+:)?link\\b([^>]*)/\s*>""")
+        val linkTag = Regex("""(?is)<(?:[\w.-]+:)?link\b([^>]*)>(.*?)</(?:[\w.-]+:)?link\s*>|<(?:[\w.-]+:)?link\b([^>]*)/\s*>""")
             .findAll(body).firstOrNull { linkMatch ->
                 val attrs = linkMatch.groupValues[1] + linkMatch.groupValues[3]
-                val rel = Regex("""(?i)\\brel\\s*=\\s*["']([^"']+)["']""")
+                val rel = Regex("""(?i)\brel\s*=\s*["']([^"']+)["']""")
                     .find(attrs)?.groupValues?.get(1)
                 rel.isNullOrBlank() || rel.equals("alternate", ignoreCase = true)
             }
         val attrs = linkTag?.let { it.groupValues[1] + it.groupValues[3] }.orEmpty()
-        val href = Regex("""(?i)\\bhref\\s*=\\s*["']([^"']+)["']""")
+        val href = Regex("""(?i)\bhref\s*=\s*["']([^"']+)["']""")
             .find(attrs)?.groupValues?.get(1)
         val linkRaw = href ?: linkTag?.groupValues?.get(2).orEmpty()
         val link = decodeNewsXmlText(linkRaw)
         val dateRaw = Regex(
-            """(?is)<(?:[\\w.-]+:)?(?:pubDate|published|updated)\\b[^>]*>(.*?)</(?:[\\w.-]+:)?(?:pubDate|published|updated)\\s*>"""
+            """(?is)<(?:[\w.-]+:)?(?:pubDate|published|updated)\b[^>]*>(.*?)</(?:[\w.-]+:)?(?:pubDate|published|updated)\s*>"""
         ).find(body)?.groupValues?.get(1).orEmpty()
         val date = decodeNewsXmlText(dateRaw)
         val validUrl = runCatching {
