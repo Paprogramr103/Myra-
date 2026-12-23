@@ -446,21 +446,36 @@ private fun greetingCard(message: String): Bitmap {
 
 private fun saveToGallery(context: android.content.Context, bitmap: Bitmap, prefix: String): Uri? {
     if (Build.VERSION.SDK_INT < 29) return null
-    val values=ContentValues().apply {
+    val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "${prefix}_${System.currentTimeMillis()}.jpg")
         put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
         put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MYRA")
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
     val resolver = context.contentResolver
+    var insertedUri: Uri? = null
     return try {
-        val uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values) ?: return null
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("Gallery item could not be created")
+        insertedUri = uri
         resolver.openOutputStream(uri)?.use { stream ->
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG,94,stream)) throw IOException("Image encode failed")
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 94, stream)) {
+                throw IOException("Image encode failed")
+            }
+            stream.flush()
         } ?: throw IOException("Gallery output unavailable")
-        values.clear(); values.put(MediaStore.Images.Media.IS_PENDING,0)
-        resolver.update(uri,values,null,null)
+
+        val publishValues = ContentValues().apply {
+            put(MediaStore.Images.Media.IS_PENDING, 0)
+        }
+        if (resolver.update(uri, publishValues, null, null) != 1) {
+            throw IOException("Gallery item could not be published")
+        }
         uri
-    } catch (_: Exception) { null }
+    } catch (_: Exception) {
+        // Remove an unpublished row so failed saves never leave broken pending images.
+        insertedUri?.let { uri -> runCatching { resolver.delete(uri, null, null) } }
+        null
+    }
 }
 
