@@ -227,10 +227,12 @@ internal fun wikipediaHostForQuery(query: String): String =
  * Keeping this parser pure makes provider-format changes testable without network access.
  */
 internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> = runCatching {
-    val parser = XmlPullParserFactory.newInstance().newPullParser()
+    val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
+    val parser = factory.newPullParser()
     parser.setInput(StringReader(xml))
     val found = mutableListOf<Triple<String, String, String>>()
     var inEntry = false
+    var childTag = ""
     var title = ""
     var link = ""
     var date = ""
@@ -238,36 +240,43 @@ internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> = 
     while (event != XmlPullParser.END_DOCUMENT) {
         when (event) {
             XmlPullParser.START_TAG -> {
-                when (parser.name.substringAfter(':').lowercase()) {
+                val tag = parser.name.substringAfter(':').lowercase()
+                when (tag) {
                     "item", "entry" -> {
                         inEntry = true
                         title = ""
                         link = ""
                         date = ""
+                        childTag = ""
                     }
-                    "title" -> if (inEntry) title = parser.nextText().trim()
+                    "title", "pubdate", "published", "updated" -> if (inEntry) childTag = tag
                     "link" -> if (inEntry) {
                         val href = parser.getAttributeValue(null, "href")
                         val rel = parser.getAttributeValue(null, "rel")
                         if (!href.isNullOrBlank() && (rel.isNullOrBlank() || rel == "alternate")) {
                             link = href.trim()
-                        } else if (href.isNullOrBlank()) {
-                            link = parser.nextText().trim()
-                        }
-                    }
-                    "pubdate", "published", "updated" -> if (inEntry && date.isBlank()) {
-                        date = parser.nextText().trim()
+                            childTag = ""
+                        } else childTag = "link"
                     }
                 }
             }
-            XmlPullParser.END_TAG -> if (
-                parser.name.substringAfter(':').equals("item", true) ||
-                parser.name.substringAfter(':').equals("entry", true)
-            ) {
-                if (inEntry && title.isNotBlank() && link.startsWith("https://")) {
-                    found += Triple(title, date, link)
+            XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (inEntry) {
+                val value = parser.text.orEmpty().trim()
+                when (childTag) {
+                    "title" -> title += value
+                    "link" -> link += value
+                    "pubdate", "published", "updated" -> if (date.isBlank()) date = value
                 }
-                inEntry = false
+            }
+            XmlPullParser.END_TAG -> {
+                val tag = parser.name.substringAfter(':').lowercase()
+                if (tag == "item" || tag == "entry") {
+                    if (inEntry && title.isNotBlank() && link.startsWith("https://")) {
+                        found += Triple(title, date, link)
+                    }
+                    inEntry = false
+                    childTag = ""
+                } else if (tag == childTag) childTag = ""
             }
         }
         event = parser.next()
