@@ -50,6 +50,9 @@ class MemoryApprovalPersistenceTest {
         assertTrue(repository.approvePendingMemory(pendingId))
         assertEquals("Likes tea", repository.memories.first().single().value)
         assertTrue(repository.pendingMemories.first().isEmpty())
+        // A repeated/stale approval must not report success or duplicate a record.
+        assertFalse(repository.approvePendingMemory(pendingId))
+        assertEquals(1, repository.memories.first().size)
     }
 
     @Test
