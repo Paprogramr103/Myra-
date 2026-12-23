@@ -224,6 +224,17 @@ class CompanionNetworkAndSecurityTest {
     }
 
     @Test
+    fun `websocket handshake key must decode to exactly sixteen bytes`() {
+        val validKey = java.util.Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
+        val shortKey = java.util.Base64.getEncoder().encodeToString(ByteArray(8))
+        assertTrue(isValidPcWebSocketKey(validKey))
+        assertFalse(isValidPcWebSocketKey(shortKey))
+        assertFalse(isValidPcWebSocketKey("not-base64!"))
+        assertFalse(isValidPcWebSocketKey(null))
+        assertFalse(isValidPcWebSocketKey(""))
+    }
+
+    @Test
     fun `pc companion locks out ip after 5 failed pin attempts`() {
         val server = PcCompanionServer(
             onCommandFromPc = { _, _ -> },
