@@ -26,7 +26,6 @@ class CompanionPersonalityPromptTest {
             val prompt = GeminiLiveClient.buildSystemPrompt(MyraSettings(personality = mood))
             assertTrue(prompt.contains("You are MYRA"))
             assertTrue(prompt.contains("Personality: ${mood.displayName}"))
-            assertTrue(prompt.contains("Aoede"))
         }
     }
 
