@@ -48,6 +48,16 @@ data class PcCompanionState(
 )
 
 /**
+ * RFC 6455 requires Sec-WebSocket-Key to be Base64 encoding of exactly 16 bytes.
+ * Reject malformed keys before computing the accept hash.
+ */
+internal fun isValidPcWebSocketKey(key: String?): Boolean {
+    if (key.isNullOrBlank() || key.length > 64) return false
+    val decoded = runCatching { Base64.getDecoder().decode(key) }.getOrNull() ?: return false
+    return decoded.size == 16
+}
+
+/**
  * Real embedded HTTP + RFC 6455 WebSocket server for MYRA PC Companion over local Wi-Fi.
  * Requires 6-digit PIN authentication with per-IP brute-force lockout (5 attempts -> 60s block).
  * Strictly blocks OTP content from ever leaving the phone.
@@ -181,15 +191,21 @@ class PcCompanionServer(
                 }
             }
 
-            val requestTarget = requestHeaders.firstOrNull()?.split(" ")?.getOrNull(1).orEmpty()
+            val requestParts = requestHeaders.firstOrNull().orEmpty().split(" ")
+            val requestMethod = requestParts.getOrNull(0).orEmpty()
+            val requestTarget = requestParts.getOrNull(1).orEmpty()
+            val requestProtocol = requestParts.getOrNull(2).orEmpty()
             val wsKey = headerMap["sec-websocket-key"]
             val origin = headerMap["origin"]
             val originAllowed = isAllowedPcCompanionOrigin(origin, _state.value.hostIp)
             val wsVersionValid = headerMap["sec-websocket-version"] == "13"
             if (
+                requestMethod == "GET" &&
+                requestProtocol == "HTTP/1.1" &&
+                headerMap["connection"].orEmpty().split(',').any { it.trim().equals("upgrade", ignoreCase = true) } &&
                 headerMap["upgrade"].equals("websocket", ignoreCase = true) &&
                 requestTarget == "/ws" &&
-                !wsKey.isNullOrEmpty() &&
+                isValidPcWebSocketKey(wsKey) &&
                 wsVersionValid &&
                 originAllowed
             ) {
