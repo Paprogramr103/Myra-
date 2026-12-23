@@ -79,6 +79,25 @@ class MemoryApprovalPersistenceTest {
     }
 
     @Test
+    fun malformedEmotionalProposalCannotBeApproved() = runBlocking {
+        repository.proposeMemory(
+            MemoryCandidate(
+                category = "emotion",
+                key = "emotion:malformed",
+                value = "emotion=happy; missing context delimiter",
+                sourceText = "आज मैं खुश हूँ",
+                confidence = 0.95f,
+            ),
+        )
+        val pendingId = repository.pendingMemories.first().single().id
+
+        assertFalse(repository.approvePendingMemory(pendingId))
+        assertTrue(repository.memories.first().isEmpty())
+        assertTrue(repository.emotionalMemories.first().isEmpty())
+        assertEquals(1, repository.pendingMemories.first().size)
+    }
+
+    @Test
     fun rejectedProposalNeverEntersApprovedMemory() = runBlocking {
         repository.proposeMemory(
             MemoryCandidate(
