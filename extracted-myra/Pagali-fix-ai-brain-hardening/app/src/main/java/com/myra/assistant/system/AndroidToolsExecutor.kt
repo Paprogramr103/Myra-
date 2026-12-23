@@ -269,6 +269,32 @@ class AndroidToolsExecutor(
                     )
                 }
             }
+            AppCommand.LIST_REMINDERS -> {
+                val reminders = ReminderScheduler.list(context)
+                if (reminders.isEmpty()) {
+                    ToolExecutionResult(true, "अभी कोई सेव किया हुआ रिमाइंडर नहीं है।")
+                } else {
+                    val formatter = java.text.DateFormat.getDateTimeInstance()
+                    val summary = reminders.joinToString("\\n") { reminder ->
+                        val cadence = when (reminder.repeatDays) {
+                            1 -> " (हर दिन)"
+                            7 -> " (हर सप्ताह)"
+                            in 2..365 -> " (हर ${reminder.repeatDays} दिन)"
+                            else -> " (एक बार)"
+                        }
+                        "ID ${reminder.id}: ${reminder.title}$cadence — अगला समय: ${formatter.format(java.util.Date(reminder.atMillis))}"
+                    }
+                    ToolExecutionResult(true, "आपके सेव किए हुए रिमाइंडर:\\n$summary")
+                }
+            }
+            AppCommand.CANCEL_REMINDER -> {
+                val id = command.params["reminder_id"]?.toIntOrNull() ?: 0
+                if (ReminderScheduler.cancel(context, id)) {
+                    ToolExecutionResult(true, "रिमाइंडर ID $id रद्द कर दिया गया।")
+                } else {
+                    ToolExecutionResult(false, "रिमाइंडर ID $id नहीं मिला या उसे रद्द नहीं किया जा सका। पहले list_reminders से सूची जाँचें।")
+                }
+            }
             AppCommand.DEVICE_STATUS -> {
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
