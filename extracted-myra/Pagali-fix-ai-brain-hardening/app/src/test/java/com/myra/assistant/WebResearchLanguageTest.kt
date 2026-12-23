@@ -2,6 +2,7 @@ package com.myra.assistant
 
 import com.myra.assistant.system.wikipediaHostForQuery
 import com.myra.assistant.system.parseNewsFeed
+import com.myra.assistant.system.isSafeNewsSourceUrl
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -73,4 +74,16 @@ class WebResearchLanguageTest {
         assertEquals("https://news.example/story?a=1&b=2", items[0].third)
     }
 
+
+    @Test
+    fun `news source URL validation accepts public HTTPS and rejects unsafe destinations`() {
+        assertEquals(true, isSafeNewsSourceUrl("https://news.example/story?a=1"))
+        assertEquals(true, isSafeNewsSourceUrl("https://news.example:443/story"))
+        assertEquals(false, isSafeNewsSourceUrl("http://news.example/story"))
+        assertEquals(false, isSafeNewsSourceUrl("javascript:alert(1)"))
+        assertEquals(false, isSafeNewsSourceUrl("https://user:pass@news.example/story"))
+        assertEquals(false, isSafeNewsSourceUrl("https://news.example:8443/story"))
+        assertEquals(false, isSafeNewsSourceUrl("https://news.example/a b"))
+        assertEquals(false, isSafeNewsSourceUrl(""))
+    }
 }
