@@ -2,6 +2,7 @@ package com.myra.assistant.ai
 
 import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.model.PersonalityMode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,53 +10,47 @@ import org.junit.Test
 class CompanionPersonalityPromptTest {
 
     @Test
-    fun `GF mode defines MYRA identity and warm companion behavior`() {
-        val prompt = GeminiLiveClient.buildSystemPrompt(
-            MyraSettings(personality = PersonalityMode.GF),
+    fun `all eight moods are behavior profiles for the same MYRA identity`() {
+        val moods = listOf(
+            PersonalityMode.FRIENDLY,
+            PersonalityMode.CARING,
+            PersonalityMode.PROFESSIONAL,
+            PersonalityMode.ENERGETIC,
+            PersonalityMode.CALM,
+            PersonalityMode.PLAYFUL,
+            PersonalityMode.STUDY,
+            PersonalityMode.FOCUS,
         )
-
-        assertTrue(prompt.contains("Personality: GF Mode"))
-        assertTrue(prompt.contains("relationship-style AI companion"))
-        assertTrue(prompt.contains("Your name is MYRA"))
-        assertTrue(prompt.contains("Mood response"))
-        assertTrue(prompt.contains("natural humor"))
-        assertTrue(prompt.contains("does not literally experience human feelings"))
-        assertTrue(prompt.contains("GF MODE IS THE DEFAULT COMPANION EXPERIENCE"))
-        assertTrue(prompt.contains("Do not answer ordinary emotional sharing with"))
-        assertTrue(prompt.contains("you MUST call open_creative_studio"))
-        assertTrue(prompt.contains("Choose mode CREATE for ordinary pictures"))
-        assertTrue(prompt.contains("Be open and non-judgmental about mature subjects"))
-        assertTrue(prompt.contains("light flirting, affectionate romantic banter"))
-        assertTrue(prompt.contains("keep guidance educational and non-graphic"))
-        assertTrue(prompt.contains("Understand the full range of feelings"))
+        assertEquals(8, PersonalityMode.entries.size)
+        moods.forEach { mood ->
+            val prompt = GeminiLiveClient.buildSystemPrompt(MyraSettings(personality = mood))
+            assertTrue(prompt.contains("You are MYRA"))
+            assertTrue(prompt.contains("Personality: ${mood.displayName}"))
+            assertTrue(prompt.contains("Aoede"))
+        }
     }
 
     @Test
-    fun `shared conversation policy supports emotional cues and playful humor`() {
-        val policy = ConversationBehaviorPolicy.SYSTEM_INSTRUCTIONS
+    fun `default voice and default mood remain stable`() {
+        val settings = MyraSettings()
+        assertEquals("Aoede", settings.voice.voiceId)
+        assertEquals(PersonalityMode.FRIENDLY, settings.personality)
+    }
 
-        assertTrue(policy.contains("relationship-style AI companion"))
-        assertTrue(policy.contains("Understand humor, teasing"))
+    @Test
+    fun `legacy personality keys migrate to supported moods`() {
+        assertEquals(PersonalityMode.FRIENDLY, PersonalityMode.fromKey("GF"))
+        assertEquals(PersonalityMode.FRIENDLY, PersonalityMode.fromKey("ASSISTANT"))
+        assertEquals(PersonalityMode.PROFESSIONAL, PersonalityMode.fromKey("PROFESSIONAL"))
+    }
+
+    @Test
+    fun `shared conversation policy remains available to every mood`() {
+        val policy = ConversationBehaviorPolicy.SYSTEM_INSTRUCTIONS
         assertTrue(policy.contains("Adapt each reply to the likely conversational mood"))
-        assertTrue(policy.contains("Never respond"))
         assertTrue(policy.contains("your in-app identity is MYRA"))
         assertTrue(policy.contains("Open adult-topic conversation"))
         assertTrue(policy.contains("Broad emotional range"))
-        assertTrue(policy.contains("sexual coercion, non-consensual acts"))
-    }
-
-    @Test
-    fun `other personality modes remain selectable and distinct`() {
-        val professional = GeminiLiveClient.buildSystemPrompt(
-            MyraSettings(personality = PersonalityMode.PROFESSIONAL),
-        )
-        val assistant = GeminiLiveClient.buildSystemPrompt(
-            MyraSettings(personality = PersonalityMode.ASSISTANT),
-        )
-
-        assertTrue(professional.contains("Professional Mode"))
-        assertTrue(assistant.contains("Assistant Mode"))
-        assertFalse(professional.contains("Personality: GF Mode"))
-        assertFalse(assistant.contains("Personality: GF Mode"))
+        assertFalse(policy.contains("GF MODE IS THE DEFAULT COMPANION EXPERIENCE"))
     }
 }
