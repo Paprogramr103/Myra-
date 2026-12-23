@@ -51,13 +51,13 @@ class CompanionNetworkAndSecurityTest {
 
     @Test
     fun `pc companion rejects malformed and cross origin browser websocket handshakes`() {
-        assertTrue(isAllowedPcCompanionOrigin(null, "192.168.1.20", "192.168.1.20:8765"))
-        assertTrue(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20", "192.168.1.20:8765"))
-        assertTrue(isAllowedPcCompanionOrigin("https://localhost:8765", "192.168.1.20", "192.168.1.20:8765"))
-        assertFalse(isAllowedPcCompanionOrigin("not a url", "192.168.1.20", "192.168.1.20:8765"))
-        assertFalse(isAllowedPcCompanionOrigin("null", "192.168.1.20", "192.168.1.20:8765"))
-        assertFalse(isAllowedPcCompanionOrigin("https://attacker.example", "192.168.1.20", "192.168.1.20:8765"))
-        assertFalse(isAllowedPcCompanionOrigin("file://192.168.1.20", "192.168.1.20", "192.168.1.20:8765"))
+        assertTrue(isAllowedPcCompanionOrigin(null, "192.168.1.20"))
+        assertTrue(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20"))
+        assertTrue(isAllowedPcCompanionOrigin("https://localhost:8765", "192.168.1.20"))
+        assertFalse(isAllowedPcCompanionOrigin("not a url", "192.168.1.20"))
+        assertFalse(isAllowedPcCompanionOrigin("null", "192.168.1.20"))
+        assertFalse(isAllowedPcCompanionOrigin("https://attacker.example", "192.168.1.20"))
+        assertFalse(isAllowedPcCompanionOrigin("file://192.168.1.20", "192.168.1.20"))
     }
 
     private fun createInMemoryDb(context: Context): MyraDatabase {
