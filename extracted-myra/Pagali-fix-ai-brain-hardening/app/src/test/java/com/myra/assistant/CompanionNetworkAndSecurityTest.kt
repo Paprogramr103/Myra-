@@ -13,6 +13,7 @@ import com.myra.assistant.model.MyraSettings
 import com.myra.assistant.network.MyraConnectManager
 import com.myra.assistant.network.PairingCrypto
 import com.myra.assistant.network.PcCompanionServer
+import com.myra.assistant.network.isAllowedPcCompanionOrigin
 import com.myra.assistant.security.OtpSanitizer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -47,6 +48,17 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CompanionNetworkAndSecurityTest {
+
+    @Test
+    fun `pc companion rejects malformed and cross origin browser websocket handshakes`() {
+        assertTrue(isAllowedPcCompanionOrigin(null, "192.168.1.20", "192.168.1.20:8765"))
+        assertTrue(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20", "192.168.1.20:8765"))
+        assertTrue(isAllowedPcCompanionOrigin("https://localhost:8765", "192.168.1.20", "192.168.1.20:8765"))
+        assertFalse(isAllowedPcCompanionOrigin("not a url", "192.168.1.20", "192.168.1.20:8765"))
+        assertFalse(isAllowedPcCompanionOrigin("null", "192.168.1.20", "192.168.1.20:8765"))
+        assertFalse(isAllowedPcCompanionOrigin("https://attacker.example", "192.168.1.20", "192.168.1.20:8765"))
+        assertFalse(isAllowedPcCompanionOrigin("file://192.168.1.20", "192.168.1.20", "192.168.1.20:8765"))
+    }
 
     private fun createInMemoryDb(context: Context): MyraDatabase {
         return Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)
