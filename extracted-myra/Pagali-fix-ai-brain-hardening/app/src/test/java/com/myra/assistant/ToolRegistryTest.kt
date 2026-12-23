@@ -104,6 +104,36 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps daily and weekly recurring reminders`() {
+        assertNotNull(ToolRegistry.validationError("set_recurring_reminder", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "set_recurring_reminder",
+                JSONObject().put("title", "Medicine").put("repeat_days", "0"),
+            ),
+        )
+        assertNotNull(
+            ToolRegistry.validationError(
+                "set_recurring_reminder",
+                JSONObject().put("title", "Medicine").put("repeat_days", "366"),
+            ),
+        )
+        val daily = ToolRegistry.toAppCommand(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Medicine").put("repeat_days", "1"),
+        )
+        assertEquals(AppCommand.SET_RECURRING_REMINDER, daily?.type)
+        assertEquals("1", daily?.params?.get("repeat_days"))
+
+        val weekly = ToolRegistry.toAppCommand(
+            "set_recurring_reminder",
+            JSONObject().put("title", "Weekly review").put("repeat_days", "7"),
+        )
+        assertEquals(AppCommand.SET_RECURRING_REMINDER, weekly?.type)
+        assertEquals("7", weekly?.params?.get("repeat_days"))
+    }
+
+    @Test
     fun `validates and maps alarm timer and clipboard tools safely`() {
         assertNotNull(ToolRegistry.validationError("set_alarm", JSONObject().put("hour", "24").put("minute", "0")))
         assertNotNull(ToolRegistry.validationError("set_alarm", JSONObject().put("hour", "7").put("minute", "60")))
