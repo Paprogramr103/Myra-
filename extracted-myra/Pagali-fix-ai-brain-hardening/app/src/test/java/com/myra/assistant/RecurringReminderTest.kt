@@ -50,6 +50,18 @@ class RecurringReminderTest {
     }
 
     @Test
+    fun `saved reminder can be listed and cancelled`() {
+        assertTrue(ReminderScheduler.scheduleRecurring(context, "Daily medicine", 1))
+        val saved = ReminderScheduler.list(context).single()
+        assertEquals("Daily medicine", saved.title)
+        assertEquals(1, saved.repeatDays)
+
+        assertTrue(ReminderScheduler.cancel(context, saved.id))
+        assertTrue(ReminderScheduler.list(context).isEmpty())
+        assertFalse(ReminderScheduler.cancel(context, saved.id))
+    }
+
+    @Test
     fun `overdue recurring reminder is advanced during restore`() {
         val overdueAt = System.currentTimeMillis() - 3L * 86_400_000L
         val item = JSONObject()
