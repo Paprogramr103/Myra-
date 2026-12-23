@@ -69,18 +69,26 @@ jobs:
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest
 
-      # Instrumentation tests are intentionally deferred until the final verification pass.
       - name: Run Android lint
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
+      # Final verification: run the existing database migration instrumentation test
+      # on an Android emulator before creating the distributable APK.
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
+          script: ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+
       - name: Build debug APK
-        if: github.event_name == 'workflow_dispatch'
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug
 
       - name: Upload debug APK
-        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: MYRA-debug-apk
