@@ -84,6 +84,11 @@ class WebResearchLanguageTest {
         assertEquals(false, isSafeNewsSourceUrl("https://user:pass@news.example/story"))
         assertEquals(false, isSafeNewsSourceUrl("https://news.example:8443/story"))
         assertEquals(false, isSafeNewsSourceUrl("https://news.example/a b"))
+        assertEquals(false, isSafeNewsSourceUrl("https://localhost/story"))
+        assertEquals(false, isSafeNewsSourceUrl("https://printer.local/story"))
+        assertEquals(false, isSafeNewsSourceUrl("https://127.0.0.1/story"))
+        assertEquals(false, isSafeNewsSourceUrl("https://192.168.1.10/story"))
+        assertEquals(false, isSafeNewsSourceUrl("https://[::1]/story"))
         assertEquals(false, isSafeNewsSourceUrl(""))
     }
 }
