@@ -264,6 +264,25 @@ internal fun parseNewsFeed(xml: String): List<Triple<String, String, String>> {
 private fun decodeNewsXmlText(raw: String): String {
     val unwrapped = raw.trim()
         .removePrefix("<![CDATA[").removeSuffix("]]>")
-    return Html.fromHtml(unwrapped, Html.FROM_HTML_MODE_LEGACY)
-        .toString().replace(Regex("\\s+"), " ").trim()
+    // Keep the feed parser JVM-testable: android.text.Html is unavailable in
+    // local unit tests. Decode XML entities directly without loading Android APIs.
+    val decoded = Regex("&(#x[0-9a-fA-F]+|#\\d+|amp|lt|gt|quot|apos);").replace(unwrapped) { match ->
+        when (val entity = match.groupValues[1]) {
+            "amp" -> "&"
+            "lt" -> "<"
+            "gt" -> ">"
+            "quot" -> "\""
+            "apos" -> "'"
+            else -> {
+                val codePoint = if (entity.startsWith("#x", ignoreCase = true)) {
+                    entity.substring(2).toIntOrNull(16)
+                } else {
+                    entity.removePrefix("#").toIntOrNull()
+                }
+                codePoint?.takeIf { Character.isValidCodePoint(it) }
+                    ?.let { String(Character.toChars(it)) } ?: match.value
+            }
+        }
+    }
+    return decoded.replace(Regex("\\s+"), " ").trim()
 }
