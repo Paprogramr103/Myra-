@@ -186,6 +186,44 @@ class CompanionNetworkAndSecurityTest {
     }
 
     @Test
+    fun `pc companion dashboard rejects non get and unknown paths with security headers`() {
+        val server = PcCompanionServer(
+            onCommandFromPc = { _, _ -> },
+            onClientAuthenticated = { _, _ -> },
+            onStatusLog = { _, _ -> },
+        )
+        try {
+            val port = awaitPcServerPort(server).first
+            val base = "http://${server.state.value.hostIp}:$port"
+
+            val post = (URL("$base/").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 3000
+                readTimeout = 3000
+            }
+            assertEquals(405, post.responseCode)
+            assertEquals("GET", post.getHeaderField("Allow"))
+            post.errorStream?.close()
+            post.disconnect()
+
+            val unknown = (URL("$base/admin").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3000
+                readTimeout = 3000
+            }
+            assertEquals(404, unknown.responseCode)
+            assertEquals("nosniff", unknown.getHeaderField("X-Content-Type-Options"))
+            assertEquals("DENY", unknown.getHeaderField("X-Frame-Options"))
+            assertEquals("no-referrer", unknown.getHeaderField("Referrer-Policy"))
+            assertEquals("no-store", unknown.getHeaderField("Cache-Control"))
+            unknown.errorStream?.close()
+            unknown.disconnect()
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
     fun `pc companion locks out ip after 5 failed pin attempts`() {
         val server = PcCompanionServer(
             onCommandFromPc = { _, _ -> },
