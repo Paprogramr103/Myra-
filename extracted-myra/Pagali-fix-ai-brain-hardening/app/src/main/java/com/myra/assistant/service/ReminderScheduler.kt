@@ -52,6 +52,48 @@ object ReminderScheduler {
         return true
     }
 
+    data class ReminderInfo(val id: Int, val title: String, val atMillis: Long, val repeatDays: Int)
+
+    @Synchronized
+    fun list(context: Context): List<ReminderInfo> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val items = readItems(prefs.getString(ITEMS, "[]"))
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optInt("id", 0)
+            val title = item.optString("title").trim()
+            val at = item.optLong("at", 0L)
+            if (id <= 0 || title.isBlank() || at <= 0L) null
+            else ReminderInfo(id, title, at, item.optInt("repeatDays", 0).coerceIn(0, 365))
+        }.sortedBy { it.atMillis }
+    }
+
+    @Synchronized
+    fun cancel(context: Context, id: Int): Boolean {
+        if (id <= 0) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldItems = readItems(prefs.getString(ITEMS, "[]"))
+        val remaining = JSONArray()
+        var found = false
+        for (i in 0 until oldItems.length()) {
+            val item = oldItems.optJSONObject(i) ?: continue
+            if (item.optInt("id") == id) found = true else remaining.put(item)
+        }
+        if (!found) return false
+        if (!prefs.edit().putString(ITEMS, remaining.toString()).commit()) return false
+        val intent = Intent(context, ReminderAlarmReceiver::class.java)
+            .setAction("com.myra.assistant.REMINDER_$id")
+            .putExtra("reminder_id", id)
+        val pending = PendingIntent.getBroadcast(
+            context, id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarmManager.cancel(pending)
+        pending.cancel()
+        return true
+    }
+
     @Synchronized
     fun restore(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
