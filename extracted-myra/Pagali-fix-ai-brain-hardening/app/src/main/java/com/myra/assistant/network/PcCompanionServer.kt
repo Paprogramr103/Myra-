@@ -208,12 +208,32 @@ class PcCompanionServer(
                 clients.add(session)
                 runWebSocketLoop(session)
             } else {
-                val html = buildDashboardHtml(_state.value.hostIp, _state.value.port)
-                val bodyBytes = html.toByteArray(Charsets.UTF_8)
+                val requestLine = requestHeaders.firstOrNull().orEmpty().split(" ")
+                val method = requestLine.getOrNull(0).orEmpty()
+                val path = requestTarget.substringBefore('?')
+                val status = when {
+                    method != "GET" -> "405 Method Not Allowed"
+                    path != "/" -> "404 Not Found"
+                    origin != null && !originAllowed -> "403 Forbidden"
+                    else -> "200 OK"
+                }
+                val body = if (status == "200 OK") {
+                    buildDashboardHtml(_state.value.hostIp, _state.value.port)
+                } else {
+                    "MYRA PC Companion request rejected."
+                }
+                val bodyBytes = body.toByteArray(Charsets.UTF_8)
+                val contentType = if (status == "200 OK") "text/html; charset=utf-8" else "text/plain; charset=utf-8"
                 val httpResp = buildString {
-                    append("HTTP/1.1 200 OK\r\n")
-                    append("Content-Type: text/html; charset=utf-8\r\n")
+                    append("HTTP/1.1 ").append(status).append("\r\n")
+                    append("Content-Type: ").append(contentType).append("\r\n")
                     append("Content-Length: ${bodyBytes.size}\r\n")
+                    append("X-Content-Type-Options: nosniff\r\n")
+                    append("X-Frame-Options: DENY\r\n")
+                    append("Referrer-Policy: no-referrer\r\n")
+                    append("Cache-Control: no-store\r\n")
+                    append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n")
+                    if (status == "405 Method Not Allowed") append("Allow: GET\r\n")
                     append("Connection: close\r\n\r\n")
                 }
                 output.write(httpResp.toByteArray(Charsets.UTF_8))
