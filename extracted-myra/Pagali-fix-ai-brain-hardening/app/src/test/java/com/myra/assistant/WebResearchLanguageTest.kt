@@ -1,6 +1,7 @@
 package com.myra.assistant
 
 import com.myra.assistant.system.wikipediaHostForQuery
+import com.myra.assistant.system.parseNewsFeed
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,5 +20,43 @@ class WebResearchLanguageTest {
     @Test
     fun `mixed query with Devanagari uses Hindi Wikipedia`() {
         assertEquals("hi.wikipedia.org", wikipediaHostForQuery("India की राजधानी"))
+    }
+
+    @Test
+    fun `RSS news items preserve title date and HTTPS source link`() {
+        val xml = """<?xml version="1.0"?><rss><channel>
+            <item><title>मुख्य खबर</title><link>https://news.example/story</link>
+            <pubDate>Tue, 23 Dec 2026 01:00:00 GMT</pubDate></item>
+        </channel></rss>"""
+        val items = parseNewsFeed(xml)
+        assertEquals(1, items.size)
+        assertEquals("मुख्य खबर", items[0].first)
+        assertEquals("Tue, 23 Dec 2026 01:00:00 GMT", items[0].second)
+        assertEquals("https://news.example/story", items[0].third)
+    }
+
+    @Test
+    fun `Atom news entries read alternate href and published date`() {
+        val xml = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">
+            <entry><title>Technology update</title><link rel="alternate" href="https://news.example/atom"/>
+            <published>2026-12-23T01:00:00Z</published></entry>
+        </feed>"""
+        val items = parseNewsFeed(xml)
+        assertEquals(1, items.size)
+        assertEquals("Technology update", items[0].first)
+        assertEquals("2026-12-23T01:00:00Z", items[0].second)
+        assertEquals("https://news.example/atom", items[0].third)
+    }
+
+    @Test
+    fun `news parser ignores non HTTPS links and duplicate URLs`() {
+        val xml = """<rss><channel>
+            <item><title>Unsafe</title><link>javascript:alert(1)</link></item>
+            <item><title>First</title><link>https://news.example/same</link></item>
+            <item><title>Duplicate</title><link>https://news.example/same</link></item>
+        </channel></rss>"""
+        val items = parseNewsFeed(xml)
+        assertEquals(1, items.size)
+        assertEquals("First", items[0].first)
     }
 }
