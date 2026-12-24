@@ -14,6 +14,7 @@ import com.myra.assistant.network.MyraConnectManager
 import com.myra.assistant.network.PairingCrypto
 import com.myra.assistant.network.PcCompanionServer
 import com.myra.assistant.network.isAllowedPcCompanionOrigin
+import com.myra.assistant.network.isValidPcCompanionPin
 import com.myra.assistant.network.isValidPcWebSocketKey
 import com.myra.assistant.security.OtpSanitizer
 import kotlinx.coroutines.flow.first
@@ -52,6 +53,11 @@ class CompanionNetworkAndSecurityTest {
 
     @Test
     fun `pc companion rejects malformed and cross origin browser websocket handshakes`() {
+        assertTrue(isValidPcCompanionPin("123456"))
+        assertFalse(isValidPcCompanionPin("12345"))
+        assertFalse(isValidPcCompanionPin("1234567"))
+        assertFalse(isValidPcCompanionPin("12A456"))
+        assertFalse(isValidPcCompanionPin("１２３４５６"))
         assertTrue(isAllowedPcCompanionOrigin(null, "192.168.1.20"))
         assertTrue(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20"))
         assertTrue(isAllowedPcCompanionOrigin("https://localhost:8765", "192.168.1.20"))
