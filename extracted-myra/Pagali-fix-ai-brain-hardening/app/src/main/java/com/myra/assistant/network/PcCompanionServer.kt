@@ -356,9 +356,9 @@ class PcCompanionServer(
             when (type) {
                 "command" -> {
                     val text = json.optString("text").trim()
-                    if (text.length > MAX_COMMAND_CHARS || text.any { it.isISOControl() }) {
+                    if (text.isNotEmpty() && !isValidPcCompanionCommand(text)) {
                         session.sendTextFrame(
-                            JSONObject().put("type", "blocked").put("message", "Command is too long.").toString(),
+                            JSONObject().put("type", "blocked").put("message", "Command is empty, too long, or contains control characters.").toString(),
                         )
                     } else if (OtpSanitizer.containsOtp(text)) {
                         session.sendTextFrame(
