@@ -81,6 +81,37 @@ class CommandParserTest {
     }
 
     @Test
+    fun `parses expanded Google voice search phrasings`() {
+        val inGoogle = CommandParser.parse("Google me search latest space news karo")
+        assertEquals(AppCommand.WEB_SEARCH, inGoogle?.type)
+        assertEquals("latest space news", inGoogle?.params?.get("query"))
+        assertEquals("google", inGoogle?.params?.get("search_provider"))
+
+        val searchFirst = CommandParser.parse("Google par search karo Taj Mahal")
+        assertEquals(AppCommand.WEB_SEARCH, searchFirst?.type)
+        assertEquals("Taj Mahal", searchFirst?.params?.get("query"))
+
+        val natural = CommandParser.parse("Google pe weather tomorrow search karna hai")
+        assertEquals(AppCommand.WEB_SEARCH, natural?.type)
+        assertEquals("weather tomorrow", natural?.params?.get("query"))
+    }
+
+    @Test
+    fun `parses app specific Android settings requests`() {
+        val hinglish = CommandParser.parse("WhatsApp ki settings kholo")
+        assertEquals(AppCommand.OPEN_APP_SETTINGS, hinglish?.type)
+        assertEquals("WhatsApp", hinglish?.params?.get("app_name"))
+
+        val english = CommandParser.parse("open settings for Instagram")
+        assertEquals(AppCommand.OPEN_APP_SETTINGS, english?.type)
+        assertEquals("Instagram", english?.params?.get("app_name"))
+
+        val hindi = CommandParser.parse("Chrome की सेटिंग्स खोलो")
+        assertEquals(AppCommand.OPEN_APP_SETTINGS, hindi?.type)
+        assertEquals("Chrome", hindi?.params?.get("app_name"))
+    }
+
+    @Test
     fun `parses close app and navigation commands`() {
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("WhatsApp band karo")?.type)
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("close Instagram")?.type)
