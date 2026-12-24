@@ -55,8 +55,8 @@ class CompanionNetworkAndSecurityTest {
 
     @Test
     fun `pc companion rejects malformed and cross origin browser websocket handshakes`() {
-        assertEquals("PC Browser", sanitizePcCompanionClientName(charArrayOf(1, 10, 9).concatToString()))
-        assertEquals("My PC", sanitizePcCompanionClientName(charArrayOf(10).concatToString() + "My PC" + charArrayOf(1).concatToString()))
+        assertEquals("PC Browser", sanitizePcCompanionClientName(charArrayOf('\u0001', '\n', '\t').concatToString()))
+        assertEquals("My PC", sanitizePcCompanionClientName(charArrayOf('\n').concatToString() + "My PC" + charArrayOf('\u0001').concatToString()))
         assertEquals(40, sanitizePcCompanionClientName("A".repeat(60)).length)
         assertTrue(isValidPcCompanionCommand("मौसम बताओ"))
         assertFalse(isValidPcCompanionCommand(charArrayOf(1).concatToString() + "hidden"))
