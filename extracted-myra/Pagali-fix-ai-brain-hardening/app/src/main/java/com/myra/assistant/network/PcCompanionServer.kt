@@ -47,6 +47,9 @@ data class PcCompanionState(
     val lastMessage: String = "",
 )
 
+/** Pairing PINs are fixed-width numeric credentials; reject malformed input before comparison. */
+internal fun isValidPcCompanionPin(pin: String): Boolean = pin.length == 6 && pin.all { it in '0'..'9' }
+
 /**
  * RFC 6455 requires Sec-WebSocket-Key to be Base64 encoding of exactly 16 bytes.
  * Reject malformed keys before computing the accept hash.
@@ -302,8 +305,10 @@ class PcCompanionServer(
 
                 if (type == "auth") {
                     val pin = json.optString("pin").trim()
-                    val name = json.optString("clientName", "PC Browser").trim().ifEmpty { "PC Browser" }
-                    if (PairingCrypto.constantTimeEquals(pin, currentPin)) {
+                    val rawName = json.optString("clientName", "PC Browser")
+                    val name = rawName.filterNot { it.isISOControl() }.trim().take(MAX_CLIENT_NAME_CHARS)
+                        .ifEmpty { "PC Browser" }
+                    if (isValidPcCompanionPin(pin) && PairingCrypto.constantTimeEquals(pin, currentPin)) {
                         failedAttempts.remove(session.remoteIp)
                         session.authenticated = true
                         session.clientName = name
@@ -576,6 +581,7 @@ class PcCompanionServer(
         private const val MAX_WEBSOCKET_FRAME_BYTES = 1_048_576L
         private const val MAX_ACTIVE_CONNECTIONS = 4
         private const val MAX_COMMAND_CHARS = 4_000
+        private const val MAX_CLIENT_NAME_CHARS = 40
         private const val MAX_BROADCAST_CHARS = 16_384
     }
 }
