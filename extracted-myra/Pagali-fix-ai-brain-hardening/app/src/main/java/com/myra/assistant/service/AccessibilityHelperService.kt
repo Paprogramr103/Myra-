@@ -847,6 +847,49 @@ class AccessibilityHelperService : AccessibilityService() {
         return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
+    /** Taps one unambiguous, currently visible WhatsApp voice-call control in the verified chat. */
+    fun tapUniqueWhatsAppVoiceCallControl(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b") || hasWhatsAppUserActionGate()) return false
+        val startVersion = whatsappUiEventVersion
+        val labels = setOf("voice call", "audio call", "वॉइस कॉल", "ऑडियो कॉल")
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser) return
+            val label = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().map { it.trim().lowercase(java.util.Locale.ROOT) }
+            val id = node.viewIdResourceName.orEmpty().substringAfterLast("/").lowercase(java.util.Locale.ROOT)
+            if (node.isEnabled && (label.any { it in labels } || id in setOf("menuitem_voice_call", "voice_call"))) {
+                val clickable = if (node.isClickable) node else node.parent?.takeIf { it.isVisibleToUser && it.isEnabled && it.isClickable }
+                if (clickable != null) matches += clickable
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        val unique = matches.distinctBy { it.viewIdResourceName.orEmpty() + "|" + it.className + "|" + it.boundsInScreen.toShortString() }
+        if (unique.size != 1 || whatsappUiEventVersion != startVersion) return false
+        val target = unique.single()
+        if (!target.refresh() || !target.isVisibleToUser || !target.isEnabled || !target.isClickable) return false
+        if (rootInActiveWindow?.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Confirms WhatsApp has switched to a visible in-call screen; a button tap alone is not success. */
+    fun isWhatsAppVoiceCallScreenVisible(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val labels = mutableSetOf<String>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || !node.isVisibleToUser || labels.size > 120) return
+            listOf(node.text?.toString(), node.contentDescription?.toString()).filterNotNull()
+                .map { it.trim().lowercase(java.util.Locale.ROOT) }.filter { it.isNotBlank() }.forEach(labels::add)
+            for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        val callIndicators = setOf("end call", "hang up", "mute", "speaker", "calling", "ringing", "कॉल समाप्त", "कॉल काटें")
+        return labels.any { it in callIndicators } &&
+            rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
+    }
     /** Fresh chat-screen probe; true only when the foreground WhatsApp conversation exposes its compose field. */
     fun isWhatsAppChatOpen(): Boolean {
         val root = rootInActiveWindow ?: return false
