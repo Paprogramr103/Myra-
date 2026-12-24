@@ -62,6 +62,24 @@ class CommandParserTest {
         assertEquals("weather tomorrow", openAndSearch?.params?.get("query"))
     }
 
+
+    @Test
+    fun `parses Google search requests in Hindi Hinglish and English`() {
+        val hinglish = CommandParser.parse("Google par Taj Mahal search karo")
+        assertEquals(AppCommand.WEB_SEARCH, hinglish?.type)
+        assertEquals("Taj Mahal", hinglish?.params?.get("query"))
+        assertEquals("true", hinglish?.params?.get("open_in_chrome"))
+        assertEquals("google", hinglish?.params?.get("search_provider"))
+
+        val hindi = CommandParser.parse("गूगल पर भारत का संविधान खोजो")
+        assertEquals(AppCommand.WEB_SEARCH, hindi?.type)
+        assertEquals("भारत का संविधान", hindi?.params?.get("query"))
+
+        val english = CommandParser.parse("search latest space news on Google")
+        assertEquals(AppCommand.WEB_SEARCH, english?.type)
+        assertEquals("latest space news", english?.params?.get("query"))
+    }
+
     @Test
     fun `parses close app and navigation commands`() {
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("WhatsApp band karo")?.type)
@@ -189,8 +207,12 @@ class CommandParserTest {
         assertEquals(AppCommand.FLASHLIGHT_OFF, CommandParser.parse("flashlight off")?.type)
         assertEquals(AppCommand.VOLUME_UP, CommandParser.parse("volume badhao")?.type)
         assertEquals(AppCommand.VOLUME_DOWN, CommandParser.parse("volume down")?.type)
-        assertEquals(AppCommand.WIFI_SETTINGS, CommandParser.parse("WiFi on karo")?.type)
+        assertEquals(AppCommand.SET_DEVICE_SETTING, CommandParser.parse("WiFi on karo")?.type)
+        assertEquals("wifi", CommandParser.parse("WiFi on karo")?.params?.get("setting"))
+        assertEquals("true", CommandParser.parse("WiFi on karo")?.params?.get("enabled"))
         assertEquals(AppCommand.BLUETOOTH_SETTINGS, CommandParser.parse("Bluetooth settings kholo")?.type)
+        assertEquals(AppCommand.SET_DEVICE_SETTING, CommandParser.parse("Bluetooth band karo")?.type)
+        assertEquals("false", CommandParser.parse("Bluetooth band karo")?.params?.get("enabled"))
 
         val nav = CommandParser.parse("navigate to India Gate")
         assertEquals(AppCommand.NAVIGATE_MAPS, nav?.type)
@@ -208,7 +230,11 @@ class CommandParserTest {
         assertEquals(AppCommand.VOLUME_UP, CommandParser.parse("आवाज़ बढ़ाओ")?.type)
         assertEquals(AppCommand.VOLUME_DOWN, CommandParser.parse("आवाज़ कम करो")?.type)
         assertEquals(AppCommand.WIFI_SETTINGS, CommandParser.parse("वाई-फाई सेटिंग खोलो")?.type)
+        assertEquals(AppCommand.SET_DEVICE_SETTING, CommandParser.parse("वाई-फाई चालू करो")?.type)
+        assertEquals("true", CommandParser.parse("वाई-फाई चालू करो")?.params?.get("enabled"))
         assertEquals(AppCommand.BLUETOOTH_SETTINGS, CommandParser.parse("ब्लूटूथ सेटिंग खोलो")?.type)
+        assertEquals(AppCommand.SET_DEVICE_SETTING, CommandParser.parse("ब्लूटूथ बंद करो")?.type)
+        assertEquals("false", CommandParser.parse("ब्लूटूथ बंद करो")?.params?.get("enabled"))
         assertEquals(AppCommand.CAMERA_VISION, CommandParser.parse("कैमरा खोलो")?.type)
         assertEquals(AppCommand.SCAN_BARCODE, CommandParser.parse("क्यूआर कोड स्कैन करो")?.type)
         val hindiRoute = CommandParser.parse("इंडिया गेट का रास्ता बताओ")
