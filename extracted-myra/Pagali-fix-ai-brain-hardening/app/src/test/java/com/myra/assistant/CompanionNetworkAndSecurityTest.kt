@@ -59,7 +59,7 @@ class CompanionNetworkAndSecurityTest {
         assertEquals("My PC", sanitizePcCompanionClientName(charArrayOf('\n').concatToString() + "My PC" + charArrayOf('\u0001').concatToString()))
         assertEquals(40, sanitizePcCompanionClientName("A".repeat(60)).length)
         assertTrue(isValidPcCompanionCommand("मौसम बताओ"))
-        assertFalse(isValidPcCompanionCommand(charArrayOf(1).concatToString() + "hidden"))
+        assertFalse(isValidPcCompanionCommand(charArrayOf('\u0001').concatToString() + "hidden"))
         assertFalse(isValidPcCompanionCommand(" "))
         assertFalse(isValidPcCompanionCommand("A".repeat(4001)))
         assertTrue(isValidPcCompanionPin("123456"))
