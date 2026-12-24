@@ -957,7 +957,27 @@ class AndroidToolsExecutor(
                     return@runCatching ToolExecutionResult(false, "Search result चुनने के बाद नई WhatsApp conversation verify नहीं हुई। कोई message type या send नहीं किया गया।")
                 }
                 if (voiceCallHandoff) {
-                    return@runCatching ToolExecutionResult(true, "'${resolvedName}' की WhatsApp chat खुल गई। कॉल शुरू करने के लिए WhatsApp का Voice Call बटन स्वयं दबाएँ।")
+                    // The spoken WhatsApp-call command is the user's explicit request.
+                    // Only tap one unique, fresh Voice Call control in the exact verified chat.
+                    val tapped = current.tapUniqueWhatsAppVoiceCallControl()
+                    if (!tapped) {
+                        return@runCatching ToolExecutionResult(false, "'${resolvedName}' की chat खुल गई, लेकिन एक ही स्पष्ट Voice Call control verify नहीं हुआ। कोई कॉल शुरू नहीं की गई।")
+                    }
+                    var callScreenVerified = false
+                    for (attempt in 0 until 12) {
+                        delay(400L)
+                        val fresh = AccessibilityHelperService.instance ?: break
+                        if (!fresh.isWhatsAppForeground()) break
+                        if (fresh.isWhatsAppVoiceCallScreenVisible()) {
+                            callScreenVerified = true
+                            break
+                        }
+                    }
+                    return@runCatching if (callScreenVerified) {
+                        ToolExecutionResult(true, "'${resolvedName}' के लिए WhatsApp call screen खुल गई है। Ringing/connection की स्थिति WhatsApp में देखें।")
+                    } else {
+                        ToolExecutionResult(false, "Voice Call control एक बार दबाया गया, लेकिन WhatsApp call screen verify नहीं हुई। कॉल की पुष्टि नहीं है; duplicate call से बचने के लिए दोबारा प्रयास नहीं किया।")
+                    }
                 }
                 if (message.isBlank()) {
                     return@runCatching ToolExecutionResult(true, "'${resolvedName}' की WhatsApp chat खुल गई।")
