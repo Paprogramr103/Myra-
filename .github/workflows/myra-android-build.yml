@@ -76,7 +76,8 @@ jobs:
       # Final verification: run the existing database migration instrumentation test
       # on an Android emulator before creating the distributable APK.
       - name: Run Android instrumentation tests
-        continue-on-error: true # Hosted emulator boot is unavailable; retain result but do not block APK packaging.
+        id: instrumentation
+        continue-on-error: true # Keep APK packaging independent; report emulator failure explicitly.
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -88,6 +89,10 @@ jobs:
           script: |
             adb wait-for-device
             ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
+
+      - name: Report instrumentation result
+        if: steps.instrumentation.outcome == 'failure'
+        run: echo "::warning::Android instrumentation did not complete successfully (hosted emulator boot/ADB failure). APK packaging continues, but device tests are NOT verified."
 
       - name: Build debug APK
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
