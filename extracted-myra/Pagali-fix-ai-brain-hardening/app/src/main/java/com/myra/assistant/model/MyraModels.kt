@@ -33,8 +33,9 @@ enum class GeminiModelOption(val modelId: String, val displayName: String) {
 }
 
 /**
- * One MYRA brain with selectable response styles. These are behavior profiles,
- * not separate assistants, models, or voice engines.
+ * Legacy persisted behavior-profile keys retained for backward compatibility.
+ * The UI and live prompt use one adaptive Main Brain that blends all eight styles;
+ * these values are not separate assistants, voices, or user-selectable modes.
  */
 enum class PersonalityMode(val key: String, val displayName: String) {
     FRIENDLY("FRIENDLY", "Friendly"),
