@@ -26,9 +26,9 @@ object CommandParser {
 
         // Google-directed search requests: keep the whole topic and explicitly open the result in Chrome.
         val googleSearchPatterns = listOf(
-            Regex("""^(?:google|गूगल)\\s+(?:par|pe|mein|me|पर|पे|में)\\s+(.+?)\\s+(?:search|सर्च|dhundo|ढूंढो|ढूँढो|खोजो)\\s*(?:karo|kar do|karke batao|batao|बताओ|बताइए|करो|कर दो)?$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:search|सर्च)\\s+(.+?)\\s+(?:on|in|par|pe|पर|पे|में)\\s+(?:google|गूगल)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:google|गूगल)\\s+(?:par|pe|mein|me|पर|पे|में)\\s+(.+?)\\s+(?:pata karo|batao|बताओ|पता करो)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:google|गूगल)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:search|सर्च|dhundo|ढूंढो|ढूँढो|खोजो)\s*(?:karo|kar do|karke batao|batao|बताओ|बताइए|करो|कर दो)?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:search|सर्च)\s+(.+?)\s+(?:on|in|par|pe|पर|पे|में)\s+(?:google|गूगल)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:google|गूगल)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:pata karo|batao|बताओ|पता करो)$""", RegexOption.IGNORE_CASE),
         )
         googleSearchPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
             ?.takeIf { it.isNotBlank() && it.length <= 240 }
