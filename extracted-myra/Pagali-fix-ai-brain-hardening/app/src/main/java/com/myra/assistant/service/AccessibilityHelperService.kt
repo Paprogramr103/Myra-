@@ -866,7 +866,11 @@ class AccessibilityHelperService : AccessibilityService() {
             for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it, depth + 1) }
         }
         visit(root, 0)
-        val unique = matches.distinctBy { it.viewIdResourceName.orEmpty() + "|" + it.className + "|" + it.boundsInScreen.toShortString() }
+        val unique = matches.distinctBy { node ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            node.viewIdResourceName.orEmpty() + "|" + node.className + "|" + bounds.toShortString()
+        }
         if (unique.size != 1 || whatsappUiEventVersion != startVersion) return false
         val target = unique.single()
         if (!target.refresh() || !target.isVisibleToUser || !target.isEnabled || !target.isClickable) return false
