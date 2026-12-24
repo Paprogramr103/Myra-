@@ -30,7 +30,12 @@ object CommandParser {
             Regex("""^(?:search|सर्च)\s+(.+?)\s+(?:on|in|par|pe|पर|पे|में)\s+(?:google|गूगल)$""", RegexOption.IGNORE_CASE),
             Regex("""^(?:google|गूगल)\s+(?:par|pe|mein|me|पर|पे|में)\s+(.+?)\s+(?:pata karo|batao|बताओ|पता करो)$""", RegexOption.IGNORE_CASE),
         )
-        googleSearchPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
+        val expandedGoogleSearchPatterns = googleSearchPatterns + listOf(
+            Regex("""^(?:google|गूगल)\s+(?:me|mein|में)\s+(?:search|सर्च)\s+(.+?)(?:\s+(?:karo|kar do|please|करो|कर दो))?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:google|गूगल)\s+(?:par|pe|में|पर)\s+(?:search|सर्च)\s+(?:karo|kar do|करो|कर दो)\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:google|गूगल)\s+(?:par|pe|में|पर)\s+(.+?)\s+(?:search|सर्च)\s+(?:karna|karna hai|karo|kar do|करना|करना है|करो|कर दो)$""", RegexOption.IGNORE_CASE),
+        )
+        expandedGoogleSearchPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
             ?.takeIf { it.isNotBlank() && it.length <= 240 }
             ?.let { return AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to it, "open_in_chrome" to "true", "search_provider" to "google")) }
 
@@ -216,6 +221,17 @@ object CommandParser {
             ?.replace(Regex("""\s+"""), " ")?.trim()
         youtubeQuery?.takeIf { it.isNotBlank() }
             ?.let { return AppCommand(AppCommand.YOUTUBE_SEARCH_PLAY, mapOf("query" to it)) }
+
+        // App-specific Android App Info: opening is safe; Android still owns permission confirmation.
+        val appSettingsPatterns = listOf(
+            Regex("""^(?:open|show|kholo)\s+(.+?)\s+(?:app\s+)?settings$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+(?:ki|ka)\s+(?:app\s+)?settings\s+(?:kholo|open\s+karo)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:open|show)\s+settings\s+for\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)\s+की\s+सेटिंग्स\s+खोलो$"""),
+        )
+        appSettingsPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
+            ?.takeIf { it.isNotBlank() && it.length <= 80 }
+            ?.let { return AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to it)) }
 
         // 10. Open App
         Regex("""^(?:open|launch|start)\s+(.+)$""", RegexOption.IGNORE_CASE).find(text)?.let {
