@@ -4,7 +4,6 @@ import android.util.Base64
 import com.myra.assistant.model.ConnectionMode
 import com.myra.assistant.model.ConnectionState
 import com.myra.assistant.model.MyraSettings
-import com.myra.assistant.model.PersonalityMode
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -93,7 +92,6 @@ class GeminiLiveClient(
             settings.connectionMode.key,
             settings.model.modelId,
             settings.voice.voiceId,
-            settings.personality.key,
             settings.userName,
             credentialFingerprint,
         ).joinToString(":")
