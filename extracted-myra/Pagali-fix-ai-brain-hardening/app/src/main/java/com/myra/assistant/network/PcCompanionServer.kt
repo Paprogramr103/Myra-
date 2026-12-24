@@ -50,6 +50,12 @@ data class PcCompanionState(
 /** Pairing PINs are fixed-width numeric credentials; reject malformed input before comparison. */
 internal fun isValidPcCompanionPin(pin: String): Boolean = pin.length == 6 && pin.all { it in '0'..'9' }
 
+internal fun sanitizePcCompanionClientName(rawName: String): String =
+    rawName.filterNot { it.isISOControl() }.trim().take(40).ifEmpty { "PC Browser" }
+
+internal fun isValidPcCompanionCommand(command: String): Boolean =
+    command.isNotBlank() && command.length <= 4_000 && command.none { it.isISOControl() }
+
 /**
  * RFC 6455 requires Sec-WebSocket-Key to be Base64 encoding of exactly 16 bytes.
  * Reject malformed keys before computing the accept hash.
@@ -222,7 +228,7 @@ class PcCompanionServer(
                 output.write(handshake.toByteArray(Charsets.UTF_8))
                 output.flush()
 
-                socket.soTimeout = 0
+                socket.soTimeout = CLIENT_IDLE_TIMEOUT_MS
                 val session = ClientSession(socket, input, output, remoteIp)
                 clients.add(session)
                 runWebSocketLoop(session)
@@ -306,8 +312,7 @@ class PcCompanionServer(
                 if (type == "auth") {
                     val pin = json.optString("pin").trim()
                     val rawName = json.optString("clientName", "PC Browser")
-                    val name = rawName.filterNot { it.isISOControl() }.trim().take(MAX_CLIENT_NAME_CHARS)
-                        .ifEmpty { "PC Browser" }
+                    val name = sanitizePcCompanionClientName(rawName)
                     if (isValidPcCompanionPin(pin) && PairingCrypto.constantTimeEquals(pin, currentPin)) {
                         failedAttempts.remove(session.remoteIp)
                         session.authenticated = true
@@ -351,7 +356,7 @@ class PcCompanionServer(
             when (type) {
                 "command" -> {
                     val text = json.optString("text").trim()
-                    if (text.length > MAX_COMMAND_CHARS) {
+                    if (text.length > MAX_COMMAND_CHARS || text.any { it.isISOControl() }) {
                         session.sendTextFrame(
                             JSONObject().put("type", "blocked").put("message", "Command is too long.").toString(),
                         )
@@ -577,6 +582,8 @@ class PcCompanionServer(
         private const val MAX_PIN_ATTEMPTS = 5
         private const val LOCKOUT_MS = 60_000L
         private const val CLIENT_READ_TIMEOUT_MS = 10_000
+        // Close authenticated or pending browser sessions that remain idle for 5 minutes.
+        private const val CLIENT_IDLE_TIMEOUT_MS = 5 * 60 * 1_000
         private const val MAX_HTTP_HEADER_BYTES = 16_384
         private const val MAX_WEBSOCKET_FRAME_BYTES = 1_048_576L
         private const val MAX_ACTIVE_CONNECTIONS = 4
