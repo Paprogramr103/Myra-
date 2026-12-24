@@ -24,6 +24,16 @@ object CommandParser {
             ?.takeIf { it.isNotBlank() && it.length <= 240 }
             ?.let { return AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to it, "open_in_chrome" to "true")) }
 
+        // Google-directed search requests: keep the whole topic and explicitly open the result in Chrome.
+        val googleSearchPatterns = listOf(
+            Regex("""^(?:google|गूगल)\\s+(?:par|pe|mein|me|पर|पे|में)\\s+(.+?)\\s+(?:search|सर्च|dhundo|ढूंढो|ढूँढो|खोजो)\\s*(?:karo|kar do|karke batao|batao|बताओ|बताइए|करो|कर दो)?$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:search|सर्च)\\s+(.+?)\\s+(?:on|in|par|pe|पर|पे|में)\\s+(?:google|गूगल)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:google|गूगल)\\s+(?:par|pe|mein|me|पर|पे|में)\\s+(.+?)\\s+(?:pata karo|batao|बताओ|पता करो)$""", RegexOption.IGNORE_CASE),
+        )
+        googleSearchPatterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1)?.trim() }
+            ?.takeIf { it.isNotBlank() && it.length <= 240 }
+            ?.let { return AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to it, "open_in_chrome" to "true", "search_provider" to "google")) }
+
         // 1. Prime Contacts
         if (lower.contains("close friend") || lower.contains("best friend") || lower.contains("first prime")) {
             return if (lower.contains("msg") || lower.contains("message")) {
@@ -72,23 +82,21 @@ object CommandParser {
             ) return AppCommand(AppCommand.VOLUME_DOWN)
         }
 
-        // 4. Wi-Fi & Bluetooth Settings Panels
-        if (lower.contains("wifi") || lower.contains("wi-fi") || lower.contains("वाई-फाई") || lower.contains("वाईफाई")) {
-            if (lower.contains("on") || lower.contains("off") || lower.contains("setting") || lower.contains("kholo") ||
-                lower.contains("band") || lower.contains("chalu") || lower.contains("चालू") || lower.contains("बंद") ||
-                lower.contains("सेटिंग") || lower.contains("खोलो")
-            ) {
-                return AppCommand(AppCommand.WIFI_SETTINGS)
-            }
+        // 4. Wi-Fi & Bluetooth: state-change intents must route to the verified toggle executor.
+        val asksForSettingsScreen = listOf("setting", "settings", "kholo", "open", "सेटिंग", "खोलो", "खोलें")
+            .any(lower::contains)
+        val asksToEnable = listOf("on", "enable", "turn on", "chalu", "चालू", "ऑन", "शुरू")
+            .any(lower::contains)
+        val asksToDisable = listOf("off", "disable", "turn off", "band", "बंद", "ऑफ")
+            .any(lower::contains)
+        val wifiMentioned = listOf("wifi", "wi-fi", "वाई-फाई", "वाईफाई", "वाई फाई").any(lower::contains)
+        val bluetoothMentioned = listOf("bluetooth", "ब्लूटूथ").any(lower::contains)
+        if ((wifiMentioned || bluetoothMentioned) && (asksToEnable || asksToDisable)) {
+            val setting = if (wifiMentioned) "wifi" else "bluetooth"
+            return AppCommand(AppCommand.SET_DEVICE_SETTING, mapOf("setting" to setting, "enabled" to asksToEnable.toString()))
         }
-        if (lower.contains("bluetooth") || lower.contains("ब्लूटूथ")) {
-            if (lower.contains("on") || lower.contains("off") || lower.contains("setting") || lower.contains("kholo") ||
-                lower.contains("band") || lower.contains("chalu") || lower.contains("चालू") || lower.contains("बंद") ||
-                lower.contains("सेटिंग") || lower.contains("खोलो")
-            ) {
-                return AppCommand(AppCommand.BLUETOOTH_SETTINGS)
-            }
-        }
+        if (wifiMentioned && asksForSettingsScreen) return AppCommand(AppCommand.WIFI_SETTINGS)
+        if (bluetoothMentioned && asksForSettingsScreen) return AppCommand(AppCommand.BLUETOOTH_SETTINGS)
 
         // 5. Parking Assistance
         if (lower.contains("parking") || lower.contains("parked") || lower.contains("gaadi") || lower.contains("car")) {
