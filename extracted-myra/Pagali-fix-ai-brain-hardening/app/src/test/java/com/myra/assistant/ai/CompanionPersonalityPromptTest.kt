@@ -10,23 +10,17 @@ import org.junit.Test
 class CompanionPersonalityPromptTest {
 
     @Test
-    fun `all eight moods are behavior profiles for the same MYRA identity`() {
-        val moods = listOf(
-            PersonalityMode.FRIENDLY,
-            PersonalityMode.CARING,
-            PersonalityMode.PROFESSIONAL,
-            PersonalityMode.ENERGETIC,
-            PersonalityMode.CALM,
-            PersonalityMode.PLAYFUL,
-            PersonalityMode.STUDY,
-            PersonalityMode.FOCUS,
-        )
-        assertEquals(8, PersonalityMode.entries.size)
-        moods.forEach { mood ->
-            val prompt = GeminiLiveClient.buildSystemPrompt(MyraSettings(personality = mood))
-            assertTrue(prompt.contains("You are MYRA"))
-            assertTrue(prompt.contains("Personality: ${mood.displayName}"))
+    fun `all eight legacy mood values use the same adaptive Main Brain prompt`() {
+        val prompts = PersonalityMode.entries.map { mood ->
+            GeminiLiveClient.buildSystemPrompt(MyraSettings(personality = mood))
         }
+        assertEquals(8, prompts.size)
+        assertTrue(prompts.distinct().size == 1)
+        val prompt = prompts.first()
+        assertTrue(prompt.contains("ADAPTIVE MYRA PERSONALITY"))
+        listOf("Friendly:", "Caring:", "Professional:", "Energetic:", "Calm:", "Playful:", "Study:", "Focus:")
+            .forEach { style -> assertTrue("Missing integrated style: $style", prompt.contains(style)) }
+        assertTrue(prompt.contains("one unified MYRA identity"))
     }
 
     @Test
