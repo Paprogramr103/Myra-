@@ -886,7 +886,7 @@ class AccessibilityHelperService : AccessibilityService() {
             for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it, depth + 1) }
         }
         visit(root, 0)
-        val callIndicators = setOf("end call", "hang up", "mute", "speaker", "calling", "ringing", "कॉल समाप्त", "कॉल काटें")
+        val callIndicators = setOf("end call", "hang up", "calling", "ringing", "call in progress", "कॉल समाप्त", "कॉल काटें", "कॉल जारी है")
         return labels.any { it in callIndicators } &&
             rootInActiveWindow?.packageName?.toString() in setOf("com.whatsapp", "com.whatsapp.w4b")
     }
