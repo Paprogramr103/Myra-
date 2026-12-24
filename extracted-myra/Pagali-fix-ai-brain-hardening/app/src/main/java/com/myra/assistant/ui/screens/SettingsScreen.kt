@@ -149,7 +149,6 @@ fun SettingsScreen(
     var userName by remember(settings.userName) { mutableStateOf(settings.userName) }
     var selectedModel by remember(settings.model) { mutableStateOf(settings.model) }
     var selectedVoice by remember(settings.voice) { mutableStateOf(settings.voice) }
-    var selectedPersonality by remember(settings.personality) { mutableStateOf(settings.personality) }
     var pcPortText by remember(settings.pcCompanionPort) { mutableStateOf(settings.pcCompanionPort.toString()) }
 
     var modelExpanded by remember { mutableStateOf(false) }
@@ -440,26 +439,15 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Personality Mode
+            // One adaptive Main Brain; legacy personality values are retained only for settings migration.
             item {
-                SettingsCard(title = "PERSONALITY MODE") {
-                    PersonalityMode.entries.forEach { mode ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable { selectedPersonality = mode }
-                                .testTag("personality_${mode.key.lowercase()}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = selectedPersonality == mode,
-                                onClick = { selectedPersonality = mode },
-                                colors = RadioButtonDefaults.colors(selectedColor = MyraCyan),
-                            )
-                            Text(mode.displayName, color = MyraTextPrimary)
-                        }
-                    }
+                SettingsCard(title = "MYRA ADAPTIVE MAIN BRAIN") {
+                    Text(
+                        "All eight response styles work together inside one MYRA brain. MYRA automatically blends Friendly, Caring, Professional, Energetic, Calm, Playful, Study and Focus behavior according to your request and conversation context. There is no separate mood selector or separate assistant.",
+                        color = MyraTextSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("adaptive_main_brain_description"),
+                    )
                 }
             }
 
@@ -787,7 +775,7 @@ fun SettingsScreen(
                         userName,
                         selectedModel,
                         selectedVoice,
-                        selectedPersonality,
+                        PersonalityMode.FRIENDLY,
                         port,
                     )
                 },
