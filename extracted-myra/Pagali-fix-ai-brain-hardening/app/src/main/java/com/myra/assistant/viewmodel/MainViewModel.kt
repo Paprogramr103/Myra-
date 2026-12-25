@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.myra.assistant.MyraApplication
 import com.myra.assistant.ai.AudioEngine
 import com.myra.assistant.ai.CommandParser
+import com.myra.assistant.ai.PersonalityModeVoiceCommand
 import com.myra.assistant.ai.ChatHistoryToolRegistry
 import com.myra.assistant.ai.GeminiLiveClient
 import com.myra.assistant.ai.ToolRegistry
