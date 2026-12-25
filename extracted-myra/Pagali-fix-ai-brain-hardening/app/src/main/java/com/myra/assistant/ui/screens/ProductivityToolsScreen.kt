@@ -1,14 +1,17 @@
 package com.myra.assistant.ui.screens
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.media.projection.MediaProjectionManager
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.myra.assistant.service.AccessibilityHelperService
+import com.myra.assistant.service.ScreenRecordingService
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
@@ -60,6 +64,7 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingRecordingUri by remember { mutableStateOf<Uri?>(null) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf(loadNotes(context)) }
@@ -83,11 +88,11 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
                 status = "तस्वीर से हिंदी और अंग्रेज़ी टेक्स्ट पढ़ा जा रहा है…"
                 status = runCatching { recognizeImageText(context, uri) }
                     .fold(
-                        onSuccess = { if (it.isBlank()) "तस्वीर में पढ़ने योग्य टेक्स्ट नहीं मिला।" else "तस्वीर से निकला टेक्स्ट:\\n${it.take(12000)}" },
+                        onSuccess = { if (it.isBlank()) "तस्वीर में पढ़ने योग्य टेक्स्ट नहीं मिला।" else "तस्वीर से निकला टेक्स्ट:\n${it.take(12000)}" },
                         onFailure = { "OCR नहीं चल पाया: ${it.message ?: "अज्ञात त्रुटि"}" },
                     )
                 if (status.startsWith("तस्वीर से निकला टेक्स्ट:")) {
-                    exportText = status.substringAfter("तस्वीर से निकला टेक्स्ट:\\n")
+                    exportText = status.substringAfter("तस्वीर से निकला टेक्स्ट:\n")
                     exportTitle = "MYRA OCR"
                 }
             }
@@ -119,6 +124,31 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
             context.contentResolver.openOutputStream(uri)?.use { it.write(exportText.toByteArray(Charsets.UTF_8)) } ?: error("फ़ाइल सेव नहीं हो सकी।")
             "Text फ़ाइल सेव हो गई।"
         }.getOrElse { "Text फ़ाइल सेव नहीं हुई: " + it.message }
+    }
+    val screenCapturePermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val outputUri = pendingRecordingUri
+        val permissionData = result.data
+        if (result.resultCode == Activity.RESULT_OK && permissionData != null && outputUri != null) {
+            val serviceIntent = Intent(context, ScreenRecordingService::class.java).apply {
+                action = ScreenRecordingService.ACTION_START
+                putExtra(ScreenRecordingService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(ScreenRecordingService.EXTRA_RESULT_DATA, permissionData)
+                putExtra(ScreenRecordingService.EXTRA_OUTPUT_URI, outputUri.toString())
+            }
+            runCatching { ContextCompat.startForegroundService(context, serviceIntent) }
+                .onSuccess { status = "Screen recording शुरू करने का अनुरोध भेजा गया। रोकने के लिए नीचे Stop दबाएँ।" }
+                .onFailure { status = "Screen recording शुरू नहीं हुई: ${it.message}" }
+        } else {
+            status = "Screen recording की अनुमति नहीं दी गई या फ़ाइल नहीं चुनी गई।"
+        }
+        pendingRecordingUri = null
+    }
+    val recordingFileCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        pendingRecordingUri = uri
+        if (uri != null) {
+            val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            screenCapturePermission.launch(manager.createScreenCaptureIntent())
+        }
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -217,6 +247,21 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
             }
         }
 
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Screen Recording", style = MaterialTheme.typography.titleLarge)
+                Text("Android की screen-sharing अनुमति के बाद वीडियो चुनी हुई फ़ाइल में सेव होगा। यह सुविधा microphone/audio रिकॉर्ड नहीं करती।")
+                Button(onClick = { recordingFileCreator.launch("MYRA_Screen_Recording.mp4") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("मेरी अनुमति से Screen Recording शुरू करें")
+                }
+                Button(onClick = {
+                    context.startService(Intent(context, ScreenRecordingService::class.java).setAction(ScreenRecordingService.ACTION_STOP))
+                    status = "Screen recording रोकने का अनुरोध भेजा गया। फ़ाइल सेव होने के लिए कुछ सेकंड दें।"
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Screen Recording रोकें")
+                }
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("File Management", style = MaterialTheme.typography.titleLarge)
