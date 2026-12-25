@@ -69,6 +69,8 @@ class AndroidToolsExecutor(
             AppCommand.TYPE_TEXT -> typeText(command.params["text"].orEmpty())
             AppCommand.SCROLL_DOWN -> scroll(forward = true)
             AppCommand.SCROLL_UP -> scroll(forward = false)
+            AppCommand.SWIPE_LEFT -> swipe(horizontalLeft = true)
+            AppCommand.SWIPE_RIGHT -> swipe(horizontalLeft = false)
             AppCommand.CALL -> makeCall(command.params["target"].orEmpty(), command.params["sim_slot"])
             AppCommand.ANSWER_CALL -> acceptRingingCall()
             AppCommand.REJECT_INCOMING_CALL -> rejectCall()
@@ -746,12 +748,28 @@ class AndroidToolsExecutor(
     }
 
     private suspend fun scroll(forward: Boolean): ToolExecutionResult {
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(false, "MYRA Accessibility permission OFF है। Android Settings → Accessibility में MYRA चालू करें।")
+        }
         val service = AccessibilityHelperService.instance
-            ?: return ToolExecutionResult(false, "Enable MYRA Accessibility Service to scroll.")
+            ?: return ToolExecutionResult(false, "Accessibility permission ON दिख रही है, लेकिन MYRA service अभी active नहीं है। MYRA को दोबारा खोलें।")
         val ok = withContext(Dispatchers.Main) {
             if (forward) service.scrollDown() else service.scrollUp()
         }
-        return ToolExecutionResult(ok, if (ok) "Scrolled." else "Could not scroll current view.")
+        return ToolExecutionResult(ok, if (ok) "स्क्रीन scroll gesture भेजा गया।" else "इस स्क्रीन पर scroll/swipe स्वीकार नहीं हुआ; ऐप ने gesture block किया हो सकता है।")
+    }
+
+    private suspend fun swipe(horizontalLeft: Boolean): ToolExecutionResult {
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(false, "MYRA Accessibility permission OFF है। Android Settings → Accessibility में MYRA चालू करें।")
+        }
+        val service = AccessibilityHelperService.instance
+            ?: return ToolExecutionResult(false, "MYRA Accessibility service active नहीं है।")
+        val ok = withContext(Dispatchers.Main) {
+            if (horizontalLeft) service.swipeLeft() else service.swipeRight()
+        }
+        val direction = if (horizontalLeft) "बाएँ" else "दाएँ"
+        return ToolExecutionResult(ok, if (ok) "$direction swipe gesture भेजा गया।" else "$direction swipe इस स्क्रीन पर स्वीकार नहीं हुआ।")
     }
 
     private suspend fun callPrimeContact(index: Int): ToolExecutionResult {
