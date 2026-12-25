@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
+import android.os.StatFs
 import androidx.core.content.ContextCompat
 import com.myra.assistant.model.PermissionSnapshot
 import com.myra.assistant.model.SystemStatus
@@ -39,6 +40,9 @@ class DeviceTelemetryHelper(private val context: Context) {
         val usedMb = (totalMb - availMb).coerceAtLeast(0L)
 
         val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val storage = StatFs(context.filesDir.absolutePath)
+        val availableStorageMb = storage.availableBytes / (1024L * 1024L)
+        val totalStorageMb = storage.totalBytes / (1024L * 1024L)
 
         return SystemStatus(
             batteryPercent = batteryPct,
@@ -47,6 +51,8 @@ class DeviceTelemetryHelper(private val context: Context) {
             totalRamMb = totalMb,
             timeLabel = timeLabel,
             isTorchOn = isTorchOn,
+            availableStorageMb = availableStorageMb,
+            totalStorageMb = totalStorageMb,
         )
     }
 

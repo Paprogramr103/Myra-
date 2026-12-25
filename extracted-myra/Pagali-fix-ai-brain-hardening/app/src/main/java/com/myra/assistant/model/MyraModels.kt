@@ -120,6 +120,8 @@ data class SystemStatus(
     val totalRamMb: Long = 0,
     val timeLabel: String = "--:--",
     val isTorchOn: Boolean = false,
+    val availableStorageMb: Long = 0,
+    val totalStorageMb: Long = 0,
 )
 
 data class OtpAlert(

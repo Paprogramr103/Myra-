@@ -260,8 +260,23 @@ private suspend fun <T> awaitMlTask(task: Task<T>): T = suspendCancellableCorout
 }
 
 private fun writeImagePdf(context: Context, imageUri: Uri, outputUri: Uri) {
-    val bitmap = context.contentResolver.openInputStream(imageUri)?.use { BitmapFactory.decodeStream(it) }
+    // Decode bounds first, then sample large camera photos to avoid excessive heap use.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(imageUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         ?: error("चुनी हुई तस्वीर नहीं पढ़ी जा सकी।")
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("तस्वीर का आकार पढ़ा नहीं जा सका।")
+    val maxDimension = 1800
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+        sampleSize *= 2
+    }
+    val decodeOptions = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+    }
+    val bitmap = context.contentResolver.openInputStream(imageUri)?.use {
+        BitmapFactory.decodeStream(it, null, decodeOptions)
+    } ?: error("चुनी हुई तस्वीर decode नहीं हो सकी।")
     val document = PdfDocument()
     try {
         val pageWidth = 595

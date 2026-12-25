@@ -301,7 +301,7 @@ class AndroidToolsExecutor(
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
                     success = true,
-                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, Time ${status.timeLabel}.",
+                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, App storage available ${status.availableStorageMb} MB of ${status.totalStorageMb} MB, Time ${status.timeLabel}. CPU usage is not reported because no reliable per-device sampler is configured.",
                 )
             }
             AppCommand.SEND_TO_PC -> {
