@@ -34,6 +34,16 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Prepare offline Hindi wake-word model
+        run: |
+          MODEL_NAME="vosk-model-small-hi-0.22"
+          curl --fail --location --retry 4 --retry-all-errors "https://alphacephei.com/vosk/models/${MODEL_NAME}.zip" --output /tmp/myra-hindi-vosk.zip
+          mkdir -p app/src/main/assets
+          unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
+          test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
+          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          rm -f /tmp/myra-hindi-vosk.zip
+
       - name: Run unit and Robolectric tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
@@ -61,6 +71,20 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Prepare offline Hindi wake-word model
+        run: |
+          MODEL_NAME="vosk-model-small-hi-0.22"
+          curl --fail --location --retry 4 --retry-all-errors "https://alphacephei.com/vosk/models/${MODEL_NAME}.zip" --output /tmp/myra-hindi-vosk.zip
+          mkdir -p app/src/main/assets
+          unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
+          test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
+          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          rm -f /tmp/myra-hindi-vosk.zip
+
+      - name: Prepare debug signing
+        run: |
+          test -f debug.keystore || keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Run Android instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -69,8 +93,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
-          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+          script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew :app:connectedDebugAndroidTest --stacktrace
 
   final-apk:
     name: Build and upload verified debug APK
@@ -92,6 +115,20 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+
+      - name: Prepare offline Hindi wake-word model
+        run: |
+          MODEL_NAME="vosk-model-small-hi-0.22"
+          curl --fail --location --retry 4 --retry-all-errors "https://alphacephei.com/vosk/models/${MODEL_NAME}.zip" --output /tmp/myra-hindi-vosk.zip
+          mkdir -p app/src/main/assets
+          unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
+          test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
+          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          rm -f /tmp/myra-hindi-vosk.zip
+
+      - name: Prepare debug signing
+        run: |
+          test -f debug.keystore || keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build final debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
