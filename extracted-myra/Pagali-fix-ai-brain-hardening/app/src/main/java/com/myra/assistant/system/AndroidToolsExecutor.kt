@@ -1047,7 +1047,15 @@ class AndroidToolsExecutor(
         fun nameTokens(value: String): List<String> = value.lowercase(Locale.ROOT)
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .split(Regex("\\s+"))
-            .filter { it.isNotBlank() && it !in setOf("ji", "jee", "mr", "mrs", "ms", "shri", "smt", "ko", "ka", "ki", "ke", "please", "जी", "श्री", "श्रीमती", "को", "का", "की", "के") }
+            .filter {
+                it.isNotBlank() && it !in setOf(
+                    "ji", "jee", "mr", "mrs", "ms", "shri", "smt",
+                    "ko", "ka", "ki", "ke", "please", "call", "phone", "dial",
+                    "number", "mobile", "contact", "karo", "kar", "do", "lagao",
+                    "milao", "जी", "श्री", "श्रीमती", "को", "का", "की", "के",
+                    "कॉल", "फोन", "करो", "लगाओ", "मिलाओ", "नंबर", "मोबाइल",
+                )
+            }
         val wantedTokens = nameTokens(target)
         if (wantedTokens.isEmpty()) return null
         fun matchesName(name: String): Boolean {
@@ -1087,22 +1095,26 @@ class AndroidToolsExecutor(
                 if (matchesName(name)) matches += name to number
             }
         }
-        // OEM contact providers can omit partial-name filter results; use a bounded fallback.
+        // Some OEM providers return no multi-token filter results. Retry each spoken
+        // name token separately, with a strict per-query bound and the same full-name verifier.
         if (matches.isEmpty()) {
             val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
-            context.contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection,
-                selection,
-                arrayOf("%${wantedTokens.first()}%"),
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
-            )?.use { cursor ->
-                var scanned = 0
-                while (cursor.moveToNext() && scanned++ < 2000) {
-                    val name = cursor.getString(0) ?: continue
-                    val number = cursor.getString(1) ?: continue
-                    if (matchesName(name)) matches += name to number
+            for (token in wantedTokens.distinct()) {
+                context.contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    projection,
+                    selection,
+                    arrayOf("%$token%"),
+                    "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
+                )?.use { cursor ->
+                    var scanned = 0
+                    while (cursor.moveToNext() && scanned++ < 2000) {
+                        val name = cursor.getString(0) ?: continue
+                        val number = cursor.getString(1) ?: continue
+                        if (matchesName(name)) matches += name to number
+                    }
                 }
+                if (matches.isNotEmpty()) break
             }
         }
         val uniqueMatches = matches.distinctBy { it.second.filter(Char::isDigit) }
