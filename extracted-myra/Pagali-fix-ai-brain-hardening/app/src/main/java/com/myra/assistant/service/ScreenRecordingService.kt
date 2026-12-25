@@ -48,6 +48,8 @@ class ScreenRecordingService : Service() {
             return START_NOT_STICKY
         }
 
+        if (recordingStarted || projection != null) return START_NOT_STICKY
+
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
         val permissionData = if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
@@ -160,7 +162,7 @@ class ScreenRecordingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.presence_video_online)
+            .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("MYRA screen recording is active")
             .setContentText("Screen video is being saved locally. No audio is recorded.")
             .setOngoing(true)
