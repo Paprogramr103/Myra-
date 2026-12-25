@@ -67,9 +67,12 @@ object WhatsAppSelectors {
                 else -> Int.MAX_VALUE
             }
         }
-        return current.map { it to rank(it) }.filter { it.second != Int.MAX_VALUE }
-            .sortedWith(compareBy<Pair<WhatsAppUiElement, Int>> { it.second }.thenBy { it.first.depth }.thenBy { it.first.index })
-            .firstOrNull()?.first
+        val ranked = current.map { it to rank(it) }.filter { it.second != Int.MAX_VALUE }
+        val bestRank = ranked.minOfOrNull { it.second } ?: return null
+        val bestMatches = ranked.filter { it.second == bestRank }
+        // Never guess between equally strong controls: duplicate labels can belong to different chats.
+        // A caller must obtain a fresh observation or narrow the selector before acting.
+        return bestMatches.singleOrNull()?.first
     }
 
     fun isSensitiveGate(elements: List<WhatsAppUiElement>): Boolean = elements.any { e ->

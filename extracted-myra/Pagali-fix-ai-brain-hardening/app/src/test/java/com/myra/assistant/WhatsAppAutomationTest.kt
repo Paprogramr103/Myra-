@@ -39,6 +39,13 @@ class WhatsAppAutomationTest {
     }
 
     @Test
+    fun selectorRejectsAmbiguousEqualStrengthTargets() {
+        val first = WhatsAppUiElement(1, 4, "com.whatsapp", text = "Rahul", clickable = true)
+        val second = WhatsAppUiElement(1, 9, "com.whatsapp", text = "Rahul", clickable = true)
+        assertNull(WhatsAppSelectors.resolve(listOf(first, second), 1, "com.whatsapp", exactTexts = setOf("Rahul")))
+    }
+
+    @Test
     fun contactRowMatchesOnlyExactFirstVisibleName() {
         assertTrue(WhatsAppSelectors.matchesExactContactLabel("Papa\nLast message preview", "Papa"))
         assertTrue(WhatsAppSelectors.matchesExactContactLabel("Mummy • 2 new messages", "Mummy"))
