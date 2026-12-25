@@ -52,6 +52,10 @@ class PcCompanionService : Service() {
     }
 
     override fun onDestroy() {
+        // The socket server is owned by the application, not by this Service.
+        // Stop it explicitly when the foreground service is stopped or destroyed;
+        // otherwise the Wi-Fi listener could remain alive after the UI says it stopped.
+        runCatching { (application as MyraApplication).pcCompanionServer.stop() }
         MyraServiceNotifications.markInactive(this, "pc_companion")
         isRunning = false
         super.onDestroy()
