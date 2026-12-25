@@ -244,7 +244,7 @@ private suspend fun recognizeImageText(context: Context, uri: Uri): String = wit
         listOf(devanagariText, latinText)
             .filter { it.isNotBlank() }
             .distinct()
-            .joinToString("\\n\\n")
+            .joinToString("\n\n")
     } finally {
         latin.close()
         devanagari.close()

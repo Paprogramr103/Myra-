@@ -377,8 +377,15 @@ object ToolRegistry {
             requiredParams = listOf("reminder_id"),
         ),
         ToolDefinition(
+            name = "control_spotify",
+            description = "Control the active Spotify media session on this Android phone. Requires MYRA Notification Access and an active Spotify session. action must be play_pause, next, or previous. Reports only that the command was sent, not guaranteed playback.",
+            commandType = AppCommand.SPOTIFY_CONTROL,
+            parameters = mapOf("action" to ("STRING" to "One of: play_pause, next, previous")),
+            requiredParams = listOf("action"),
+        ),
+        ToolDefinition(
             name = "get_device_status",
-            description = "Get battery percentage, RAM usage, and current time.",
+            description = "Get battery percentage, RAM usage, device storage availability, and current time. CPU usage is reported only if a reliable sampler is available.",
             commandType = AppCommand.DEVICE_STATUS,
         ),
         ToolDefinition(
@@ -470,6 +477,9 @@ object ToolRegistry {
                 if (args.has("limit") && args.optString("limit").toIntOrNull()?.let { it in 1..10 } != true) {
                     return "Argument 'limit' must be from 1 to 10."
                 }
+            }
+            "control_spotify" -> if (args.optString("action").lowercase() !in setOf("play_pause", "next", "previous")) {
+                return "Spotify action must be play_pause, next, or previous."
             }
             "adjust_volume" -> if (args.optString("direction").lowercase() !in setOf("up", "down")) {
                 return "Argument 'direction' must be 'up' or 'down'."
@@ -620,6 +630,7 @@ object ToolRegistry {
             "set_recurring_reminder" -> AppCommand(AppCommand.SET_RECURRING_REMINDER, mapOf("title" to args.getString("title"), "repeat_days" to args.getString("repeat_days")))
             "list_reminders" -> AppCommand(AppCommand.LIST_REMINDERS)
             "cancel_reminder" -> AppCommand(AppCommand.CANCEL_REMINDER, mapOf("reminder_id" to args.getString("reminder_id")))
+            "control_spotify" -> AppCommand(AppCommand.SPOTIFY_CONTROL, mapOf("action" to args.getString("action").lowercase()))
             "get_device_status" -> AppCommand(AppCommand.DEVICE_STATUS)
             "send_to_pc_companion" -> AppCommand(AppCommand.SEND_TO_PC, mapOf("payload" to args.getString("payload")))
             else -> null

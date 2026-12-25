@@ -15,6 +15,9 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
 import android.media.AudioManager
+import android.media.MediaSessionManager
+import android.media.session.PlaybackState
+import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -297,11 +300,12 @@ class AndroidToolsExecutor(
                     ToolExecutionResult(false, "रिमाइंडर ID $id नहीं मिला या उसे रद्द नहीं किया जा सका। पहले list_reminders से सूची जाँचें।")
                 }
             }
+            AppCommand.SPOTIFY_CONTROL -> controlSpotify(command.params["action"].orEmpty())
             AppCommand.DEVICE_STATUS -> {
                 val status = telemetry.readSystemStatus(torchEnabled)
                 ToolExecutionResult(
                     success = true,
-                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, App storage available ${status.availableStorageMb} MB of ${status.totalStorageMb} MB, Time ${status.timeLabel}. CPU usage is not reported because no reliable per-device sampler is configured.",
+                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, Device storage available ${status.availableStorageMb} MB of ${status.totalStorageMb} MB, Time ${status.timeLabel}. CPU usage is not reported because no reliable per-device sampler is configured.",
                 )
             }
             AppCommand.SEND_TO_PC -> {
@@ -320,6 +324,33 @@ class AndroidToolsExecutor(
         }
     }
 
+
+    private fun controlSpotify(rawAction: String): ToolExecutionResult {
+        val action = rawAction.trim().lowercase(Locale.ROOT)
+        if (action !in setOf("play_pause", "next", "previous")) {
+            return ToolExecutionResult(false, "Spotify action must be play_pause, next, or previous.")
+        }
+        if (!MyraNotificationListenerService.isConnected.value) {
+            return ToolExecutionResult(false, "Spotify control needs MYRA Notification Access. Enable it in Android Settings first.")
+        }
+        return runCatching {
+            val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+                ?: return ToolExecutionResult(false, "Android Media Session service is unavailable.")
+            val controller = manager.getActiveSessions(
+                ComponentName(context, MyraNotificationListenerService::class.java),
+            ).firstOrNull { it.packageName == "com.spotify.music" }
+                ?: return ToolExecutionResult(false, "No active Spotify media session was found. Open Spotify and start or resume a track first.")
+            when (action) {
+                "play_pause" -> if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause() else controller.transportControls.play()
+                "next" -> controller.transportControls.skipToNext()
+                "previous" -> controller.transportControls.skipToPrevious()
+            }
+            val label = when (action) { "play_pause" -> "play/pause"; "next" -> "next track"; else -> "previous track" }
+            ToolExecutionResult(true, "Spotify $label command sent to its active media session. Check Spotify to confirm playback changed.")
+        }.getOrElse { error ->
+            ToolExecutionResult(false, "Spotify control failed: ${error.message?.take(160) ?: "Android did not allow the media action."}")
+        }
+    }
 
     private suspend fun setAlarm(hour: Int, minute: Int, label: String): ToolExecutionResult {
         if (hour !in 0..23 || minute !in 0..59) return ToolExecutionResult(false, "Alarm का समय सही नहीं है।")

@@ -52,6 +52,7 @@ data class AppCommand(
         const val CAMERA_VISION = "CAMERA_VISION"
         const val CREATIVE_STUDIO = "CREATIVE_STUDIO"
         const val DEVICE_STATUS = "DEVICE_STATUS"
+        const val SPOTIFY_CONTROL = "SPOTIFY_CONTROL"
         const val SET_REMINDER = "SET_REMINDER"
         const val SET_RECURRING_REMINDER = "SET_RECURRING_REMINDER"
         const val LIST_REMINDERS = "LIST_REMINDERS"
