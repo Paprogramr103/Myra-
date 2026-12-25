@@ -395,4 +395,22 @@ class ToolRegistryTest {
         assertEquals("true", toggle?.params?.get("enabled"))
     }
 
+    @Test
+    fun `validates and maps Spotify media controls explicitly`() {
+        assertNotNull(ToolRegistry.validationError("control_spotify", JSONObject()))
+        assertNotNull(
+            ToolRegistry.validationError(
+                "control_spotify",
+                JSONObject().put("action", "delete"),
+            ),
+        )
+        for (action in listOf("play_pause", "next", "previous")) {
+            val args = JSONObject().put("action", action)
+            assertNull(ToolRegistry.validationError("control_spotify", args))
+            val command = ToolRegistry.toAppCommand("control_spotify", args)
+            assertEquals(AppCommand.SPOTIFY_CONTROL, command?.type)
+            assertEquals(action, command?.params?.get("action"))
+        }
+    }
+
 }
