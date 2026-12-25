@@ -67,6 +67,38 @@ class GeminiLiveClient(
     fun isConnected(): Boolean = webSocket != null && isSetupComplete.get()
 
     /**
+     * Called when MYRA returns to the foreground. A queued exponential-backoff
+     * retry or a half-open socket must not leave the user staring at CONNECTING
+     * while the app is visible. Keep a healthy session untouched; otherwise
+     * cancel the delayed retry and replace only the stale/incomplete socket.
+     */
+    fun reconnectNowIfNeeded(): Boolean {
+        if (!shouldMaintainConnection.get() || isConnected()) return false
+
+        val settings = settingsProvider()
+        val validationError = validateCredentials(settings)
+        if (validationError != null) {
+            shouldMaintainConnection.set(false)
+            onConnectionStateChanged?.invoke(ConnectionState.ERROR, validationError)
+            onLog?.invoke("ERROR", validationError)
+            return false
+        }
+
+        reconnectTask?.cancel(false)
+        reconnectTask = null
+
+        val staleSocket = webSocket
+        webSocket = null
+        isSetupComplete.set(false)
+        isConnecting.set(false)
+        staleSocket?.cancel()
+
+        onLog?.invoke("INFO", "Foreground return: expedited pending Gemini Live reconnect.")
+        openSocket(settings)
+        return true
+    }
+
+    /**
      * True while a socket is established, its setup handshake is pending, a
      * connection attempt is opening, or the automatic retry is already queued.
      * Lifecycle callbacks must not start a second connection in any of these states.
