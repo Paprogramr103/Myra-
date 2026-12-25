@@ -733,23 +733,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return
             }
             viewModelScope.launch {
-                val matches = myraRepo.searchChatHistory(request.queries, request.limit, request.afterTimestamp, request.beforeTimestamp)
-                val result = JSONObject().apply {
-                    put("success", true)
-                    put("count", matches.size)
-                    put("queries", org.json.JSONArray(request.queries))
-                    put("matches", org.json.JSONArray().apply {
-                        matches.forEach { message ->
-                            put(JSONObject().apply {
-                                put("speaker", if (message.isUser) "User" else "MYRA")
-                                put("text", message.text.take(700))
-                                put("timestamp", message.timestamp)
-                                put("source", message.source)
-                            })
-                        }
-                    })
+                try {
+                    val matches = myraRepo.searchChatHistory(
+                        request.queries,
+                        request.limit,
+                        request.afterTimestamp,
+                        request.beforeTimestamp,
+                    )
+                    val result = JSONObject().apply {
+                        put("success", true)
+                        put("count", matches.size)
+                        put("queries", org.json.JSONArray(request.queries))
+                        put("matches", org.json.JSONArray().apply {
+                            matches.forEach { message ->
+                                put(JSONObject().apply {
+                                    put("speaker", if (message.isUser) "User" else "MYRA")
+                                    put("text", message.text.take(700))
+                                    put("timestamp", message.timestamp)
+                                    put("source", message.source)
+                                })
+                            }
+                        })
+                    }
+                    geminiLive?.sendToolResponse(callId, name, result)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    myraRepo.log("ERROR", "MemoryRecall", error.message?.take(180) ?: "History search failed.")
+                    geminiLive?.sendToolResponse(
+                        callId,
+                        name,
+                        JSONObject().put("success", false).put(
+                            "error",
+                            "Saved MYRA history could not be searched right now. No previous conversation was verified; do not guess.",
+                        ),
+                    )
                 }
-                geminiLive?.sendToolResponse(callId, name, result)
             }
             return
         }
