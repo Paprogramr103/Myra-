@@ -258,6 +258,7 @@ class PcCompanionServer(
                     append("X-Content-Type-Options: nosniff\r\n")
                     append("X-Frame-Options: DENY\r\n")
                     append("Referrer-Policy: no-referrer\r\n")
+                    append("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src ws:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n")
                     append("Cache-Control: no-store\r\n")
                     append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n")
                     if (status == "405 Method Not Allowed") append("Allow: GET\r\n")
@@ -543,7 +544,8 @@ class PcCompanionServer(
         <body>
           <div class="card">
             <h1>MYRA PC COMPANION</h1>
-            <div style="color:#999">Connected endpoint: ws://$host:$port/ws (local network only; use trusted Wi-Fi; OTP forwarding blocked)</div>
+            <div style="color:#ffb74d">Warning: this local PC Companion connection is NOT encrypted (ws://). Use only a trusted private Wi-Fi network. Do not use public/shared Wi-Fi. Pairing PIN and OTP blocking do not encrypt network traffic.</div>
+            <div style="color:#999">Connected endpoint: ws://$host:$port/ws (local network only; OTP forwarding blocked)</div>
           </div>
           <div class="card">
             <input id="name" placeholder="PC Name" value="My PC"/>
