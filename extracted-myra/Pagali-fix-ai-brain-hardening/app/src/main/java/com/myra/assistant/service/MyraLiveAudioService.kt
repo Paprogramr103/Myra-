@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.myra.assistant.R
 import com.myra.assistant.ui.main.MainActivity
@@ -51,10 +52,13 @@ class MyraLiveAudioService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             isRunning = true
+            lastStartError = null
             MyraServiceNotifications.markActive(this, "live_voice", "Gemini Live voice")
             START_STICKY
         } catch (error: Exception) {
             isRunning = false
+            lastStartError = error.message?.take(240) ?: error.javaClass.simpleName
+            Log.e(TAG, "Could not promote Live audio service to microphone foreground service", error)
             stopSelf()
             START_NOT_STICKY
         }
@@ -92,6 +96,11 @@ class MyraLiveAudioService : Service() {
         const val CHANNEL_ID = "myra_live_voice_channel"
         const val NOTIFICATION_ID = 2010
         const val ACTION_STOP = "com.myra.assistant.action.STOP_LIVE_AUDIO"
+        private const val TAG = "MYRA.LiveAudioService"
+
+        @Volatile
+        var lastStartError: String? = null
+            private set
 
         @Volatile
         var isRunning: Boolean = false
