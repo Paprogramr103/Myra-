@@ -775,7 +775,7 @@ fun SettingsScreen(
                         userName,
                         selectedModel,
                         selectedVoice,
-                        PersonalityMode.FRIENDLY,
+                        settings.personality,
                         port,
                     )
                 },
