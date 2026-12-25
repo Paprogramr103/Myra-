@@ -198,9 +198,15 @@ object CommandParser {
         if (lower.contains("scroll down") || lower.contains("niche scroll")) {
             return AppCommand(AppCommand.SCROLL_DOWN)
         }
-        if (lower.contains("scroll up") || lower.contains("upar scroll")) {
+        if (lower.contains("scroll up") || lower.contains("upar scroll") || lower.contains("ऊपर स्क्रॉल")) {
             return AppCommand(AppCommand.SCROLL_UP)
         }
+        if (Regex("""^(?:swipe|flick)\\s+(?:to\\s+)?(?:the\\s+)?left$""", RegexOption.IGNORE_CASE).matches(text) ||
+            lower in setOf("left swipe", "swipe left", "baaye swipe", "बाएं स्वाइप", "बाईं ओर स्वाइप")
+        ) return AppCommand(AppCommand.SWIPE_LEFT)
+        if (Regex("""^(?:swipe|flick)\\s+(?:to\\s+)?(?:the\\s+)?right$""", RegexOption.IGNORE_CASE).matches(text) ||
+            lower in setOf("right swipe", "swipe right", "daye swipe", "दाएं स्वाइप", "दाईं ओर स्वाइप")
+        ) return AppCommand(AppCommand.SWIPE_RIGHT)
 
         // 9. YouTube media intent must be checked BEFORE generic "open app" parsing.
         val youtubePatterns = listOf(
