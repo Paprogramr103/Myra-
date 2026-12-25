@@ -45,7 +45,7 @@ class WebResearchService {
             val segment = html.substring(match.range.last + 1, segmentEnd.coerceAtMost(html.length))
             val snippet = Regex("""(?is)class=["'][^"']*result__snippet[^"']*["'][^>]*>(.*?)</(?:a|div|td)>""")
                 .find(segment)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
-            if (!href.isNullOrBlank() && title.isNotBlank() && href.startsWith("http")) Triple(title, snippet, href) else null
+            if (!href.isNullOrBlank() && title.isNotBlank() && isSafeNewsSourceUrl(href)) Triple(title, snippet, href) else null
         }.distinctBy { it.third }.take(5)
 
         // Provider fallback order: DuckDuckGo HTML, Bing HTML, then the stable
@@ -106,7 +106,7 @@ class WebResearchService {
             val next = matches.getOrNull(matches.indexOf(match) + 1)?.range?.first ?: html.length
             val segment = html.substring(match.range.last + 1, next.coerceAtMost(html.length))
             val snippet = Regex("""(?is)<p[^>]*>(.*?)</p>""").find(segment)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
-            if (href.startsWith("http") && title.isNotBlank() && !href.contains("bing.com/ck/")) {
+            if (isSafeNewsSourceUrl(href) && title.isNotBlank() && !href.contains("bing.com/ck/")) {
                 Triple(title, snippet, href)
             } else null
         }.distinctBy { it.third }.take(5)
