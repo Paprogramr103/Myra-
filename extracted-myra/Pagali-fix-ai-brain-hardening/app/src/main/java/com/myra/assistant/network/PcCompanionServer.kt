@@ -91,6 +91,8 @@ class PcCompanionServer(
     private val onCommandFromPc: (clientName: String, commandText: String) -> Unit,
     private val onClientAuthenticated: (clientName: String, remoteHost: String) -> Unit,
     private val onStatusLog: (String, String) -> Unit,
+    /** Optional deterministic bind address for local integration tests; production uses the Wi-Fi interface. */
+    private val bindAddressProvider: (() -> InetAddress)? = null,
 ) {
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
@@ -176,8 +178,10 @@ class PcCompanionServer(
 
         executor.execute {
             try {
-                val ip = PairingCrypto.getLocalWifiIpAddress()
-                val bindAddress = runCatching { InetAddress.getByName(ip) }.getOrElse { InetAddress.getLoopbackAddress() }
+                val bindAddress = bindAddressProvider?.invoke()
+                    ?: runCatching { InetAddress.getByName(PairingCrypto.getLocalWifiIpAddress()) }
+                        .getOrElse { InetAddress.getLoopbackAddress() }
+                val ip = bindAddress.hostAddress ?: PairingCrypto.getLocalWifiIpAddress()
                 val ss = tlsContextFor(ip).serverSocketFactory
                     .createServerSocket(port, 50, bindAddress) as SSLServerSocket
                 ss.enabledProtocols = ss.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
