@@ -114,7 +114,7 @@ class PcCompanionTlsInstrumentedTest {
             val ack = CountDownLatch(1)
             val blocked = CountDownLatch(1)
             val telemetry = CountDownLatch(1)
-            socket = client.newWebSocket(
+            val activeSocket = client.newWebSocket(
                 Request.Builder().url("wss://$host:$port/ws").build(),
                 object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -129,13 +129,14 @@ class PcCompanionTlsInstrumentedTest {
                     }
                 },
             )
+            socket = activeSocket
             assertTrue("WebSocket should request PIN", authRequired.await(8, TimeUnit.SECONDS))
-            socket.send(JSONObject().put("type", "auth").put("pin", pin).put("clientName", "Test PC").toString())
+            activeSocket.send(JSONObject().put("type", "auth").put("pin", pin).put("clientName", "Test PC").toString())
             assertTrue("Valid PIN should authenticate", authOk.await(8, TimeUnit.SECONDS))
-            socket.send(JSONObject().put("type", "command").put("text", "battery kitna hai").toString())
+            activeSocket.send(JSONObject().put("type", "command").put("text", "battery kitna hai").toString())
             assertTrue("Command should be acknowledged", ack.await(8, TimeUnit.SECONDS))
             assertTrue(commands.any { it.first == "Test PC" && it.second == "battery kitna hai" })
-            socket.send(JSONObject().put("type", "command").put("text", "login OTP 918273").toString())
+            activeSocket.send(JSONObject().put("type", "command").put("text", "login OTP 918273").toString())
             assertTrue("OTP command should be blocked", blocked.await(8, TimeUnit.SECONDS))
             assertFalse(commands.any { it.second.contains("918273") })
             server.broadcastJson("myra_message", JSONObject().put("text", "OTP 445566"))
@@ -189,7 +190,7 @@ class PcCompanionTlsInstrumentedTest {
             val invalidResponses = CountDownLatch(5)
             val locked = CountDownLatch(1)
             val responseTypes = CopyOnWriteArrayList<String>()
-            socket = client.newWebSocket(
+            val activeSocket = client.newWebSocket(
                 Request.Builder().url("wss://127.0.0.1:$port/ws").build(),
                 object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -203,12 +204,13 @@ class PcCompanionTlsInstrumentedTest {
                     }
                 },
             )
+            socket = activeSocket
             assertTrue(ready.await(8, TimeUnit.SECONDS))
             repeat(5) {
-                socket.send(JSONObject().put("type", "auth").put("pin", wrongPin).put("clientName", "Attacker").toString())
+                activeSocket.send(JSONObject().put("type", "auth").put("pin", wrongPin).put("clientName", "Attacker").toString())
             }
             assertTrue("Server should process all five invalid PINs", invalidResponses.await(8, TimeUnit.SECONDS))
-            socket.send(JSONObject().put("type", "auth").put("pin", pin).put("clientName", "Attacker").toString())
+            activeSocket.send(JSONObject().put("type", "auth").put("pin", pin).put("clientName", "Attacker").toString())
             assertTrue("Sixth attempt must be locked even with the valid PIN", locked.await(8, TimeUnit.SECONDS))
             assertFalse(responseTypes.contains("auth_ok"))
         } finally {
