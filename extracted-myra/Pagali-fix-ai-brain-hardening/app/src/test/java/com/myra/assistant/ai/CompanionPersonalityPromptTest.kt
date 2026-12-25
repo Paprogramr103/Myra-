@@ -15,9 +15,13 @@ class CompanionPersonalityPromptTest {
             GeminiLiveClient.buildSystemPrompt(MyraSettings(personality = mood))
         }
         assertEquals(8, prompts.size)
-        assertTrue(prompts.distinct().size == 1)
+        // The selected tone is persisted in each prompt, while all eight tones
+        // remain capabilities of the same integrated Main Brain.
+        assertTrue(prompts.distinct().size > 1)
+        assertTrue(prompts.all { it.contains("ONE MAIN BRAIN, EIGHT SELECTABLE ACTIVE STYLES") })
+        assertTrue(prompts.all { it.contains("one unified MYRA identity") })
         val prompt = prompts.first()
-        assertTrue(prompt.contains("ADAPTIVE MYRA PERSONALITY"))
+        assertTrue(prompt.contains("MYRA PERSONALITY — ONE MAIN BRAIN"))
         listOf("Friendly:", "Caring:", "Professional:", "Energetic:", "Calm:", "Playful:", "Study:", "Focus:")
             .forEach { style -> assertTrue("Missing integrated style: $style", prompt.contains(style)) }
         assertTrue(prompt.contains("one unified MYRA identity"))
