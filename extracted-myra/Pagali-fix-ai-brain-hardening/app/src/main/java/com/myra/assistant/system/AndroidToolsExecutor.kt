@@ -741,10 +741,17 @@ class AndroidToolsExecutor(
     }
 
     private suspend fun typeText(text: String): ToolExecutionResult {
+        if (!AccessibilityHelperService.isEnabled(context)) {
+            return ToolExecutionResult(false, "MYRA Accessibility permission OFF है। Android Settings → Accessibility में MYRA चालू करें।")
+        }
         val service = AccessibilityHelperService.instance
-            ?: return ToolExecutionResult(false, "Enable MYRA Accessibility Service to type text.")
-        val ok = withContext(Dispatchers.Main) { service.typeText(text) }
-        return ToolExecutionResult(ok, if (ok) "Typed text." else "No editable input field focused.")
+            ?: return ToolExecutionResult(false, "MYRA Accessibility service active नहीं है।")
+        val ok = withContext(Dispatchers.Main) { service.typeTextIntoFocusedSafeField(text) }
+        return ToolExecutionResult(
+            ok,
+            if (ok) "दिए गए text को वर्तमान सुरक्षित focused field में डाला गया।"
+            else "Text नहीं डाला गया: कोई सुरक्षित focused field नहीं मिला, या स्क्रीन password/OTP/payment जैसी protected screen है।",
+        )
     }
 
     private suspend fun scroll(forward: Boolean): ToolExecutionResult {
