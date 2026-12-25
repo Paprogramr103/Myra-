@@ -127,6 +127,7 @@ dependencies {
   implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
   // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
   implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   implementation(libs.zxing.core)

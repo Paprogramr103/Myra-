@@ -125,7 +125,7 @@ fun ConnectAndCompanionScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Column {
                                     Text("PC COMPANION SERVER", style = MaterialTheme.typography.titleMedium, color = MyraTextPrimary)
-                                    Text("LAN HTTP + WebSocket (PIN Auth)", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+                                    Text("LAN HTTPS + Secure WebSocket (TLS + PIN)", style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
                                 }
                             }
                             Switch(
@@ -139,17 +139,17 @@ fun ConnectAndCompanionScreen(
                         if (pcState.isRunning) {
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Open in PC browser: http://${pcState.hostIp}:${pcState.port}",
+                                "Open in PC browser: https://${pcState.hostIp}:${pcState.port}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MyraCyan,
                             )
                             Text(
-                                "WebSocket: ws://${pcState.hostIp}:${pcState.port}/ws",
+                                "WebSocket: wss://${pcState.hostIp}:${pcState.port}/ws",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MyraTextSecondary,
                             )
                             Text(
-                                "सुरक्षा सूचना: यह LAN कनेक्शन अभी encrypted नहीं है। केवल अपने भरोसेमंद निजी Wi-Fi पर उपयोग करें; public/shared Wi-Fi पर चालू न करें। PIN बदलने से पुराने paired sessions बंद हो जाते हैं।",
+                                "सुरक्षा: डेटा TLS से encrypted है। लोकल self-signed certificate के कारण PC browser चेतावनी दिखाएगा; फोन का IP जाँचकर ही trusted private Wi-Fi पर आगे बढ़ें। MYRA process restart होने पर certificate बदल सकता है। PIN बदलने से पुराने paired sessions बंद हो जाते हैं।",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -170,7 +170,7 @@ fun ConnectAndCompanionScreen(
 
                             val qrBitmap = remember(pcState.hostIp, pcState.port, pcState.pairingPin) {
                                 PairingCrypto.generateQrBitmap(
-                                    "http://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
+                                    "https://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
                                     280,
                                 )
                             }

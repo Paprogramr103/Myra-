@@ -39,10 +39,14 @@ import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.X509TrustManager
+import java.security.cert.X509Certificate
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
@@ -68,7 +72,7 @@ class CompanionNetworkAndSecurityTest {
         assertFalse(isValidPcCompanionPin("12A456"))
         assertFalse(isValidPcCompanionPin("１２３４５６"))
         assertTrue(isAllowedPcCompanionOrigin(null, "192.168.1.20"))
-        assertTrue(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20"))
+        assertFalse(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("https://localhost:8765", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("http://localhost", "192.168.1.20"))
         assertTrue(isAllowedPcCompanionOrigin("https://192.168.1.20", "192.168.1.20"))
@@ -76,6 +80,39 @@ class CompanionNetworkAndSecurityTest {
         assertFalse(isAllowedPcCompanionOrigin("null", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("https://attacker.example", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("file://192.168.1.20", "192.168.1.20"))
+    }
+
+    private fun localTestSslContext(): SSLContext {
+        val trustAll = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        return SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf(trustAll), java.security.SecureRandom())
+        }
+    }
+
+    private fun localHttps(url: String): HttpsURLConnection =
+        (URL(url).openConnection() as HttpsURLConnection).apply {
+            sslSocketFactory = localTestSslContext().socketFactory
+            hostnameVerifier = HostnameVerifier { _, _ -> true }
+            connectTimeout = 3000
+            readTimeout = 3000
+        }
+
+    private fun localTestWebSocketClient(): OkHttpClient {
+        val trustAll = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustAll), java.security.SecureRandom()) }
+        return OkHttpClient.Builder()
+            .readTimeout(5, TimeUnit.SECONDS)
+            .sslSocketFactory(ssl.socketFactory, trustAll)
+            .hostnameVerifier { _, _ -> true }
+            .build()
     }
 
     private fun createInMemoryDb(context: Context): MyraDatabase {
@@ -107,16 +144,14 @@ class CompanionNetworkAndSecurityTest {
             onStatusLog = { _, _ -> },
         )
 
-        val okClient = OkHttpClient.Builder()
-            .readTimeout(5, TimeUnit.SECONDS)
-            .build()
+        val okClient = localTestWebSocketClient()
 
         var ws: WebSocket? = null
         try {
             val (port, pin) = awaitPcServerPort(server)
 
             // 1. Verify HTTP Dashboard HTML has no unsafe innerHTML sink
-            val conn = (URL("http://${server.state.value.hostIp}:$port/").openConnection() as HttpURLConnection).apply {
+            val conn = localHttps("https://${server.state.value.hostIp}:$port/").apply {
                 connectTimeout = 3000
                 readTimeout = 3000
             }
@@ -125,7 +160,7 @@ class CompanionNetworkAndSecurityTest {
             assertTrue(conn.getHeaderField("X-Content-Type-Options") == "nosniff")
             val html = conn.inputStream.bufferedReader().readText()
             assertTrue(html.contains("MYRA PC COMPANION"))
-            assertTrue(html.contains("NOT encrypted (ws://)"))
+            assertTrue(html.contains("TLS encryption is enabled"))
             assertFalse("Dashboard HTML must not use innerHTML", html.contains("innerHTML"))
             assertTrue(html.contains("row.textContent=m"))
             conn.disconnect()
@@ -140,7 +175,7 @@ class CompanionNetworkAndSecurityTest {
             val broadcastLatch = CountDownLatch(1)
 
             ws = okClient.newWebSocket(
-                Request.Builder().url("ws://${server.state.value.hostIp}:$port/ws").build(),
+                Request.Builder().url("wss://${server.state.value.hostIp}:$port/ws").build(),
                 object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val json = JSONObject(text)
@@ -215,9 +250,9 @@ class CompanionNetworkAndSecurityTest {
         )
         try {
             val port = awaitPcServerPort(server).first
-            val base = "http://${server.state.value.hostIp}:$port"
+            val base = "https://${server.state.value.hostIp}:$port"
 
-            val post = (URL("$base/").openConnection() as HttpURLConnection).apply {
+            val post = localHttps("$base/").apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 3000
@@ -228,7 +263,7 @@ class CompanionNetworkAndSecurityTest {
             post.errorStream?.close()
             post.disconnect()
 
-            val unknown = (URL("$base/admin").openConnection() as HttpURLConnection).apply {
+            val unknown = localHttps("$base/admin").apply {
                 connectTimeout = 3000
                 readTimeout = 3000
             }
@@ -262,7 +297,7 @@ class CompanionNetworkAndSecurityTest {
             onClientAuthenticated = { _, _ -> },
             onStatusLog = { _, _ -> },
         )
-        val okClient = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
+        val okClient = localTestWebSocketClient()
         var ws: WebSocket? = null
         try {
             val (port, pin) = awaitPcServerPort(server)
@@ -273,7 +308,7 @@ class CompanionNetworkAndSecurityTest {
             val attemptResponses = CopyOnWriteArrayList<String>()
 
             ws = okClient.newWebSocket(
-                Request.Builder().url("ws://${server.state.value.hostIp}:$port/ws").build(),
+                Request.Builder().url("wss://${server.state.value.hostIp}:$port/ws").build(),
                 object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val t = JSONObject(text).optString("type")

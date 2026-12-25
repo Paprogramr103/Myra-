@@ -14,6 +14,21 @@ import java.net.URI
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
+import java.math.BigInteger
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.util.Date
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.asn1.x509.GeneralName
+import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -31,7 +46,7 @@ internal fun isAllowedPcCompanionOrigin(origin: String?, hostIp: String): Boolea
     val parsed = runCatching { URI(origin) }.getOrNull() ?: return false
     val scheme = parsed.scheme?.lowercase()
     val originHost = parsed.host ?: return false
-    if (scheme != "http" && scheme != "https") return false
+    if (scheme != "https") return false
     // Never trust the request's Host header as an allow-list entry: a hostile
     // browser origin could otherwise make Host and Origin match each other.
     // The dashboard is served from the phone's Wi-Fi address. Do not allow
@@ -80,6 +95,8 @@ class PcCompanionServer(
 ) {
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
+    @Volatile private var cachedTlsHost: String? = null
+    @Volatile private var cachedTlsContext: SSLContext? = null
     private val executor = Executors.newCachedThreadPool()
     private val clients = CopyOnWriteArrayList<ClientSession>()
     private val activeConnections = AtomicInteger(0)
@@ -105,6 +122,48 @@ class PcCompanionServer(
         return currentPin
     }
 
+    /**
+     * Creates a self-signed certificate for the phone's current LAN IP.
+     * Traffic is TLS encrypted. A browser must explicitly accept the local certificate warning.
+     * The context is reused across server stop/start cycles within this app process.
+     */
+    private fun tlsContextFor(hostIp: String): SSLContext {
+        cachedTlsContext?.takeIf { cachedTlsHost == hostIp }?.let { return it }
+        synchronized(this) {
+            cachedTlsContext?.takeIf { cachedTlsHost == hostIp }?.let { return it }
+            val keyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val now = System.currentTimeMillis()
+            val subject = X500Name("CN=$hostIp, O=MYRA PC Companion")
+            val certificateBuilder = JcaX509v3CertificateBuilder(
+                subject, BigInteger.valueOf(now), Date(now - 60_000L),
+                Date(now + 365L * 24 * 60 * 60 * 1000), subject, keyPair.public,
+            )
+            certificateBuilder.addExtension(
+                Extension.subjectAlternativeName, false,
+                GeneralNames(GeneralName(GeneralName.iPAddress, hostIp)),
+            )
+            val certificate = JcaX509CertificateConverter().getCertificate(
+                certificateBuilder.build(JcaContentSignerBuilder("SHA256withRSA").build(keyPair.private)),
+            )
+            certificate.checkValidity(Date(now))
+            certificate.verify(keyPair.public)
+            val password = ByteArray(32).also { SecureRandom().nextBytes(it) }
+                .joinToString("") { "%02x".format(it) }.toCharArray()
+            val keyStore = KeyStore.getInstance("PKCS12").apply {
+                load(null, password)
+                setKeyEntry("myra-pc-companion", keyPair.private, password, arrayOf(certificate))
+            }
+            val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
+                init(keyStore, password)
+            }
+            return SSLContext.getInstance("TLS").apply {
+                init(keyManagers.keyManagers, null, SecureRandom())
+                cachedTlsHost = hostIp
+                cachedTlsContext = this
+            }
+        }
+    }
+
     fun start(port: Int = 8765) {
         if (!running.compareAndSet(false, true)) return
         currentPin = PairingCrypto.generateSixDigitPin()
@@ -115,7 +174,10 @@ class PcCompanionServer(
             try {
                 val ip = PairingCrypto.getLocalWifiIpAddress()
                 val bindAddress = runCatching { InetAddress.getByName(ip) }.getOrElse { InetAddress.getLoopbackAddress() }
-                val ss = ServerSocket(port, 50, bindAddress)
+                val ss = tlsContextFor(ip).serverSocketFactory
+                    .createServerSocket(port, 50, bindAddress) as SSLServerSocket
+                ss.enabledProtocols = ss.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+                ss.needClientAuth = false
                 serverSocket = ss
                 _state.value = PcCompanionState(
                     isRunning = true,
@@ -123,7 +185,7 @@ class PcCompanionServer(
                     port = ss.localPort,
                     pairingPin = currentPin,
                 )
-                onStatusLog("INFO", "PC Companion listening at http://$ip:${ss.localPort} (ws://$ip:${ss.localPort}/ws)")
+                onStatusLog("INFO", "PC Companion listening with TLS at https://$ip:${ss.localPort} (wss://$ip:${ss.localPort}/ws)")
 
                 while (running.get() && !ss.isClosed) {
                     val socket = ss.accept()
@@ -258,7 +320,7 @@ class PcCompanionServer(
                     append("X-Content-Type-Options: nosniff\r\n")
                     append("X-Frame-Options: DENY\r\n")
                     append("Referrer-Policy: no-referrer\r\n")
-                    append("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src ws:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n")
+                    append("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n")
                     append("Cache-Control: no-store\r\n")
                     append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n")
                     if (status == "405 Method Not Allowed") append("Allow: GET\r\n")
@@ -544,8 +606,8 @@ class PcCompanionServer(
         <body>
           <div class="card">
             <h1>MYRA PC COMPANION</h1>
-            <div style="color:#ffb74d">Warning: this local PC Companion connection is NOT encrypted (ws://). Use only a trusted private Wi-Fi network. Do not use public/shared Wi-Fi. Pairing PIN and OTP blocking do not encrypt network traffic.</div>
-            <div style="color:#999">Connected endpoint: ws://$host:$port/ws (local network only; OTP forwarding blocked)</div>
+            <div style="color:#ffb74d">TLS encryption is enabled. This local server uses a self-signed certificate; accept the browser certificate warning only after verifying the phone IP on your trusted private Wi-Fi. The certificate is regenerated when MYRA's process restarts.</div>
+            <div style="color:#999">Connected endpoint: wss://$host:$port/ws (TLS encrypted; local network only; OTP forwarding blocked)</div>
           </div>
           <div class="card">
             <input id="name" placeholder="PC Name" value="My PC"/>
@@ -568,7 +630,7 @@ class PcCompanionServer(
               d.scrollTop=d.scrollHeight;
             }
             function pair(){
-              ws=new WebSocket('ws://'+location.host+'/ws');
+              ws=new WebSocket('wss://'+location.host+'/ws');
               ws.onopen=()=>{ws.send(JSON.stringify({type:'auth',pin:document.getElementById('pin').value,clientName:document.getElementById('name').value}));};
               ws.onmessage=(e)=>{const j=JSON.parse(e.data);log('['+j.type+'] '+JSON.stringify(j));if(j.type==='auth_ok')document.getElementById('status').textContent='Authenticated';};
               ws.onclose=()=>{document.getElementById('status').textContent='Disconnected';};
