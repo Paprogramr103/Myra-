@@ -41,7 +41,7 @@ jobs:
           mkdir -p app/src/main/assets
           unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
           test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
-          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          printf 'myra-hindi-vosk-0.22-v1\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
           rm -f /tmp/myra-hindi-vosk.zip
 
       - name: Run unit and Robolectric tests
@@ -78,7 +78,7 @@ jobs:
           mkdir -p app/src/main/assets
           unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
           test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
-          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          printf 'myra-hindi-vosk-0.22-v1\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
           rm -f /tmp/myra-hindi-vosk.zip
 
       - name: Prepare debug signing
@@ -123,7 +123,7 @@ jobs:
           mkdir -p app/src/main/assets
           unzip -q /tmp/myra-hindi-vosk.zip -d app/src/main/assets
           test -s "app/src/main/assets/${MODEL_NAME}/am/final.mdl"
-          printf 'myra-hindi-vosk-0.22-v1\\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
+          printf 'myra-hindi-vosk-0.22-v1\n' > "app/src/main/assets/${MODEL_NAME}/uuid"
           rm -f /tmp/myra-hindi-vosk.zip
 
       - name: Prepare debug signing
