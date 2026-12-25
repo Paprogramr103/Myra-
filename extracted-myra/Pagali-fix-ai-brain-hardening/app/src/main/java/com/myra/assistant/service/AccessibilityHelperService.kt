@@ -934,7 +934,14 @@ class AccessibilityHelperService : AccessibilityService() {
         val node = preferred.distinctBy { it.viewIdResourceName.orEmpty() + "|" + it.className + "|" + it.hintText }.singleOrNull()
             ?: return false
         if (whatsappUiEventVersion != startVersion || !node.refresh() || !node.isVisibleToUser || !node.isEnabled || node.isPassword) return false
-        return node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        // Some WhatsApp builds only open the IME after a click; focus alone can report success
+        // while leaving the keyboard hidden and the next ACTION_SET_TEXT ineffective.
+        val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val focused = node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val freshRoot = rootInActiveWindow ?: return false
+        if (freshRoot.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+        val freshNode = preferred.firstOrNull { it.refresh() && it.isVisibleToUser && it.isEnabled && !it.isPassword }
+        return (clicked || focused) && freshNode?.isFocused == true
     }
 
     /** Wait-loop probe: confirm only the exact dictated text is in the WhatsApp composer. */
@@ -1519,18 +1526,70 @@ class AccessibilityHelperService : AccessibilityService() {
 
     fun scrollDown(): Boolean {
         val root = rootInActiveWindow ?: return false
-        val scrollable = findScrollableNode(root) ?: return false
-        val success = scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        val scrollables = findScrollableNodes(root)
+        val actionWorked = scrollables.asReversed().any {
+            runCatching { it.refresh() && it.isVisibleToUser && it.isEnabled &&
+                it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }.getOrDefault(false)
+        }
+        val success = actionWorked || dispatchDirectionalSwipe("up")
         if (success) recordMacroStep("scroll_down")
         return success
     }
 
     fun scrollUp(): Boolean {
         val root = rootInActiveWindow ?: return false
-        val scrollable = findScrollableNode(root) ?: return false
-        val success = scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        val scrollables = findScrollableNodes(root)
+        val actionWorked = scrollables.asReversed().any {
+            runCatching { it.refresh() && it.isVisibleToUser && it.isEnabled &&
+                it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) }.getOrDefault(false)
+        }
+        val success = actionWorked || dispatchDirectionalSwipe("down")
         if (success) recordMacroStep("scroll_up")
         return success
+    }
+
+    fun swipeLeft(): Boolean {
+        val success = dispatchDirectionalSwipe("left")
+        if (success) recordMacroStep("swipe_left")
+        return success
+    }
+
+    fun swipeRight(): Boolean {
+        val success = dispatchDirectionalSwipe("right")
+        if (success) recordMacroStep("swipe_right")
+        return success
+    }
+
+    /** Dispatches a real touch gesture through Android AccessibilityService. */
+    private fun dispatchDirectionalSwipe(direction: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.toFloat()
+        val height = metrics.heightPixels.toFloat()
+        if (width < 2f || height < 2f) return false
+        val centerX = width * 0.5f
+        val centerY = height * 0.52f
+        val insetX = width * 0.18f
+        val insetY = height * 0.18f
+        val startX: Float
+        val startY: Float
+        val endX: Float
+        val endY: Float
+        when (direction) {
+            "up" -> { startX = centerX; startY = height * 0.78f; endX = centerX; endY = height * 0.28f }
+            "down" -> { startX = centerX; startY = height * 0.28f; endX = centerX; endY = height * 0.78f }
+            "left" -> { startX = width - insetX; startY = centerY; endX = insetX; endY = centerY }
+            "right" -> { startX = insetX; startY = centerY; endX = width - insetX; endY = centerY }
+            else -> return false
+        }
+        val path = android.graphics.Path().apply {
+            moveTo(startX, startY)
+            lineTo(endX, endY)
+        }
+        val gesture = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0L, 360L))
+            .build()
+        return runCatching { dispatchGesture(gesture, null, Handler(Looper.getMainLooper())) }.getOrDefault(false)
     }
 
     private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
@@ -1557,14 +1616,17 @@ class AccessibilityHelperService : AccessibilityService() {
         return null
     }
 
-    private fun findScrollableNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        if (node.isScrollable) return node
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            val found = findScrollableNode(child)
-            if (found != null) return found
+    private fun findScrollableNodes(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+        val found = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(current: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || found.size >= 80) return
+            if (current.isVisibleToUser && current.isEnabled && current.isScrollable) found += current
+            for (index in 0 until minOf(current.childCount, 80)) {
+                current.getChild(index)?.let { visit(it, depth + 1) }
+            }
         }
-        return null
+        visit(node, 0)
+        return found
     }
 
     companion object {
