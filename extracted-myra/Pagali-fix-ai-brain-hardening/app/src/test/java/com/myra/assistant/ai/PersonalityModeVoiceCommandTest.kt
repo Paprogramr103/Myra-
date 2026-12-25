@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PersonalityModeVoiceCommandTest {
     @Test
-    fun \`recognizes Hindi and Hinglish activation phrases for all eight styles\`() {
+    fun `recognizes Hindi and Hinglish activation phrases for all eight styles`() {
         assertEquals(PersonalityMode.CARING, PersonalityModeVoiceCommand.parse("मायरा केयरिंग मोड ऑन करो"))
         assertEquals(PersonalityMode.FRIENDLY, PersonalityModeVoiceCommand.parse("MYRA, turn Friendly mode on"))
         assertEquals(PersonalityMode.PROFESSIONAL, PersonalityModeVoiceCommand.parse("professional mode activate karo"))
