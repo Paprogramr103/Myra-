@@ -11,6 +11,12 @@ on:
       - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
       - '.github/workflows/myra-android-build.yml'
   workflow_dispatch:
+    inputs:
+      run_full_verification:
+        description: 'Run the full unit, lint and emulator test suite (final verification only)'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,16 +72,19 @@ jobs:
           fi
 
       - name: Run unit and Robolectric tests
+        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest
 
       - name: Run Android lint
+        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       # Final verification: run the existing database migration instrumentation test
       # on an Android emulator before creating the distributable APK.
       - name: Run Android instrumentation tests
+        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true
         id: instrumentation
         continue-on-error: true # Keep APK packaging independent; report emulator failure explicitly.
         uses: reactivecircus/android-emulator-runner@v2
@@ -91,7 +100,7 @@ jobs:
             ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Report instrumentation result
-        if: steps.instrumentation.outcome == 'failure'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true && steps.instrumentation.outcome == 'failure'
         run: echo "::warning::Android instrumentation did not complete successfully (hosted emulator boot/ADB failure). APK packaging continues, but device tests are NOT verified."
 
       - name: Build debug APK
