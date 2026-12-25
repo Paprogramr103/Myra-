@@ -121,8 +121,11 @@ class CompanionNetworkAndSecurityTest {
                 readTimeout = 3000
             }
             assertEquals(200, conn.responseCode)
+            assertTrue(conn.getHeaderField("Content-Security-Policy")?.contains("default-src 'none'") == true)
+            assertTrue(conn.getHeaderField("X-Content-Type-Options") == "nosniff")
             val html = conn.inputStream.bufferedReader().readText()
             assertTrue(html.contains("MYRA PC COMPANION"))
+            assertTrue(html.contains("NOT encrypted (ws://)"))
             assertFalse("Dashboard HTML must not use innerHTML", html.contains("innerHTML"))
             assertTrue(html.contains("row.textContent=m"))
             conn.disconnect()
