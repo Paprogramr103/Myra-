@@ -511,16 +511,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 audioEngine?.startRecording()
                 audioEngine?.setMuted(false)
             }
-        } else if (!_uiState.value.isMuted && !connectionAttemptAlive) {
-            // Clear stale state first; connectLiveSession deliberately avoids
-            // duplicate attempts while CONNECTING/RECONNECTING is genuine.
-            _uiState.value = _uiState.value.copy(
-                connectionState = ConnectionState.DISCONNECTED,
-                connectionMessage = "Restoring MYRA Live connection...",
-                statusText = "Reconnecting to MYRA...",
-                orbState = OrbState.THINKING,
-            )
-            connectLiveSession()
+        } else if (!_uiState.value.isMuted) {
+            if (connectionAttemptAlive) {
+                // A retry may be waiting on the background exponential backoff,
+                // or its WebSocket setup may have stalled while MYRA was away.
+                // Expedite recovery now that the user has returned.
+                val restarted = liveClient?.reconnectNowIfNeeded() == true
+                if (restarted) {
+                    _uiState.value = _uiState.value.copy(
+                        connectionState = ConnectionState.CONNECTING,
+                        connectionMessage = "Restoring MYRA Live connection...",
+                        statusText = "Reconnecting to MYRA...",
+                        orbState = OrbState.THINKING,
+                    )
+                }
+            } else {
+                // Clear stale state first; connectLiveSession deliberately avoids
+                // duplicate attempts while CONNECTING/RECONNECTING is genuine.
+                _uiState.value = _uiState.value.copy(
+                    connectionState = ConnectionState.DISCONNECTED,
+                    connectionMessage = "Restoring MYRA Live connection...",
+                    statusText = "Reconnecting to MYRA...",
+                    orbState = OrbState.THINKING,
+                )
+                connectLiveSession()
+            }
         }
     }
 
