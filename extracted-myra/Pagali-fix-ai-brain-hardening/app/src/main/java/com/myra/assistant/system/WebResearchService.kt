@@ -21,7 +21,12 @@ class WebResearchService {
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(18, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
-        .followRedirects(true)
+        // Search/feed providers are fixed public HTTPS endpoints. Do not follow
+        // redirects automatically: a compromised provider or open redirect must
+        // not make the phone fetch an arbitrary LAN/private-network destination.
+        // If a provider redirects, its fallback provider can still be tried.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     data class Result(val success: Boolean, val message: String)
