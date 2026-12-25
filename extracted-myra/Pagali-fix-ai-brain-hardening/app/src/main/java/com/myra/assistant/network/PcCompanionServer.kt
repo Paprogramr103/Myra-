@@ -34,8 +34,10 @@ internal fun isAllowedPcCompanionOrigin(origin: String?, hostIp: String): Boolea
     if (scheme != "http" && scheme != "https") return false
     // Never trust the request's Host header as an allow-list entry: a hostile
     // browser origin could otherwise make Host and Origin match each other.
-    return originHost.equals(hostIp, ignoreCase = true) ||
-        originHost.equals("localhost", ignoreCase = true)
+    // The dashboard is served from the phone's Wi-Fi address. Do not allow
+    // localhost origins: a page opened on the PC itself could otherwise initiate
+    // cross-origin WebSocket requests to the phone's LAN endpoint.
+    return originHost.equals(hostIp, ignoreCase = true)
 }
 
 data class PcCompanionState(
