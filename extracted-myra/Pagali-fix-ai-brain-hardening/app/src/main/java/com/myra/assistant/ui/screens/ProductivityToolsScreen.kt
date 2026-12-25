@@ -3,6 +3,7 @@ package com.myra.assistant.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
+import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,12 +41,25 @@ import org.json.JSONObject
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 private data class MyraNote(val id: String, val title: String, val body: String)
 
 @Composable
 fun ProductivityToolsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf(loadNotes(context)) }
@@ -60,6 +75,41 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
     }
     val pdfReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) status = runCatching { readPdfInfo(context, uri) }.getOrElse { "PDF पढ़ नहीं पाया: ${it.message}" }
+    }
+
+    val ocrImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                status = "तस्वीर से हिंदी और अंग्रेज़ी टेक्स्ट पढ़ा जा रहा है…"
+                status = runCatching { recognizeImageText(context, uri) }
+                    .fold(
+                        onSuccess = { if (it.isBlank()) "तस्वीर में पढ़ने योग्य टेक्स्ट नहीं मिला।" else "तस्वीर से निकला टेक्स्ट:\\n${it.take(12000)}" },
+                        onFailure = { "OCR नहीं चल पाया: ${it.message ?: "अज्ञात त्रुटि"}" },
+                    )
+                if (status.startsWith("तस्वीर से निकला टेक्स्ट:")) {
+                    exportText = status.substringAfter("तस्वीर से निकला टेक्स्ट:\\n")
+                    exportTitle = "MYRA OCR"
+                }
+            }
+        }
+    }
+    val imagePdfCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { outputUri ->
+        val imageUri = selectedImageUri
+        if (outputUri != null && imageUri != null) {
+            scope.launch {
+                status = withContext(Dispatchers.IO) {
+                    runCatching { writeImagePdf(context, imageUri, outputUri) }
+                        .fold({ "तस्वीर का PDF सफलतापूर्वक बन गया।" }, { "Image-to-PDF नहीं बन पाया: ${it.message}" })
+                }
+                selectedImageUri = null
+            }
+        }
+    }
+    val imagePdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            selectedImageUri = uri
+            imagePdfCreator.launch("MYRA_Image.pdf")
+        }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) status = runCatching { describeFile(context, uri) }.getOrElse { "फ़ाइल नहीं खुली: ${it.message}" }
@@ -128,6 +178,19 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Image OCR और Image-to-PDF", style = MaterialTheme.typography.titleLarge)
+                Text("चुनी हुई तस्वीर से हिंदी/अंग्रेज़ी टेक्स्ट निकालें या पूरी तस्वीर को PDF पेज में बदलें। तस्वीर तभी पढ़ी जाएगी जब आप उसे चुनेंगे।")
+                Button(onClick = { ocrImagePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("तस्वीर से टेक्स्ट निकालें (OCR)")
+                }
+                Button(onClick = { imagePdfPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("तस्वीर को PDF में बदलें")
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PPT Creator", style = MaterialTheme.typography.titleLarge)
                 Text("शीर्षक और सामग्री से एक editable PowerPoint (.pptx) फ़ाइल बनाई जाएगी।")
                 Button(onClick = {
@@ -167,6 +230,56 @@ fun ProductivityToolsScreen(onBack: () -> Unit) {
         }
         Text(status, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+
+private suspend fun recognizeImageText(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    val image = InputImage.fromFilePath(context, uri)
+    val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+    try {
+        val latinText = awaitMlTask(latin.process(image)).text.trim()
+        val devanagariText = awaitMlTask(devanagari.process(image)).text.trim()
+        listOf(devanagariText, latinText)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString("\\n\\n")
+    } finally {
+        latin.close()
+        devanagari.close()
+    }
+}
+
+private suspend fun <T> awaitMlTask(task: Task<T>): T = suspendCancellableCoroutine { continuation ->
+    task.addOnSuccessListener { value ->
+        if (continuation.isActive) continuation.resume(value)
+    }.addOnFailureListener { error ->
+        if (continuation.isActive) continuation.resumeWithException(error)
+    }
+}
+
+private fun writeImagePdf(context: Context, imageUri: Uri, outputUri: Uri) {
+    val bitmap = context.contentResolver.openInputStream(imageUri)?.use { BitmapFactory.decodeStream(it) }
+        ?: error("चुनी हुई तस्वीर नहीं पढ़ी जा सकी।")
+    val document = PdfDocument()
+    try {
+        val pageWidth = 595
+        val pageHeight = 842
+        val margin = 24f
+        val scale = minOf((pageWidth - margin * 2) / bitmap.width.toFloat(), (pageHeight - margin * 2) / bitmap.height.toFloat())
+        val drawWidth = bitmap.width * scale
+        val drawHeight = bitmap.height * scale
+        val left = (pageWidth - drawWidth) / 2f
+        val top = (pageHeight - drawHeight) / 2f
+        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+        page.canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        document.finishPage(page)
+        context.contentResolver.openOutputStream(outputUri)?.use { document.writeTo(it) }
+            ?: error("PDF destination में लिखने की अनुमति नहीं मिली।")
+    } finally {
+        document.close()
+        bitmap.recycle()
     }
 }
 
