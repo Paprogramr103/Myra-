@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -94,7 +95,7 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                             Text("FAVOURITES", color = Color(0xFFFF6B86), style = MaterialTheme.typography.labelLarge)
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(76.dp),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
                                 contentPadding = PaddingValues(bottom = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
