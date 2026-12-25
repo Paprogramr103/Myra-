@@ -603,7 +603,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             personalityMode = mode,
             statusText = "${mode.displayName} mode active",
         )
-        myraRepo.log("INFO", "PersonalityMode", "User explicitly activated ${mode.key}; one Main Brain retained.")
+        viewModelScope.launch {
+            myraRepo.log("INFO", "PersonalityMode", "User explicitly activated ${mode.key}; one Main Brain retained.")
+        }
         return true
     }
 
