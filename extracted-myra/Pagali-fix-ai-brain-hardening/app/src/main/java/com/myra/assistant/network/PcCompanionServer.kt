@@ -41,17 +41,15 @@ import java.util.concurrent.atomic.AtomicInteger
  * omit Origin, as permitted by the WebSocket protocol; malformed or opaque origins
  * are rejected instead of being treated as absent.
  */
-internal fun isAllowedPcCompanionOrigin(origin: String?, hostIp: String): Boolean {
+internal fun isAllowedPcCompanionOrigin(origin: String?, hostIp: String, serverPort: Int): Boolean {
     if (origin == null) return true
     val parsed = runCatching { URI(origin) }.getOrNull() ?: return false
-    val scheme = parsed.scheme?.lowercase()
     val originHost = parsed.host ?: return false
-    if (scheme != "https") return false
-    // Never trust the request's Host header as an allow-list entry: a hostile
-    // browser origin could otherwise make Host and Origin match each other.
-    // The dashboard is served from the phone's Wi-Fi address. Do not allow
-    // localhost origins: a page opened on the PC itself could otherwise initiate
-    // cross-origin WebSocket requests to the phone's LAN endpoint.
+    if (parsed.scheme?.lowercase() != "https") return false
+    if (parsed.port != serverPort) return false
+    if (!parsed.rawPath.isNullOrEmpty() || parsed.rawQuery != null || parsed.rawFragment != null || parsed.rawUserInfo != null) return false
+    // Enforce the complete origin (scheme, host, and port), not merely the host.
+    // A different HTTPS service on the same phone IP is still a different origin.
     return originHost.equals(hostIp, ignoreCase = true)
 }
 
@@ -62,6 +60,7 @@ data class PcCompanionState(
     val pairingPin: String = "",
     val authenticatedClients: List<String> = emptyList(),
     val lastMessage: String = "",
+    val certificateFingerprint: String = "",
 )
 
 /** Pairing PINs are fixed-width numeric credentials; reject malformed input before comparison. */
@@ -97,6 +96,7 @@ class PcCompanionServer(
     private var serverSocket: ServerSocket? = null
     @Volatile private var cachedTlsHost: String? = null
     @Volatile private var cachedTlsContext: SSLContext? = null
+    @Volatile private var cachedTlsFingerprint: String = ""
     private val executor = Executors.newCachedThreadPool()
     private val clients = CopyOnWriteArrayList<ClientSession>()
     private val activeConnections = AtomicInteger(0)
@@ -153,12 +153,16 @@ class PcCompanionServer(
                 load(null, password)
                 setKeyEntry("myra-pc-companion", keyPair.private, password, arrayOf(certificate))
             }
+            val fingerprint = MessageDigest.getInstance("SHA-256")
+                .digest(certificate.encoded)
+                .joinToString(":") { "%02X".format(it.toInt() and 0xff) }
             val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
                 init(keyStore, password)
             }
             return SSLContext.getInstance("TLS").apply {
                 init(keyManagers.keyManagers, null, SecureRandom())
                 cachedTlsHost = hostIp
+                cachedTlsFingerprint = fingerprint
                 cachedTlsContext = this
             }
         }
@@ -184,6 +188,7 @@ class PcCompanionServer(
                     hostIp = ip,
                     port = ss.localPort,
                     pairingPin = currentPin,
+                    certificateFingerprint = cachedTlsFingerprint,
                 )
                 onStatusLog("INFO", "PC Companion listening with TLS at https://$ip:${ss.localPort} (wss://$ip:${ss.localPort}/ws)")
 
@@ -270,7 +275,7 @@ class PcCompanionServer(
             val requestProtocol = requestParts.getOrNull(2).orEmpty()
             val wsKey = headerMap["sec-websocket-key"]
             val origin = headerMap["origin"]
-            val originAllowed = isAllowedPcCompanionOrigin(origin, _state.value.hostIp)
+            val originAllowed = isAllowedPcCompanionOrigin(origin, _state.value.hostIp, _state.value.port)
             val wsVersionValid = headerMap["sec-websocket-version"] == "13"
             if (
                 requestMethod == "GET" &&

@@ -75,7 +75,11 @@ class CompanionNetworkAndSecurityTest {
         assertFalse(isAllowedPcCompanionOrigin("http://192.168.1.20:8765", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("https://localhost:8765", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("http://localhost", "192.168.1.20"))
-        assertTrue(isAllowedPcCompanionOrigin("https://192.168.1.20", "192.168.1.20"))
+        assertTrue(isAllowedPcCompanionOrigin("https://192.168.1.20:8765", "192.168.1.20", 8765))
+        assertFalse(isAllowedPcCompanionOrigin("https://192.168.1.20:8766", "192.168.1.20", 8765))
+        assertFalse(isAllowedPcCompanionOrigin("https://192.168.1.20", "192.168.1.20", 8765))
+        assertFalse(isAllowedPcCompanionOrigin("https://192.168.1.20:8765/other", "192.168.1.20", 8765))
+        assertFalse(isAllowedPcCompanionOrigin("https://user@192.168.1.20:8765", "192.168.1.20", 8765))
         assertFalse(isAllowedPcCompanionOrigin("not a url", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("null", "192.168.1.20"))
         assertFalse(isAllowedPcCompanionOrigin("https://attacker.example", "192.168.1.20"))
@@ -149,6 +153,10 @@ class CompanionNetworkAndSecurityTest {
         var ws: WebSocket? = null
         try {
             val (port, pin) = awaitPcServerPort(server)
+            assertTrue(
+                "TLS certificate fingerprint must be a SHA-256 hex value",
+                server.state.value.certificateFingerprint.matches(Regex("([0-9A-F]{2}:){31}[0-9A-F]{2}")),
+            )
 
             // 1. Verify HTTP Dashboard HTML has no unsafe innerHTML sink
             val conn = localHttps("https://${server.state.value.hostIp}:$port/").apply {

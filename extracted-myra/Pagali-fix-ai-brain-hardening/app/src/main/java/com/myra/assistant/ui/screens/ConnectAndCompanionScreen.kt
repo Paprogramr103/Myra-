@@ -149,9 +149,14 @@ fun ConnectAndCompanionScreen(
                                 color = MyraTextSecondary,
                             )
                             Text(
-                                "सुरक्षा: डेटा TLS से encrypted है। लोकल self-signed certificate के कारण PC browser चेतावनी दिखाएगा; फोन का IP जाँचकर ही trusted private Wi-Fi पर आगे बढ़ें। MYRA process restart होने पर certificate बदल सकता है। PIN बदलने से पुराने paired sessions बंद हो जाते हैं।",
+                                "सुरक्षा: डेटा TLS 1.2/1.3 से encrypted है। PC browser में certificate details खोलकर उसका SHA-256 fingerprint नीचे दिए fingerprint से मिलाएँ। Self-signed certificate की चेतावनी केवल trusted private Wi-Fi पर fingerprint मिलाने के बाद ही स्वीकारें। MYRA process restart होने पर certificate बदल सकता है। PIN बदलने से पुराने paired sessions बंद हो जाते हैं।",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                "CERTIFICATE SHA-256 FINGERPRINT\n${pcState.certificateFingerprint}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MyraTextSecondary,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,9 +173,9 @@ fun ConnectAndCompanionScreen(
                                 }
                             }
 
-                            val qrBitmap = remember(pcState.hostIp, pcState.port, pcState.pairingPin) {
+                            val qrBitmap = remember(pcState.hostIp, pcState.port) {
                                 PairingCrypto.generateQrBitmap(
-                                    "https://${pcState.hostIp}:${pcState.port}/?pin=${pcState.pairingPin}",
+                                    "https://${pcState.hostIp}:${pcState.port}/",
                                     280,
                                 )
                             }

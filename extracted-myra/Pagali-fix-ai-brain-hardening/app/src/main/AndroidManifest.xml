@@ -185,7 +185,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled local-network phone-to-phone pairing and authenticated message exchange; transport encryption is not provided by the PC Companion WebSocket server." />
+                android:value="User-enabled local-network phone-to-phone pairing and authenticated HMAC message exchange; PC Companion runs separately over HTTPS/WSS with TLS." />
         </service>
 
         <service
