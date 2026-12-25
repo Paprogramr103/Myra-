@@ -1,15 +1,6 @@
 name: MYRA Android build (canonical source)
 
 on:
-  push:
-    branches: [myra-original-baseline-2026-12-19]
-    paths:
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/src/**'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/app/build.gradle.kts'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle.properties'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/gradle/**'
-      - 'extracted-myra/Pagali-fix-ai-brain-hardening/build.gradle.kts'
-      - '.github/workflows/myra-android-build.yml'
   workflow_dispatch:
     inputs:
       run_full_verification:

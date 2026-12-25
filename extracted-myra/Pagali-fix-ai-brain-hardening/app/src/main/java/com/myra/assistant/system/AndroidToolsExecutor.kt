@@ -15,7 +15,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
 import android.media.AudioManager
-import android.media.MediaSessionManager
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.content.ComponentName
 import android.net.Uri

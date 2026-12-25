@@ -80,6 +80,20 @@ class ToolRegistryTest {
     }
 
     @Test
+    fun `validates and maps Spotify media controls`() {
+        assertNotNull(ToolRegistry.validationError("control_spotify", JSONObject()))
+        assertNotNull(ToolRegistry.validationError("control_spotify", JSONObject().put("action", "shuffle")))
+
+        listOf("play_pause", "next", "previous").forEach { action ->
+            val args = JSONObject().put("action", action)
+            assertNull(ToolRegistry.validationError("control_spotify", args))
+            val command = ToolRegistry.toAppCommand("control_spotify", args)
+            assertEquals(AppCommand.SPOTIFY_CONTROL, command?.type)
+            assertEquals(action, command?.params?.get("action"))
+        }
+    }
+
+    @Test
     fun `validates reminder delay and maps reminder command`() {
         assertNotNull(ToolRegistry.validationError("set_reminder", JSONObject()))
         assertNotNull(
