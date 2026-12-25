@@ -24,6 +24,15 @@ class CompanionPersonalityPromptTest {
     }
 
     @Test
+    fun `explicit ChatGPT image requests use visible app automation and verified save`() {
+        val prompt = GeminiLiveClient.buildSystemPrompt(MyraSettings())
+        assertTrue(prompt.contains("CHATGPT-REQUESTED IMAGE TASKS"))
+        assertTrue(prompt.contains("open_app with app_name=\"ChatGPT\""))
+        assertTrue(prompt.contains("visible Save or Download action"))
+        assertTrue(prompt.contains("verify the resulting success message"))
+    }
+
+    @Test
     fun `default voice and default mood remain stable`() {
         val settings = MyraSettings()
         assertEquals("Aoede", settings.voice.voiceId)
