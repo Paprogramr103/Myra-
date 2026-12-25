@@ -1532,7 +1532,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun startTelemetryLoop() {
         viewModelScope.launch {
             while (isActive) {
-                val status = telemetry.readSystemStatus(_uiState.value.systemStatus.isTorchOn)
+                val baseStatus = telemetry.readSystemStatus(_uiState.value.systemStatus.isTorchOn)
+                val cpuUsage = withContext(Dispatchers.IO) { telemetry.readCpuUsagePercent() }
+                val status = baseStatus.copy(cpuUsagePercent = cpuUsage)
                 _uiState.value = _uiState.value.copy(
                     systemStatus = status,
                     permissions = telemetry.readPermissionSnapshot(),
@@ -1549,6 +1551,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             put("charging", status.isCharging)
                             put("ramUsedMb", status.usedRamMb)
                             put("ramTotalMb", status.totalRamMb)
+                            status.cpuUsagePercent?.let { put("cpuUsagePercent", it) }
+                            put("storageAvailableMb", status.availableStorageMb)
+                            put("storageTotalMb", status.totalStorageMb)
                             put("time", status.timeLabel)
                         },
                     )

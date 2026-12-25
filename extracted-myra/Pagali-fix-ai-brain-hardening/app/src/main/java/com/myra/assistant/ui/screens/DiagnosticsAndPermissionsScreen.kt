@@ -148,8 +148,16 @@ fun DiagnosticsAndPermissionsScreen(
                         }
 
                         SectionDivider()
-                        SectionHeading("SYSTEM & SECURITY", "Storage, privacy and background services")
+                        SectionHeading("SYSTEM & SECURITY", "Live device status, privacy and background services")
                         Spacer(Modifier.height(8.dp))
+                        val system = uiState.systemStatus
+                        AuditRow(
+                            "CPU usage",
+                            system.cpuUsagePercent?.let { "${it}% · aggregate device load" } ?: "Unavailable on this device",
+                            system.cpuUsagePercent?.let { if (it >= 85) MyraAmber else MyraCyan } ?: MyraTextSecondary,
+                        )
+                        AuditRow("RAM", "${system.usedRamMb} MB used / ${system.totalRamMb} MB total", MyraCyan)
+                        AuditRow("Storage", "${system.availableStorageMb} MB available / ${system.totalStorageMb} MB total", MyraCyan)
                         AuditRow("Credential storage", if (isEncryptedStorage) "Android Keystore · AES-256 encrypted preferences" else "Secure storage unavailable · secrets are not saved", if (isEncryptedStorage) MyraGreen else MyraAmber)
                         AuditRow("Chat & memory database", "SQLCipher AES-256 · key protected by Android Keystore", MyraGreen)
                         AuditRow("Cloud backup", "Disabled · use MYRA password-encrypted manual backup", MyraGreen)

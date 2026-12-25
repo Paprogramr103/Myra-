@@ -122,6 +122,8 @@ data class SystemStatus(
     val isTorchOn: Boolean = false,
     val availableStorageMb: Long = 0,
     val totalStorageMb: Long = 0,
+    /** Aggregate device CPU load; null when Android does not expose reliable counters. */
+    val cpuUsagePercent: Int? = null,
 )
 
 data class OtpAlert(
