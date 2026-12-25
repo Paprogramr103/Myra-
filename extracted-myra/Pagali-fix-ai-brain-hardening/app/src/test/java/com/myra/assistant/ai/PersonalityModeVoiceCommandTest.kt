@@ -19,7 +19,7 @@ class PersonalityModeVoiceCommandTest {
     }
 
     @Test
-    fun \`does not change mode when user is only asking about a style\`() {
+    fun `does not change mode when user is only asking about a style`() {
         assertNull(PersonalityModeVoiceCommand.parse("What is caring mode?"))
         assertNull(PersonalityModeVoiceCommand.parse("मुझे केयरिंग मोड के बारे में बताओ"))
     }
