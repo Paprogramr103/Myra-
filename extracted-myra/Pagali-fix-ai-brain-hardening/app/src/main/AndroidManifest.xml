@@ -97,6 +97,18 @@
         android:theme="@style/Theme.Myra">
 
         <activity
+            android:name=".ui.launcher.MyraHomeLauncherActivity"
+            android:exported="true"
+            android:label="MYRA Home"
+            android:theme="@style/Theme.Myra">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"

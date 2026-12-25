@@ -1,0 +1,188 @@
+package com.myra.assistant.ui.launcher
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.myra.assistant.ui.theme.MyraTheme
+
+private data class HomeLaunchableApp(
+    val packageName: String,
+    val className: String,
+    val label: String,
+)
+
+class MyraHomeLauncherActivity : ComponentActivity() {
+    private val favoritesPrefs by lazy { getSharedPreferences("myra_home_launcher", MODE_PRIVATE) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.BLACK
+        window.navigationBarColor = android.graphics.Color.BLACK
+        val apps = loadLaunchableApps()
+        setContent {
+            MyraTheme {
+                var search by remember { mutableStateOf("") }
+                var favorites by remember {
+                    mutableStateOf(favoritesPrefs.getStringSet("favorites", emptySet()).orEmpty().toSet())
+                }
+                val filtered = apps.filter { it.label.contains(search, ignoreCase = true) }
+                val pinned = filtered.filter { it.packageName in favorites }.sortedBy { it.label.lowercase() }
+                val others = filtered.filterNot { it.packageName in favorites }.sortedBy { it.label.lowercase() }
+
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF080A10)) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("MYRA HOME", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF55DDF5))
+                        Text("Tap to open • Hold an app to pin or unpin", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Search apps") },
+                        )
+                        if (pinned.isNotEmpty()) {
+                            Text("FAVOURITES", color = Color(0xFFFF6B86), style = MaterialTheme.typography.labelLarge)
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(76.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(pinned, key = { it.packageName }) { app ->
+                                    AppTile(app = app, pinned = true, onClick = { launchApp(app) }) {
+                                        favorites = favorites - app.packageName
+                                        favoritesPrefs.edit().putStringSet("favorites", favorites).apply()
+                                    }
+                                }
+                            }
+                        }
+                        Text(if (search.isBlank()) "ALL APPS" else "SEARCH RESULTS", color = Color(0xFF55DDF5), style = MaterialTheme.typography.labelLarge)
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(76.dp),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(others, key = { it.packageName }) { app ->
+                                AppTile(app = app, pinned = false, onClick = { launchApp(app) }) {
+                                    favorites = favorites + app.packageName
+                                    favoritesPrefs.edit().putStringSet("favorites", favorites).apply()
+                                }
+                            }
+                        }
+                        Text(
+                            "Apps are opened through Android. Long-press an app to add or remove it from Favourites.",
+                            color = Color.Gray,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun loadLaunchableApps(): List<HomeLaunchableApp> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            packageManager.queryIntentActivities(intent, 0)
+        }
+        return resolved.mapNotNull { info ->
+            val activityInfo = info.activityInfo ?: return@mapNotNull null
+            HomeLaunchableApp(
+                packageName = activityInfo.packageName,
+                className = activityInfo.name,
+                label = info.loadLabel(packageManager).toString(),
+            )
+        }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+    }
+
+    private fun launchApp(app: HomeLaunchableApp) {
+        runCatching {
+            val intent = Intent().setClassName(app.packageName, app.className)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        }.onFailure {
+            Toast.makeText(this, "ऐप नहीं खुला: ${it.message ?: app.label}", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@androidx.compose.runtime.Composable
+private fun AppTile(
+    app: HomeLaunchableApp,
+    pinned: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(48.dp).clip(CircleShape)
+                .background(if (pinned) Color(0xFF542738) else Color(0xFF172A38)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                app.label.firstOrNull()?.uppercase() ?: "•",
+                color = if (pinned) Color(0xFFFFA5B6) else Color(0xFF8DEBFA),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+        Text(
+            app.label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
