@@ -12,6 +12,8 @@ import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
 import android.os.StatFs
+import android.os.SystemClock
+import java.io.File
 import androidx.core.content.ContextCompat
 import com.myra.assistant.model.PermissionSnapshot
 import com.myra.assistant.model.SystemStatus
@@ -54,6 +56,25 @@ class DeviceTelemetryHelper(private val context: Context) {
             availableStorageMb = availableStorageMb,
             totalStorageMb = totalStorageMb,
         )
+    }
+
+    /** Samples aggregate device CPU load from /proc/stat; null means the kernel did not expose reliable counters. */
+    fun readCpuUsagePercent(sampleWindowMs: Long = 250L): Int? {
+        if (sampleWindowMs !in 100L..1_000L) return null
+        fun counters(): Pair<Long, Long>? = runCatching {
+            val line = File("/proc/stat").useLines { it.firstOrNull() } ?: return null
+            val values = line.trim().split(Regex("\\s+")).drop(1).map { it.toLong() }
+            if (values.size < 4) return null
+            val idle = values[3] + (values.getOrNull(4) ?: 0L)
+            values.sum() to idle
+        }.getOrNull()
+        val before = counters() ?: return null
+        SystemClock.sleep(sampleWindowMs)
+        val after = counters() ?: return null
+        val totalDelta = after.first - before.first
+        val idleDelta = after.second - before.second
+        if (totalDelta <= 0L) return null
+        return (((totalDelta - idleDelta).coerceIn(0L, totalDelta) * 100L) / totalDelta).toInt()
     }
 
     fun readPermissionSnapshot(): PermissionSnapshot {

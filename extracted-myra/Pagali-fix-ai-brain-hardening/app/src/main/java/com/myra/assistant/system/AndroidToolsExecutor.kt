@@ -303,9 +303,10 @@ class AndroidToolsExecutor(
             AppCommand.SPOTIFY_CONTROL -> controlSpotify(command.params["action"].orEmpty())
             AppCommand.DEVICE_STATUS -> {
                 val status = telemetry.readSystemStatus(torchEnabled)
+                val cpuPercent = telemetry.readCpuUsagePercent()
                 ToolExecutionResult(
                     success = true,
-                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, Device storage available ${status.availableStorageMb} MB of ${status.totalStorageMb} MB, Time ${status.timeLabel}. CPU usage is not reported because no reliable per-device sampler is configured.",
+                    message = "Battery ${status.batteryPercent}%${if (status.isCharging) " (Charging)" else ""}, RAM ${status.usedRamMb}/${status.totalRamMb} MB, Device storage available ${status.availableStorageMb} MB of ${status.totalStorageMb} MB, CPU ${cpuPercent?.let { "$it%" } ?: "unavailable"}, Time ${status.timeLabel}.",
                 )
             }
             AppCommand.SEND_TO_PC -> {
