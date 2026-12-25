@@ -117,6 +117,12 @@ class CommandParserTest {
         assertEquals(AppCommand.CLOSE_APP, CommandParser.parse("close Instagram")?.type)
         assertEquals(AppCommand.GO_BACK, CommandParser.parse("go back")?.type)
         assertEquals(AppCommand.SCROLL_DOWN, CommandParser.parse("scroll down")?.type)
+        assertEquals(AppCommand.SCROLL_UP, CommandParser.parse("upar scroll")?.type)
+        assertEquals(AppCommand.SWIPE_LEFT, CommandParser.parse("swipe left")?.type)
+        assertEquals(AppCommand.SWIPE_LEFT, CommandParser.parse("left swipe")?.type)
+        assertEquals(AppCommand.SWIPE_LEFT, CommandParser.parse("बाएं स्वाइप")?.type)
+        assertEquals(AppCommand.SWIPE_RIGHT, CommandParser.parse("swipe right")?.type)
+        assertEquals(AppCommand.SWIPE_RIGHT, CommandParser.parse("दाएं स्वाइप")?.type)
     }
 
     @Test
