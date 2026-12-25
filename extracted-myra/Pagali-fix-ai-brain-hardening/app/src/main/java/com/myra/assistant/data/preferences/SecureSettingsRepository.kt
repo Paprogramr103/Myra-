@@ -172,6 +172,12 @@ class SecureSettingsRepository(context: Context) {
         _settings.value = readSettings()
     }
 
+    /** Persist active style; all styles still belong to one MYRA Main Brain. */
+    fun setPersonalityMode(mode: PersonalityMode) {
+        prefs.edit().putString(KEY_PERSONALITY_MODE, mode.key).commit()
+        _settings.value = readSettings()
+    }
+
     fun addPrimeContact(name: String, number: String) {
         val trimmedName = name.trim()
         val trimmedNumber = number.trim()

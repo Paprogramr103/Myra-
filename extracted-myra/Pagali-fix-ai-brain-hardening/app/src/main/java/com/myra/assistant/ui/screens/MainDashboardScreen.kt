@@ -539,6 +539,7 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         MyraOrbCanvas(
             orbState = uiState.orbState,
+            personalityMode = uiState.personalityMode,
             amplitude = uiState.amplitude,
             orbSize = orbSize,
             modifier = Modifier.testTag("myra_orb"),
@@ -552,6 +553,22 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
                 .testTag("myra_waveform"),
         )
         Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "\${uiState.personalityMode.displayName} • MYRA Main Brain",
+            style = MaterialTheme.typography.labelSmall,
+            color = when (uiState.personalityMode) {
+                com.myra.assistant.model.PersonalityMode.FRIENDLY -> Color(0xFF22D3EE)
+                com.myra.assistant.model.PersonalityMode.CARING -> Color(0xFFFF72A6)
+                com.myra.assistant.model.PersonalityMode.PROFESSIONAL -> Color(0xFF94A3B8)
+                com.myra.assistant.model.PersonalityMode.ENERGETIC -> Color(0xFFFFB020)
+                com.myra.assistant.model.PersonalityMode.CALM -> Color(0xFF5EEAD4)
+                com.myra.assistant.model.PersonalityMode.PLAYFUL -> Color(0xFFC084FC)
+                com.myra.assistant.model.PersonalityMode.STUDY -> Color(0xFF60A5FA)
+                com.myra.assistant.model.PersonalityMode.FOCUS -> Color(0xFFA3E635)
+            },
+            modifier = Modifier.testTag("active_personality_mode"),
+        )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = uiState.statusText,
             style = MaterialTheme.typography.bodyMedium,

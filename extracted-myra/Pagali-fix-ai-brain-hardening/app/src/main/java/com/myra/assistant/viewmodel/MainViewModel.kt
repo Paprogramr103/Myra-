@@ -74,6 +74,7 @@ data class MainUiState(
     val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
     val connectionMessage: String = "Tap mic or Connect to start",
     val orbState: OrbState = OrbState.IDLE,
+    val personalityMode: PersonalityMode = PersonalityMode.FRIENDLY,
     val amplitude: Float = 0f,
     val isMuted: Boolean = true,
     val isActiveMode: Boolean = false,
@@ -150,6 +151,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isSecureStorageAvailable: Boolean get() = settingsRepo.isSecureStorageAvailable
 
     init {
+        _uiState.value = _uiState.value.copy(personalityMode = settingsRepo.settings.value.personality)
+        viewModelScope.launch {
+            settingsRepo.settings.collect { settings ->
+                _uiState.value = _uiState.value.copy(personalityMode = settings.personality)
+            }
+        }
         startTelemetryLoop()
         observeIncomingCompanionCommands()
         observeEdgeLightingState()
@@ -588,6 +595,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun applyPersonalityModeRequest(rawText: String): Boolean {
+        val mode = PersonalityModeVoiceCommand.parse(rawText) ?: return false
+        settingsRepo.setPersonalityMode(mode)
+        _uiState.value = _uiState.value.copy(
+            personalityMode = mode,
+            statusText = "\${mode.displayName} mode active",
+        )
+        myraRepo.log("INFO", "PersonalityMode", "User explicitly activated \${mode.key}; one Main Brain retained.")
+        return true
+    }
+
     fun sendUserText(rawText: String) {
         val text = rawText.trim()
         if (text.isEmpty()) return
@@ -602,6 +620,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             if (handlePendingSocialConfirmation(text)) return@launch
             if (handlePendingWhatsAppConfirmation(text)) return@launch
+            if (applyPersonalityModeRequest(text)) {
+                val mode = settingsRepo.settings.value.personality
+                val update = "The user explicitly activated " + mode.displayName + " mode. Keep the same single MYRA Main Brain, Aoede voice, memory and tools. Make this the dominant tone until changed while retaining all other styles as integrated capabilities. Acknowledge briefly."
+                if (geminiLive?.isConnected() == true) geminiLive?.sendText(update)
+                else myraRepo.addChatMessage(mode.displayName + " mode चालू है। MYRA का एक ही Main Brain और वही आवाज़ बनी रहेगी।", isUser = false, source = "personality")
+                return@launch
+            }
 
             // 1. Fast local command router
             val localCmd = CommandParser.parse(text)
@@ -715,10 +740,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 latestUserUtterance = userText
                 myraRepo.addChatMessage(safeChatHistoryText(userText), isUser = true, source = "voice")
                 if (!handlePendingSocialConfirmation(userText) && !handlePendingWhatsAppConfirmation(userText)) {
-                    val parsed = CommandParser.parse(userText)
-                    if (parsed != null) {
-                        val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
-                        myraRepo.addChatMessage(safeChatHistoryText(result.message), isUser = false, source = "local_tool")
+                    if (!applyPersonalityModeRequest(userText)) {
+                        val parsed = CommandParser.parse(userText)
+                        if (parsed != null) {
+                            val result = executeCommandAndNotify(parsed, alsoTellGemini = false)
+                            myraRepo.addChatMessage(safeChatHistoryText(result.message), isUser = false, source = "local_tool")
+                        }
                     }
                 }
             }

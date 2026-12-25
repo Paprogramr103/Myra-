@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.myra.assistant.model.OrbState
+import com.myra.assistant.model.PersonalityMode
 import com.myra.assistant.ui.theme.MyraCyan
 import com.myra.assistant.ui.theme.MyraPurple
 import com.myra.assistant.ui.theme.MyraPurpleSoft
@@ -39,6 +40,7 @@ import kotlin.math.sin
 @Composable
 fun MyraOrbCanvas(
     orbState: OrbState,
+    personalityMode: PersonalityMode = PersonalityMode.FRIENDLY,
     amplitude: Float,
     modifier: Modifier = Modifier,
     orbSize: Dp = 230.dp,
@@ -91,11 +93,16 @@ fun MyraOrbCanvas(
         label = "amp",
     )
 
-    val (primary, secondary) = when (orbState) {
-        OrbState.IDLE -> MyraCyan.copy(alpha = 0.88f) to Color(0xFF1D4ED8)
-        OrbState.LISTENING -> MyraCyan to Color(0xFF3B82F6)
-        OrbState.SPEAKING -> MyraPurpleSoft to MyraCyan
-        OrbState.THINKING -> MyraCyan to Color(0xFF3B82F6)
+    // Active style owns the Orb palette; connection/audio states only animate it.
+    val (primary, secondary) = when (personalityMode) {
+        PersonalityMode.FRIENDLY -> Color(0xFF22D3EE) to Color(0xFF2563EB)
+        PersonalityMode.CARING -> Color(0xFFFF72A6) to Color(0xFFB83280)
+        PersonalityMode.PROFESSIONAL -> Color(0xFF94A3B8) to Color(0xFF334155)
+        PersonalityMode.ENERGETIC -> Color(0xFFFFB020) to Color(0xFFEF4444)
+        PersonalityMode.CALM -> Color(0xFF5EEAD4) to Color(0xFF0F766E)
+        PersonalityMode.PLAYFUL -> Color(0xFFC084FC) to Color(0xFFF472B6)
+        PersonalityMode.STUDY -> Color(0xFF60A5FA) to Color(0xFF4338CA)
+        PersonalityMode.FOCUS -> Color(0xFFA3E635) to Color(0xFF15803D)
     }
 
     Canvas(modifier = modifier.size(orbSize)) {
@@ -171,7 +178,7 @@ fun MyraOrbCanvas(
             val topLeft = Offset(cx - tr, cy - tr)
             val arcSize = Size(tr * 2f, tr * 2f)
             drawArc(
-                color = MyraCyan,
+                color = primary,
                 startAngle = thinkingAngle,
                 sweepAngle = 78f,
                 useCenter = false,

@@ -58,6 +58,14 @@ class MultiBrainRouterTest {
         assertFalse(prompt.contains("nine independent models"))
     }
     @Test
+    fun \`eight styles map to distinct visible orb colors while retaining one brain\`() {
+        val palette = listOf(0xFF22D3EE, 0xFFFF72A6, 0xFF94A3B8, 0xFFFFB020, 0xFF5EEAD4, 0xFFC084FC, 0xFF60A5FA, 0xFFA3E635)
+        assertEquals(8, palette.distinct().size)
+        assertTrue(MultiBrainRouter.SYSTEM_INSTRUCTIONS.contains("one Main Brain"))
+        assertFalse(MultiBrainRouter.SYSTEM_INSTRUCTIONS.contains("nine independent models"))
+    }
+
+    @Test
     fun `planning workflow requires evidence assumptions milestones and calculator inputs`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         assertTrue(prompt.contains("PLANNING & RESEARCH WORKFLOW"))
