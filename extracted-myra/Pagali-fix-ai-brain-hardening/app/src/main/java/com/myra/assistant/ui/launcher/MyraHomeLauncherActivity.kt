@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -70,6 +72,17 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                     ) {
                         Text("MYRA HOME", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF55DDF5))
                         Text("Tap to open • Hold an app to pin or unpin", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Button(
+                            onClick = {
+                                runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                                    .onFailure {
+                                        Toast.makeText(this@MyraHomeLauncherActivity, "Default Home setting नहीं खुली। Android Settings > Apps > Default apps > Home app में MYRA चुनें।", Toast.LENGTH_LONG).show()
+                                    }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Choose MYRA as Default Home App")
+                        }
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it },
@@ -89,7 +102,7 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                                 items(pinned, key = { it.packageName }) { app ->
                                     AppTile(app = app, pinned = true, onClick = { launchApp(app) }) {
                                         favorites = favorites - app.packageName
-                                        favoritesPrefs.edit().putStringSet("favorites", favorites).apply()
+                                        favoritesPrefs.edit().putStringSet("favorites", favorites.toMutableSet()).apply()
                                     }
                                 }
                             }
@@ -105,7 +118,7 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                             items(others, key = { it.packageName }) { app ->
                                 AppTile(app = app, pinned = false, onClick = { launchApp(app) }) {
                                     favorites = favorites + app.packageName
-                                    favoritesPrefs.edit().putStringSet("favorites", favorites).apply()
+                                    favoritesPrefs.edit().putStringSet("favorites", favorites.toMutableSet()).apply()
                                 }
                             }
                         }
