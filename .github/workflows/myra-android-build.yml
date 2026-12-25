@@ -1,6 +1,8 @@
 name: MYRA Android build (canonical source)
 
 on:
+  push:
+    branches: [myra-original-baseline-2026-12-19]
   workflow_dispatch:
     inputs:
       run_full_verification:
@@ -63,19 +65,19 @@ jobs:
           fi
 
       - name: Run unit and Robolectric tests
-        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[final-verify]'))
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace testDebugUnitTest
 
       - name: Run Android lint
-        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[final-verify]'))
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace lintDebug
 
       # Final verification: run the existing database migration instrumentation test
       # on an Android emulator before creating the distributable APK.
       - name: Run Android instrumentation tests
-        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[final-verify]'))
         id: instrumentation
         continue-on-error: true # Keep APK packaging independent; report emulator failure explicitly.
         uses: reactivecircus/android-emulator-runner@v2
@@ -91,7 +93,7 @@ jobs:
             ./gradlew --no-daemon --no-configuration-cache --stacktrace connectedDebugAndroidTest
 
       - name: Report instrumentation result
-        if: github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true && steps.instrumentation.outcome == 'failure'
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_full_verification == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[final-verify]')) && steps.instrumentation.outcome == 'failure'
         run: echo "::warning::Android instrumentation did not complete successfully (hosted emulator boot/ADB failure). APK packaging continues, but device tests are NOT verified."
 
       - name: Build debug APK

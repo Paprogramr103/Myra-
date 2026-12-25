@@ -5,9 +5,9 @@ Repository: `Paprogramr103/Myra-`
 
 ## Scope
 
-- The repository tree contained 158 file blobs (223 tree entries including directories).
-- 135 text/source/config/documentation files were reviewed, including the Kotlin app, tests, manifest, Gradle files, workflows, XML resources, backend proxy and project documentation.
-- 23 binary assets (ZIP, JAR, fonts, icons and images) were checked by path/type/size metadata; binary contents were not source-reviewed.
+- At the start of the audit the tree contained 158 file blobs (223 tree entries including directories): 135 text/source/config/documentation files and 23 binary assets.
+- The current tree contains 160 file blobs after adding the screen-recording service and this audit report. The 135 original text files were reviewed, and the two new text files were also reviewed (137 text files total).
+- The 23 binary assets (ZIP, JAR, fonts, icons and images) were checked by path/type/size metadata; binary contents were not source-reviewed.
 - No Termux Development Bridge, NetHunter or Voice Guardian was added. Gemini Live Aoede and the existing voice pipeline were left unchanged.
 
 ## Present in code
