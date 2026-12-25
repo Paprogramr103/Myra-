@@ -554,7 +554,7 @@ private fun OrbCenterpiece(uiState: MainUiState, orbSize: androidx.compose.ui.un
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "\${uiState.personalityMode.displayName} • MYRA Main Brain",
+            text = "${uiState.personalityMode.displayName} • MYRA Main Brain",
             style = MaterialTheme.typography.labelSmall,
             color = when (uiState.personalityMode) {
                 com.myra.assistant.model.PersonalityMode.FRIENDLY -> Color(0xFF22D3EE)

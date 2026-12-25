@@ -645,7 +645,7 @@ class GeminiLiveClient(
             val personalityBlock = """
                 MYRA PERSONALITY — ONE MAIN BRAIN, EIGHT SELECTABLE ACTIVE STYLES
                 All eight styles remain integrated capabilities of this one MYRA Main Brain.
-                Persisted active style: \${settings.personality.displayName} (\${settings.personality.key}).
+                Persisted active style: ${settings.personality.displayName} (${settings.personality.key}).
                 If the user explicitly asks to activate another style, honor it as the dominant tone until
                 changed. Never create separate assistants, models, voices, memories, or toolsets.
                 The active style changes communication emphasis, not safety rules or factual standards.

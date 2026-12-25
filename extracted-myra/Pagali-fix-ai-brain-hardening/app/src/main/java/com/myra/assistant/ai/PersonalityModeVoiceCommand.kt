@@ -24,7 +24,7 @@ object PersonalityModeVoiceCommand {
         )
         return aliases.firstOrNull { (_, words) ->
             words.any { alias ->
-                Regex("""(?<![\p{L}\p{N}])\${Regex.escape(alias)}(?![\p{L}\p{N}])""").containsMatchIn(text)
+                Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(alias) + "(?![\\p{L}\\p{N}])").containsMatchIn(text)
             }
         }?.first
     }
