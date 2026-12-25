@@ -13,6 +13,8 @@ data class AppCommand(
         const val TYPE_TEXT = "TYPE_TEXT"
         const val SCROLL_DOWN = "SCROLL_DOWN"
         const val SCROLL_UP = "SCROLL_UP"
+        const val SWIPE_LEFT = "SWIPE_LEFT"
+        const val SWIPE_RIGHT = "SWIPE_RIGHT"
         const val CALL = "CALL"
         const val ANSWER_CALL = "ANSWER_CALL"
         const val REJECT_INCOMING_CALL = "REJECT_INCOMING_CALL"
