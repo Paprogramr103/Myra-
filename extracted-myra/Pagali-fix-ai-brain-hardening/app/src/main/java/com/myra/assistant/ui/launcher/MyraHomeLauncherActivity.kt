@@ -2,6 +2,8 @@ package com.myra.assistant.ui.launcher
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -9,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,18 +50,21 @@ private data class HomeLaunchableApp(
     val packageName: String,
     val className: String,
     val label: String,
+    val icon: Bitmap?,
 )
 
 class MyraHomeLauncherActivity : ComponentActivity() {
     private val favoritesPrefs by lazy { getSharedPreferences("myra_home_launcher", MODE_PRIVATE) }
+    private var launchableApps by mutableStateOf<List<HomeLaunchableApp>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.BLACK
         window.navigationBarColor = android.graphics.Color.BLACK
-        val apps = loadLaunchableApps()
+        launchableApps = loadLaunchableApps()
         setContent {
             MyraTheme {
+                val apps = launchableApps
                 var search by remember { mutableStateOf("") }
                 var favorites by remember {
                     mutableStateOf(favoritesPrefs.getStringSet("favorites", emptySet()).orEmpty().toSet())
@@ -134,6 +141,11 @@ class MyraHomeLauncherActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (launchableApps.isNotEmpty()) launchableApps = loadLaunchableApps()
+    }
+
     @Suppress("DEPRECATION")
     private fun loadLaunchableApps(): List<HomeLaunchableApp> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -148,6 +160,13 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                 packageName = activityInfo.packageName,
                 className = activityInfo.name,
                 label = info.loadLabel(packageManager).toString(),
+                icon = runCatching {
+                    val drawable = info.loadIcon(packageManager)
+                    Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        drawable.setBounds(0, 0, 96, 96)
+                        drawable.draw(Canvas(bitmap))
+                    }
+                }.getOrNull(),
             )
         }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
     }
@@ -184,11 +203,19 @@ private fun AppTile(
                 .background(if (pinned) Color(0xFF542738) else Color(0xFF172A38)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                app.label.firstOrNull()?.uppercase() ?: "•",
-                color = if (pinned) Color(0xFFFFA5B6) else Color(0xFF8DEBFA),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            if (app.icon != null) {
+                Image(
+                    bitmap = app.icon.asImageBitmap(),
+                    contentDescription = app.label,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    app.label.firstOrNull()?.uppercase() ?: "•",
+                    color = if (pinned) Color(0xFFFFA5B6) else Color(0xFF8DEBFA),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
         }
         Text(
             app.label,
