@@ -26,6 +26,10 @@ object WhatsAppSelectors {
     /** WhatsApp rows often expose contact name plus preview on separate lines.
      * Match only the first visible label exactly; never fuzzy-match another person.
      */
+    /** Exact token matching for contact names; never treat a spoken prefix as a full name. */
+    fun matchesExactNameTokens(requested: List<String>, candidate: List<String>): Boolean =
+        requested.isNotEmpty() && candidate.isNotEmpty() && requested.all { it in candidate }
+
     fun matchesExactContactLabel(visibleLabel: String, requestedName: String): Boolean {
         val expected = normalize(requestedName)
         if (expected.isBlank()) return false

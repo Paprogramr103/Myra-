@@ -46,6 +46,14 @@ class WhatsAppAutomationTest {
     }
 
     @Test
+    fun contactNameMatchingRejectsPartialPrefixes() {
+        assertTrue(WhatsAppSelectors.matchesExactNameTokens(listOf("rahul"), listOf("rahul", "sharma")))
+        assertFalse(WhatsAppSelectors.matchesExactNameTokens(listOf("rah"), listOf("rahul")))
+        assertFalse(WhatsAppSelectors.matchesExactNameTokens(listOf("raj"), listOf("rajesh")))
+        assertFalse(WhatsAppSelectors.matchesExactNameTokens(emptyList(), listOf("rahul")))
+    }
+
+    @Test
     fun contactRowMatchesOnlyExactFirstVisibleName() {
         assertTrue(WhatsAppSelectors.matchesExactContactLabel("Papa\nLast message preview", "Papa"))
         assertTrue(WhatsAppSelectors.matchesExactContactLabel("Mummy • 2 new messages", "Mummy"))

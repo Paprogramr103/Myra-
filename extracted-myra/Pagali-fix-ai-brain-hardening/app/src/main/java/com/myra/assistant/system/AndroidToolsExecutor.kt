@@ -1067,7 +1067,7 @@ class AndroidToolsExecutor(
         if (wantedTokens.isEmpty()) return null
         fun matchesName(name: String): Boolean {
             val actualTokens = nameTokens(name)
-            return actualTokens.isNotEmpty() && wantedTokens.all { wanted -> actualTokens.any { actual -> actual == wanted || actual.startsWith(wanted) } }
+            return com.myra.assistant.ai.WhatsAppSelectors.matchesExactNameTokens(wantedTokens, actualTokens)
         }
 
         val primeMatches = settingsRepo.getPrimeContacts()
