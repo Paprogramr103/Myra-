@@ -19,7 +19,7 @@ class OfflineKnowledgeBankTest {
         val result = OfflineKnowledgeBank.search("वैज्ञानिक विधि और प्रयोग")
         assertTrue(result.success)
         assertTrue(result.message.contains("वैज्ञानिक विधि"))
-        assertTrue(result.message.contains("ऑफलाइन"))
+        assertTrue(result.message.contains("OFFLINE FOUNDATION KNOWLEDGE"))
     }
 
     @Test
