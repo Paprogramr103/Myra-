@@ -318,6 +318,49 @@ fun MainDashboardScreen(
                                 Modifier.weight(1f).fillMaxWidth()
                             },
                         )
+                        if (chatMessages.isEmpty() && availableHeight >= 480.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    "QUICK START",
+                                    color = MyraCyan,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    AssistChip(
+                                        onClick = { onSendText("Mujhe aaj ke kaam plan karne mein madad karo") },
+                                        label = { Text("Plan my day", maxLines = 1) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AssistChip(
+                                        onClick = { onSendText("Mere phone ki status aur storage batao") },
+                                        label = { Text("Phone status", maxLines = 1) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    AssistChip(
+                                        onClick = { onSendText("Mujhe kisi topic ko aasaan Hindi mein samjhao") },
+                                        label = { Text("Learn something", maxLines = 1) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AssistChip(
+                                        onClick = { onSendText("Meri madad karo") },
+                                        label = { Text("Ask MYRA", maxLines = 1) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         TextCommandInputBar(
                             value = commandText,
