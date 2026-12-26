@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -66,6 +67,10 @@ class MyraHomeLauncherActivity : ComponentActivity() {
             MyraTheme {
                 val apps = launchableApps
                 var search by remember { mutableStateOf("") }
+                var customizeLayout by remember { mutableStateOf(false) }
+                var gridColumns by remember {
+                    mutableStateOf(favoritesPrefs.getInt("grid_columns", 4).coerceIn(3, 5))
+                }
                 var favorites by remember {
                     mutableStateOf(favoritesPrefs.getStringSet("favorites", emptySet()).orEmpty().toSet())
                 }
@@ -80,6 +85,46 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                     ) {
                         Text("MYRA HOME", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF55DDF5))
                         Text("Tap to open • Hold an app to pin or unpin", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Button(
+                            onClick = { customizeLayout = !customizeLayout },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (customizeLayout) "Close layout editor" else "Customize home layout")
+                        }
+                        if (customizeLayout) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("App columns: $gridColumns", color = Color.White, modifier = Modifier.weight(1f))
+                                Button(
+                                    enabled = gridColumns > 3,
+                                    onClick = {
+                                        gridColumns = (gridColumns - 1).coerceAtLeast(3)
+                                        favoritesPrefs.edit().putInt("grid_columns", gridColumns).apply()
+                                    },
+                                ) { Text("−") }
+                                Button(
+                                    enabled = gridColumns < 5,
+                                    onClick = {
+                                        gridColumns = (gridColumns + 1).coerceAtMost(5)
+                                        favoritesPrefs.edit().putInt("grid_columns", gridColumns).apply()
+                                    },
+                                ) { Text("+") }
+                                Button(
+                                    onClick = {
+                                        gridColumns = 4
+                                        favoritesPrefs.edit().putInt("grid_columns", 4).apply()
+                                    },
+                                ) { Text("Reset") }
+                            }
+                            Text(
+                                "MYRA saves this layout on your phone. Choose 3–5 columns to change the app grid density.",
+                                color = Color.Gray,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
                         Button(
                             onClick = {
                                 runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
@@ -101,7 +146,7 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                         if (pinned.isNotEmpty()) {
                             Text("FAVOURITES", color = Color(0xFFFF6B86), style = MaterialTheme.typography.labelLarge)
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(76.dp),
+                                columns = GridCells.Fixed(gridColumns),
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
                                 contentPadding = PaddingValues(bottom = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -117,7 +162,7 @@ class MyraHomeLauncherActivity : ComponentActivity() {
                         }
                         Text(if (search.isBlank()) "ALL APPS" else "SEARCH RESULTS", color = Color(0xFF55DDF5), style = MaterialTheme.typography.labelLarge)
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(76.dp),
+                            columns = GridCells.Fixed(gridColumns),
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentPadding = PaddingValues(bottom = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
