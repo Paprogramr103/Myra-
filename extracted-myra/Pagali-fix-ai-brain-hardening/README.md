@@ -29,7 +29,7 @@ MYRA एक वास्तविक Native Kotlin Android AI Voice Assistant �
 - **Power Button / Overlay (`PowerButtonReceiver.kt` + `MyraOverlayService.kt`):** Dynamic receiver केवल screen on/off (`ACTION_SCREEN_ON`/`ACTION_SCREEN_OFF`) के तेज़ toggle (60–600ms) से overlay खोलता है; raw hardware `KEYCODE_POWER` को background से intercept करना Android OS द्वारा प्रतिबंधित है।
 - **Wi-Fi / Bluetooth (`AndroidToolsExecutor.kt`):** Android 10+ में silent Wi-Fi/Bluetooth toggle प्रतिबंधित होने के कारण आधिकारिक `Settings.Panel` / Settings स्क्रीन खुलती है।
 - **Local-Only OTP Safety (`OtpSanitizer.kt` + `MyraNotificationListenerService.kt`):** OTP केवल volatile RAM में 60s के लिए रहता है; Room DB, diagnostic logs, Gemini Live, PC Companion और MYRA Connect में OTP सख्ती से blocked/redacted रहता है।
-- **PC Companion & MYRA Connect (`PcCompanionServer.kt` + `MyraConnectManager.kt`):** LAN HTTP/WebSocket + NSD (`_myra._tcp.`) TCP HMAC-SHA256 pairing, 6-digit PIN, और per-IP brute-force lockout (5 attempts -> 60s lockout)।
+- **PC Companion (`PcCompanionServer.kt`):** Local Wi-Fi HTTPS/WSS using TLS 1.2/1.3 and a runtime-generated RSA-2048 self-signed certificate with the phone IP in its SAN. The app displays the certificate SHA-256 fingerprint, uses a 6-digit pairing PIN, validates browser Origin, and applies per-IP brute-force lockout (5 attempts → 60s). Because the certificate is self-signed, a PC browser will show a trust warning; independently compare the displayed fingerprint before accepting it. This is encrypted transport, but not a CA-trusted certificate or automatic certificate pinning. **MYRA Connect** (`MyraConnectManager.kt`) remains a separate local-network peer flow using NSD (`_myra._tcp.`) and HMAC-SHA256 authentication.
 
 ---
 
