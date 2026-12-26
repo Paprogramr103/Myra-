@@ -1229,7 +1229,9 @@ class AndroidToolsExecutor(
                 if (label.isBlank()) return ToolExecutionResult(false, "जिस visible बटन पर क्लिक करना है उसका exact label बताइए।")
                 val before = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
                     ?: return ToolExecutionResult(false, "पहले target ऐप को foreground में खोलें।")
-                val tapped = withContext(Dispatchers.Main) { service.clickUniqueVisibleAppControl(label) }
+                val tapped = withContext(Dispatchers.Main) {
+                    service.clickUniqueVisibleAppControl(label) || service.clickUniqueOcrControl(label)
+                }
                 if (!tapped) return ToolExecutionResult(false, "इस label का एक unique और सुरक्षित clickable control नहीं मिला; कोई अनुमानित क्लिक नहीं किया गया।")
                 delay(650L)
                 val after = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
