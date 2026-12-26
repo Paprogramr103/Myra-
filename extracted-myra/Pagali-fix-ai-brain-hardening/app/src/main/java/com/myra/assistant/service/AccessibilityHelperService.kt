@@ -12,7 +12,9 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import com.myra.assistant.ai.WhatsAppSelectors
 import android.os.Bundle
@@ -657,7 +659,7 @@ class AccessibilityHelperService : AccessibilityService() {
         } ?: return false
         val file = java.io.File(cacheDir, screenshotName)
         if (!file.isFile || file.length() <= 0L) { file.delete(); return false }
-        val bounds = try {
+        val bounds = withContext(Dispatchers.IO) { try {
             val image = InputImage.fromFilePath(this, Uri.fromFile(file))
             val recognizers = listOf(
                 TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
@@ -665,11 +667,6 @@ class AccessibilityHelperService : AccessibilityService() {
             )
             try {
                 val found = mutableListOf<Rect>()
-                recognizers.forEach { recognizer ->
-                    val result = recognizeWith(recognizer, image)
-                    // A second pass supplies text only; bounding boxes are gathered by
-                    // the dedicated recognizer pass below to avoid coordinate inference.
-                }
                 val latinResult = Tasks.await(recognizers[0].process(image))
                 val hindiResult = Tasks.await(recognizers[1].process(image))
                 (latinResult.textBlocks + hindiResult.textBlocks).forEach { block ->
@@ -685,7 +682,7 @@ class AccessibilityHelperService : AccessibilityService() {
             emptyList()
         } finally {
             runCatching { file.delete() }
-        }
+        } }
         if (bounds.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return false
         val rect = bounds.single()
         val x = rect.centerX().toFloat()
@@ -703,7 +700,7 @@ class AccessibilityHelperService : AccessibilityService() {
                 override fun onCancelled(gestureDescription: android.accessibilityservice.GestureDescription?) {
                     if (continuation.isActive) continuation.resume(false)
                 }
-            }, mainHandler)
+            }, Handler(Looper.getMainLooper()))
             if (!accepted && continuation.isActive) continuation.resume(false)
         }
         return dispatched && rootInActiveWindow?.packageName?.toString() == foreground
