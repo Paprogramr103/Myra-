@@ -1,5 +1,6 @@
 package com.myra.assistant
 
+import com.myra.assistant.system.combineWebSearchResults
 import com.myra.assistant.system.wikipediaHostForQuery
 import com.myra.assistant.system.parseNewsFeed
 import com.myra.assistant.system.isSafeNewsSourceUrl
@@ -7,6 +8,35 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WebResearchLanguageTest {
+    @Test
+    fun `web search merges providers removes duplicate urls and rejects unsafe links`() {
+        val merged = combineWebSearchResults(
+            listOf(
+                Triple("Official result", "primary snippet", "https://gov.example/guide"),
+                Triple("Duplicate title", "same destination", "https://gov.example/guide"),
+            ),
+            listOf(
+                Triple("Independent result", "second provider", "https://university.example/topic"),
+                Triple("Unsafe", "bad destination", "javascript:alert(1)"),
+            ),
+            listOf(
+                Triple("Wikipedia result", "encyclopedia context", "https://en.wikipedia.org/wiki/Topic"),
+            ),
+        )
+        assertEquals(3, merged.size)
+        assertEquals("Official result", merged[0].first)
+        assertEquals("Independent result", merged[1].first)
+        assertEquals("Wikipedia result", merged[2].first)
+    }
+
+    @Test
+    fun `web search result list is capped at eight entries`() {
+        val results = (1..12).map {
+            Triple("Title $it", "Snippet $it", "https://source$it.example/page")
+        }
+        assertEquals(8, combineWebSearchResults(results, emptyList(), emptyList()).size)
+    }
+
     @Test
     fun `Hindi Devanagari queries use Hindi Wikipedia`() {
         assertEquals("hi.wikipedia.org", wikipediaHostForQuery("मौसम और समाचार"))
