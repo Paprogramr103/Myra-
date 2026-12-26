@@ -61,8 +61,6 @@ jobs:
     needs: unit-lint
     runs-on: ubuntu-22.04
     timeout-minutes: 55
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     defaults:
       run:
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
@@ -99,9 +97,16 @@ jobs:
         run: |
           test -f debug.keystore || keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Verify hardware virtualization is available
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          ls -l /dev/kvm
+
       - name: Run Android instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          disable-linux-hw-accel: false
           api-level: 34
           target: google_apis
           arch: x86_64
