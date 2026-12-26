@@ -1,6 +1,11 @@
 package com.myra.assistant.ui.screens
 
 import com.myra.assistant.ai.GeminiImageGenerationService
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import android.Manifest
 import android.content.ContentValues
 import android.content.pm.PackageManager
@@ -65,6 +70,7 @@ fun CreativeStudioScreen(
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("अपनी फोटो चुनें या शुभकामना लिखें।") }
     var generatedDescription by remember { mutableStateOf<String?>(null) }
+    var recognizedImageText by remember { mutableStateOf<String?>(null) }
     val imageService = remember { GeminiImageGenerationService() }
     fun galleryReadPermissions(): Array<String> = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(
@@ -107,6 +113,7 @@ fun CreativeStudioScreen(
             source = loaded
             result = null
             generatedDescription = null
+            recognizedImageText = null
             status = if (loaded != null) "गैलरी की सबसे नई उपलब्ध फोटो मिल गई। मूल फोटो सुरक्षित है; Enhance दबाने पर ही Gemini को भेजी जाएगी।"
                 else "कोई उपलब्ध फोटो नहीं मिली। अनुमति जाँचें या गैलरी से फोटो चुनें।"
             busy = false
@@ -176,6 +183,7 @@ fun CreativeStudioScreen(
                 source = loaded
                 result = null
                 generatedDescription = null
+                recognizedImageText = null
                 status = if (loaded != null) "फोटो तैयार है। अब सुधारें या स्केच बनाएँ।" else "फोटो पढ़ी नहीं जा सकी।"
                 busy = false
             }
@@ -244,7 +252,45 @@ fun CreativeStudioScreen(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                source?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 340.dp)) }
+                source?.let { selectedBitmap ->
+                    Image(selectedBitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 340.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                status = "फोटो का टेक्स्ट डिवाइस पर पढ़ा जा रहा है…"
+                                recognizedImageText = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val image = InputImage.fromBitmap(selectedBitmap, 0)
+                                        val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                                        val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+                                        try {
+                                            val first = Tasks.await(latin.process(image)).text
+                                            val second = Tasks.await(devanagari.process(image)).text
+                                            listOf(first, second).filter { it.isNotBlank() }.distinct().joinToString("\n")
+                                        } finally {
+                                            latin.close()
+                                            devanagari.close()
+                                        }
+                                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                                }
+                                status = if (recognizedImageText.isNullOrBlank()) "इस फोटो में पढ़ने योग्य टेक्स्ट नहीं मिला।"
+                                    else "फोटो का टेक्स्ट डिवाइस पर पढ़ लिया गया। यह Gemini को नहीं भेजा गया।"
+                                busy = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                    ) { Text("फोटो से हिंदी / English टेक्स्ट पढ़ें") }
+                    recognizedImageText?.let { detected ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("फोटो में मिला टेक्स्ट", style = MaterialTheme.typography.titleSmall)
+                                Text(detected.take(8000), style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
                 if (mode == StudioMode.SKETCH || mode == StudioMode.CREATE) {
                     OutlinedTextField(
                         value = sketchPrompt, onValueChange = { sketchPrompt = it },
