@@ -66,7 +66,7 @@ class WebResearchService {
         val url = HttpUrl.Builder().scheme("https").host("html.duckduckgo.com").addPathSegment("html")
             .addQueryParameter("q", query).build()
         val html = get(url.toString()).orEmpty()
-        val anchors = Regex("""(?is)<a\\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
+        val anchors = Regex("""(?is)<a\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
             .findAll(html).toList()
         return anchors.mapIndexedNotNull { index, match ->
             val attributes = match.groupValues[1]
