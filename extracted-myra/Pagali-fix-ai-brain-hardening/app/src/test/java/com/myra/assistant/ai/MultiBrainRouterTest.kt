@@ -66,6 +66,15 @@ class MultiBrainRouterTest {
     }
 
     @Test
+    fun `voice automation requires inspect act verify and safe completion`() {
+        val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
+        assertTrue(prompt.contains("VOICE-DRIVEN PHONE AUTOMATION WORKFLOW"))
+        assertTrue(prompt.contains("inspect again before deciding the next step"))
+        assertTrue(prompt.contains("Continue the sequence across tool calls"))
+        assertTrue(prompt.contains("Never bypass Android permission prompts"))
+    }
+
+    @Test
     fun `planning workflow requires evidence assumptions milestones and calculator inputs`() {
         val prompt = MultiBrainRouter.SYSTEM_INSTRUCTIONS
         assertTrue(prompt.contains("PLANNING & RESEARCH WORKFLOW"))
