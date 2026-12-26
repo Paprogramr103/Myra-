@@ -69,10 +69,10 @@ object OfflineKnowledgeBank {
         val message = buildString {
             append("MYRA OFFLINE FOUNDATION KNOWLEDGE (स्थानीय प्रारंभिक ज्ञान-पैक; पूर्ण विश्वकोश नहीं)।")
             ranked.forEachIndexed { index, (entry, _) ->
-                append("\\n\\n").append(index + 1).append(". ").append(entry.title)
-                append(" [").append(entry.domain).append("]\\n")
+                append("\n\n").append(index + 1).append(". ").append(entry.title)
+                append(" [").append(entry.domain).append("]\n")
                 append(entry.explanation)
-                append("\\nस्रोत-स्थिति: ").append(entry.sourceNote)
+                append("\nस्रोत-स्थिति: ").append(entry.sourceNote)
             }
             append("\\n\\nसीमा: यह संक्षिप्त आधारभूत जानकारी है। वर्तमान, स्थानीय, विशेषज्ञ या उच्च-जोखिम प्रश्नों के लिए विश्वसनीय लाइव स्रोत/विशेषज्ञ से पुष्टि करें।")
         }
