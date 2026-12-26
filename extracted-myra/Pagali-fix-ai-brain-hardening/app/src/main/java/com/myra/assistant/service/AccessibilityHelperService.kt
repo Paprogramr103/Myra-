@@ -660,7 +660,7 @@ class AccessibilityHelperService : AccessibilityService() {
         val file = java.io.File(cacheDir, screenshotName)
         if (!file.isFile || file.length() <= 0L) { file.delete(); return false }
         val bounds = withContext(Dispatchers.IO) { try {
-            val image = InputImage.fromFilePath(this, Uri.fromFile(file))
+            val image = InputImage.fromFilePath(applicationContext, Uri.fromFile(file))
             val recognizers = listOf(
                 TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
                 TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()),
