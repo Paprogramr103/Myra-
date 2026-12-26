@@ -1221,7 +1221,7 @@ class AndroidToolsExecutor(
             ?: return ToolExecutionResult(false, "MYRA Accessibility सेवा अभी सक्रिय नहीं है।")
         return when (action.trim().lowercase(Locale.ROOT)) {
             "inspect" -> {
-                val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreen() }
+                val snapshot = withContext(Dispatchers.Main) { service.inspectForegroundAppScreenWithOcr() }
                 if (snapshot.isNullOrBlank()) ToolExecutionResult(false, "कोई समर्थित foreground ऐप स्क्रीन नहीं मिली।")
                 else ToolExecutionResult(true, snapshot)
             }
