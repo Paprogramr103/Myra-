@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Permission-based offline wake-word foreground service.
  *
- * Offline wake recognition uses a language-matched Vosk model. Hindi is bundled;
+ * Offline wake recognition uses a language-matched Vosk model. Hindi is downloaded once on first use;
  * the small English model is downloaded once, verified by SHA-256, and cached privately.
  * The device language selects the model so one acoustic model owns the microphone at a time.
  * MainActivity pauses this service before Gemini Live takes the mic.
@@ -343,7 +343,7 @@ class WakeWordService : Service() {
         return destination
     }
     private fun ensureHindiModelDirectory(): java.io.File {
-        val modelName = MODEL_ASSET_DIR
+        val modelName = HINDI_MODEL_DIR
         val destination = java.io.File(filesDir, "models/$modelName")
         val marker = java.io.File(destination, "uuid")
         if (marker.isFile &&
