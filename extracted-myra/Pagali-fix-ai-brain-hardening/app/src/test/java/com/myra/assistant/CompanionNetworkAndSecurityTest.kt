@@ -306,13 +306,22 @@ class CompanionNetworkAndSecurityTest {
         val proxyThread = Thread {
             try {
                 mockProxySocket.accept().use { sock ->
-                    val input = sock.getInputStream().bufferedReader()
-                    val headers = mutableListOf<String>()
-                    while (true) {
-                        val line = input.readLine() ?: break
-                        if (line.isEmpty()) break
-                        headers.add(line)
+                    // Read the HTTP upgrade headers byte-by-byte. A BufferedReader can
+                    // prefetch the first WebSocket frame and hide it from rawStream below.
+                    val rawStream = sock.getInputStream()
+                    val headerBytes = java.io.ByteArrayOutputStream()
+                    val terminator = byteArrayOf(13, 10, 13, 10)
+                    var matched = 0
+                    while (matched < terminator.size) {
+                        val next = rawStream.read()
+                        if (next == -1) break
+                        headerBytes.write(next)
+                        matched = if (next.toByte() == terminator[matched]) matched + 1
+                            else if (next.toByte() == terminator[0]) 1 else 0
                     }
+                    val headers = headerBytes.toString(Charsets.UTF_8.name())
+                        .split("\\r\\n")
+                        .filter { it.isNotEmpty() }
                     capturedPath = headers.firstOrNull().orEmpty()
                     capturedAuthHeader = headers.firstOrNull { it.startsWith("Authorization:", ignoreCase = true) }.orEmpty()
                     val wsKey = headers.first { it.startsWith("Sec-WebSocket-Key:", ignoreCase = true) }
@@ -331,7 +340,6 @@ class CompanionNetworkAndSecurityTest {
                     out.flush()
 
                     // Read first masked text frame (setup JSON)
-                    val rawStream = sock.getInputStream()
                     val b1 = rawStream.read()
                     val b2 = rawStream.read()
                     if (b1 != -1 && b2 != -1) {
