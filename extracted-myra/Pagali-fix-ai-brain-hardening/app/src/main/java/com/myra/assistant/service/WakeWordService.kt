@@ -611,7 +611,7 @@ class WakeWordService : Service() {
     }
 
     companion object {
-        private const val MODEL_ASSET_DIR = "vosk-model-small-hi-0.22"
+        private const val HINDI_MODEL_DIR = "vosk-model-small-hi-0.22"
         private const val HINDI_MODEL_MARKER = "myra-vosk-hi-0.22-sha256-7c50a108"
         private const val HINDI_MODEL_URL = "https://huggingface.co/localstack/vosk-models/resolve/134b459c770227b318e258e933bca437c107b198/vosk-model-small-hi-0.22.zip"
         private const val HINDI_MODEL_SHA256 = "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48"
