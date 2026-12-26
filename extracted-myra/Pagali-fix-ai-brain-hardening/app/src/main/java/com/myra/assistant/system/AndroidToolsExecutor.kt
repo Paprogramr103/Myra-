@@ -188,6 +188,11 @@ class AndroidToolsExecutor(
                 if (command.params["open_in_chrome"] == "true") searchInChrome(query)
                 else webResearch.search(query).toToolExecutionResult()
             }
+            AppCommand.OFFLINE_KNOWLEDGE_SEARCH -> {
+                val query = command.params["query"].orEmpty()
+                val result = com.myra.assistant.ai.OfflineKnowledgeBank.search(query)
+                ToolExecutionResult(result.success, result.message)
+            }
             AppCommand.BUSINESS_PLAN_ANALYSIS -> PlanningResearchEngine.analyze(command.params).let { ToolExecutionResult(it.success, it.message) }
             AppCommand.GET_WEATHER -> webResearch.weather(command.params["location"].orEmpty()).toToolExecutionResult()
             AppCommand.GET_LATEST_NEWS -> webResearch.news(command.params["topic"].orEmpty()).toToolExecutionResult()
