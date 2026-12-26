@@ -60,7 +60,9 @@ jobs:
     name: Android instrumentation tests
     needs: unit-lint
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 55
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     defaults:
       run:
         working-directory: extracted-myra/Pagali-fix-ai-brain-hardening
@@ -105,6 +107,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-boot-timeout: 900
           script: cd extracted-myra/Pagali-fix-ai-brain-hardening && ./gradlew :app:connectedDebugAndroidTest --stacktrace
 
   final-apk:
