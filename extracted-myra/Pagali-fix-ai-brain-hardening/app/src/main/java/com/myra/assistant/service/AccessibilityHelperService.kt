@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.graphics.Bitmap
 import android.net.Uri
+import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
@@ -628,6 +629,85 @@ class AccessibilityHelperService : AccessibilityService() {
                 .addOnSuccessListener { result -> if (continuation.isActive) continuation.resume(result.text) }
                 .addOnFailureListener { if (continuation.isActive) continuation.resume("") }
         }
+
+    /**
+     * OCR click fallback for a very small allowlist of non-destructive controls.
+     * It requires one exact visible text match and taps only that OCR bounding box;
+     * it never guesses coordinates or clicks Send/Submit/Pay/Delete/auth controls.
+     */
+    suspend fun clickUniqueOcrControl(label: String): Boolean {
+        fun normalize(value: String) = value.trim().lowercase(java.util.Locale.ROOT)
+            .replace(Regex("\\s+"), " ")
+        val safeLabels = setOf(
+            "ask anything", "message chatgpt", "ask chatgpt", "type a message",
+            "describe your image", "create image", "generate", "generate image",
+            "download", "download image", "save", "save image",
+            "बनाएं", "बनाएँ", "जनरेट करें", "डाउनलोड", "सेव", "सहेजें",
+            "तस्वीर बनाएं", "तस्वीर बनाएं", "इमेज बनाएं", "फोटो बनाएं",
+        )
+        val wanted = normalize(label)
+        if (wanted !in safeLabels) return false
+        val root = rootInActiveWindow ?: return false
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName || isFinancialOrPaymentPackage(foreground)) return false
+        val accessible = inspectForegroundAppScreen().orEmpty()
+        if (accessible.contains("संवेदनशील लॉगिन") || accessible.contains("बैंकिंग/भुगतान ऐप")) return false
+        val screenshotName = suspendCancellableCoroutine<String?> { continuation ->
+            captureScreenToPrivateCache { name -> if (continuation.isActive) continuation.resume(name) }
+        } ?: return false
+        val file = java.io.File(cacheDir, screenshotName)
+        if (!file.isFile || file.length() <= 0L) { file.delete(); return false }
+        val bounds = try {
+            val image = InputImage.fromFilePath(this, Uri.fromFile(file))
+            val recognizers = listOf(
+                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
+                TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()),
+            )
+            try {
+                val found = mutableListOf<Rect>()
+                recognizers.forEach { recognizer ->
+                    val result = recognizeWith(recognizer, image)
+                    // A second pass supplies text only; bounding boxes are gathered by
+                    // the dedicated recognizer pass below to avoid coordinate inference.
+                }
+                val latinResult = Tasks.await(recognizers[0].process(image))
+                val hindiResult = Tasks.await(recognizers[1].process(image))
+                (latinResult.textBlocks + hindiResult.textBlocks).forEach { block ->
+                    block.lines.forEach { line ->
+                        if (normalize(line.text) == wanted) line.boundingBox?.let(found::add)
+                    }
+                }
+                found
+            } finally {
+                recognizers.forEach { it.close() }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            runCatching { file.delete() }
+        }
+        if (bounds.size != 1 || rootInActiveWindow?.packageName?.toString() != foreground) return false
+        val rect = bounds.single()
+        val x = rect.centerX().toFloat()
+        val y = rect.centerY().toFloat()
+        if (x <= 0f || y <= 0f || x >= resources.displayMetrics.widthPixels || y >= resources.displayMetrics.heightPixels) return false
+        val path = android.graphics.Path().apply { moveTo(x, y) }
+        val gesture = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0L, 80L))
+            .build()
+        val dispatched = suspendCancellableCoroutine<Boolean> { continuation ->
+            val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: android.accessibilityservice.GestureDescription?) {
+                    if (continuation.isActive) continuation.resume(true)
+                }
+                override fun onCancelled(gestureDescription: android.accessibilityservice.GestureDescription?) {
+                    if (continuation.isActive) continuation.resume(false)
+                }
+            }, mainHandler)
+            if (!accepted && continuation.isActive) continuation.resume(false)
+        }
+        return dispatched && rootInActiveWindow?.packageName?.toString() == foreground
+    }
 
     /** Deny screen inspection and UI automation for known banking/payment apps. */
     private fun isFinancialOrPaymentPackage(packageName: String): Boolean {
