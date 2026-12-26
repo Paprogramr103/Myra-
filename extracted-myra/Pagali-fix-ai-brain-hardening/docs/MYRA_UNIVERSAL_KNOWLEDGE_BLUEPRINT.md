@@ -190,3 +190,14 @@ Release acceptance: no regression to existing voice/UI; no duplicate systems; no
 - Prefer free/open and on-device solutions; disclose unavoidable network/API costs or limitations.
 - Do not change the app UI unless needed and agreed; no decorative-only knowledge dashboard.
 - Do not replace working functionality or duplicate existing tools.
+
+
+## 11. Implementation update — 26 December 2026
+
+Follow-up source audit and first implementation were committed on the canonical branch after the baseline audit above:
+- Added `OfflineKnowledgeBank`, a pure Kotlin local retrieval component with 25 curated starter notes spanning 25 top-level domains.
+- Added the `search_offline_knowledge` Gemini function tool, native command mapping and Android executor route.
+- Updated Main Brain and Gemini Live guidance: use the offline pack for stable foundational concepts; use live web research for changing, local, specialist or high-risk facts; be explicit when the starter pack has no match.
+- Added unit tests for Hindi and English retrieval, empty/unknown queries, bounded results, domain coverage, Gemini tool declaration and command mapping.
+- This is a functional starter layer, not completion of all 25 knowledge fields. Each field still needs deeper reviewed content, synonym coverage, source/licence metadata and broader evaluation questions before it can be called comprehensive.
+- CI is required to validate compilation, unit/Robolectric tests, lint, instrumentation and APK generation. Real Moto G34 Android 15 validation remains a separate gate.
