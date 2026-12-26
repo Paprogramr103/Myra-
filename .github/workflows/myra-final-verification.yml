@@ -97,10 +97,12 @@ jobs:
         run: |
           test -f debug.keystore || keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Verify hardware virtualization is available
+      - name: Grant runner access to KVM for this ephemeral job
         run: |
           set -euo pipefail
           test -e /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
 
       - name: Run Android instrumentation tests on API 34 emulator
