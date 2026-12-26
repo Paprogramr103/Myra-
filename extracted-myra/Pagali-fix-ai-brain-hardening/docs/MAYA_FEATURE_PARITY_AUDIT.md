@@ -167,3 +167,16 @@ The 2026-12-03 CI unit/Robolectric tests passed on the reviewed revision. A late
 
 ### Open security issue
 The PC Companion server currently accepts plain local HTTP/WebSocket traffic. Its six-digit PIN and session messages are not protected by TLS. Until a certificate/trust model is implemented and tested, treat it as trusted-LAN-only and do not claim encrypted transport.
+
+
+## 7. Canonical branch status correction — 2026-12-26
+
+The canonical working branch is `myra-original-baseline-2026-12-19`; the older Phase 0 instruction above naming `fix/ai-brain-hardening` is superseded.
+
+A fresh source check found that the earlier macro assessment was stale: `MacroAutomationScreen.kt` already displays the exact recorded step list in a confirmation dialog before replay, refuses playback when no preview is available, and offers immediate cancellation. Individual step editing/reordering and dedicated macro replay tests remain future work.
+
+PC Companion is no longer plain WebSocket in the current canonical branch. `PcCompanionServer.kt` now serves HTTPS/WSS with TLS 1.2/1.3 and a runtime RSA-2048 self-signed certificate whose SHA-256 fingerprint is displayed in the app. The certificate is not CA-trusted or automatically pinned by the PC browser; the user must independently compare the fingerprint before accepting the certificate warning.
+
+MYRA Home is registered as an Android HOME activity and now includes app search, favourites, and a locally persisted 3–5 column grid-layout editor. It is not yet a full launcher with drag-and-drop placement, widgets, or multiple home pages.
+
+On 2026-12-26, the full verification workflow passed on commit `9100765011c8d1905814ba6e04eb42c83d703154` (unit/Robolectric, lint, API 34 emulator instrumentation, APK build and upload). The launcher layout change at `565c6784bf3db3401a8ddc87c004783b3c3b72e9` requires its own successful CI result. No physical Moto G34 / Android 15, SIM, Bluetooth, WhatsApp, or OEM screen-off validation has been performed.
