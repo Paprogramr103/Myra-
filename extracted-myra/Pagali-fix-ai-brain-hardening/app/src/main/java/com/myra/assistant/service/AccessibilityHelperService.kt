@@ -5,6 +5,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.Bitmap
+import android.net.Uri
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import com.myra.assistant.ai.WhatsAppSelectors
 import android.os.Bundle
 import android.os.Build
@@ -555,6 +563,71 @@ class AccessibilityHelperService : AccessibilityService() {
             else labels.forEach { append("\n• ").append(it) }
         }
     }
+
+    /**
+     * Reads a foreground screen using on-device ML Kit OCR only when Android's
+     * accessibility tree exposes no readable content. Screenshots remain in the
+     * app-private cache temporarily and are deleted immediately after OCR.
+     * Banking/payment apps, authentication screens, and secure-window capture
+     * failures are never bypassed.
+     */
+    suspend fun inspectForegroundAppScreenWithOcr(): String? {
+        val root = rootInActiveWindow ?: return null
+        val foreground = root.packageName?.toString().orEmpty()
+        if (foreground.isBlank() || foreground == packageName || isFinancialOrPaymentPackage(foreground)) {
+            return inspectForegroundAppScreen()
+        }
+        val accessible = inspectForegroundAppScreen() ?: return null
+        if (!accessible.contains("इस स्क्रीन का पढ़ने योग्य टेक्स्ट Android ने उपलब्ध नहीं कराया।")) {
+            return accessible
+        }
+        val screenshotName = suspendCancellableCoroutine<String?> { continuation ->
+            captureScreenToPrivateCache { name ->
+                if (continuation.isActive) continuation.resume(name)
+            }
+        } ?: return accessible
+        val file = java.io.File(cacheDir, screenshotName)
+        if (!file.isFile || file.length() <= 0L) {
+            file.delete()
+            return accessible
+        }
+        val recognized = try {
+            val image = InputImage.fromFilePath(this, Uri.fromFile(file))
+            val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+            try {
+                val latinText = recognizeWith(latin, image)
+                val devanagariText = recognizeWith(devanagari, image)
+                listOf(latinText, devanagariText).filter { it.isNotBlank() }.distinct().joinToString("\n")
+            } finally {
+                latin.close()
+                devanagari.close()
+            }
+        } catch (_: Exception) {
+            ""
+        } finally {
+            runCatching { file.delete() }
+        }
+        if (rootInActiveWindow?.packageName?.toString() != foreground) return null
+        if (recognized.isBlank()) return accessible
+        val sensitive = Regex(
+            """(?i)(password|passcode|one[- ]?time\s*password|\botp\b|verification\s*code|security\s*code|upi\s*pin|cvv|cvc|card\s*number|account\s*number|ifsc|पासवर्ड|ओटीपी|पिन|सत्यापन कोड|सुरक्षा कोड|सीवीवी|बैंक खाता|यूपीआई)"""
+        )
+        if (sensitive.containsMatchIn(recognized) || Regex("""(?<!\d)\d{4,8}(?!\d)""").containsMatchIn(recognized)) {
+            return "ऐप: $foreground\n[OCR में संवेदनशील लॉगिन/कोड जानकारी का संकेत मिला; स्क्रीन का टेक्स्ट सुरक्षित रखने के लिए नहीं दिखाया गया।]"
+        }
+        val safeLines = recognized.lines().map { it.replace(Regex("\\s+"), " ").trim() }
+            .filter { it.length in 2..240 }.distinct().take(100)
+        return if (safeLines.isEmpty()) accessible else
+            "ऐप: $foreground\n[स्क्रीन टेक्स्ट डिवाइस पर OCR से पढ़ा गया]\n" + safeLines.joinToString("\n") { "• $it" }.take(8000)
+    }
+
+    private suspend fun recognizeWith(recognizer: TextRecognizer, image: InputImage): String =
+        suspendCancellableCoroutine { continuation ->
+            recognizer.process(image)
+                .addOnSuccessListener { result -> if (continuation.isActive) continuation.resume(result.text) }
+                .addOnFailureListener { if (continuation.isActive) continuation.resume("") }
+        }
 
     /** Deny screen inspection and UI automation for known banking/payment apps. */
     private fun isFinancialOrPaymentPackage(packageName: String): Boolean {
