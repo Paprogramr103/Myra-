@@ -41,10 +41,10 @@ jobs:
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Run unit and Robolectric tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest --stacktrace
 
       - name: Run Android lint
-        run: ./gradlew :app:lintDebug --stacktrace
+        run: ./gradlew --no-daemon --no-configuration-cache :app:lintDebug --stacktrace
 
   instrumentation:
     name: Android instrumentation tests
@@ -129,7 +129,7 @@ jobs:
           test -f debug.keystore || keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build final debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug --stacktrace
 
       - name: Upload final APK
         uses: actions/upload-artifact@v4
