@@ -164,6 +164,17 @@ fun SettingsScreen(
     var backupPassphrase by remember { mutableStateOf("") }
     val settingsListState = rememberLazyListState()
     val settingsNavigationScope = rememberCoroutineScope()
+    var settingsSearch by remember { mutableStateOf("") }
+    val settingsSearchTargets = listOf(
+        Triple("Gemini & connection", 1, "gemini ai api key proxy connection model"),
+        Triple("Voice & Main Brain", 2, "voice aoede speech personality brain"),
+        Triple("Contacts & SOS", 5, "contacts prime sos emergency"),
+        Triple("Background services", 7, "services wake word overlay edge lighting call monitor wallpaper"),
+        Triple("Memory & privacy", 9, "memory remember recall delete privacy"),
+        Triple("Activity history", 11, "activity audit actions history"),
+        Triple("Backup & restore", 12, "backup restore export import"),
+        Triple("Permissions & safety", 14, "permissions accessibility notification overlay safety"),
+    )
 
     Column(
         modifier = Modifier
@@ -186,6 +197,57 @@ fun SettingsScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MyraTextPrimary)
             }
             Text("MYRA SETTINGS", style = MaterialTheme.typography.titleLarge, color = MyraCyan)
+        }
+
+        OutlinedTextField(
+            value = settingsSearch,
+            onValueChange = { settingsSearch = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag("settings_search"),
+            singleLine = true,
+            placeholder = { Text("Search settings: voice, memory, permissions…") },
+            colors = fieldColors(),
+            shape = RoundedCornerShape(14.dp),
+        )
+        if (settingsSearch.isNotBlank()) {
+            val matches = settingsSearchTargets.filter { target ->
+                target.first.contains(settingsSearch.trim(), ignoreCase = true) ||
+                    target.third.contains(settingsSearch.trim(), ignoreCase = true)
+            }
+            if (matches.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    matches.forEach { target ->
+                        TextButton(
+                            onClick = {
+                                settingsNavigationScope.launch {
+                                    settingsListState.animateScrollToItem(target.second)
+                                }
+                                settingsSearch = ""
+                            },
+                            modifier = Modifier
+                                .background(MyraSurface, RoundedCornerShape(50))
+                                .border(1.dp, MyraBorderSubtle, RoundedCornerShape(50)),
+                        ) {
+                            Text(target.first, color = MyraCyan, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    "No matching settings category. Try voice, memory, backup or permissions.",
+                    color = MyraTextHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            }
         }
 
         // One compact, single-line category strip. Indices match the actual LazyColumn items.
