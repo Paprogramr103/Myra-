@@ -595,7 +595,7 @@ class AccessibilityHelperService : AccessibilityService() {
             return accessible
         }
         val recognized = try {
-            val image = InputImage.fromFilePath(this, Uri.fromFile(file))
+            val image = InputImage.fromFilePath(applicationContext, Uri.fromFile(file))
             val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
             try {
