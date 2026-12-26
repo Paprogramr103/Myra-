@@ -214,6 +214,13 @@ object ToolRegistry {
             requiredParams = listOf("query"),
         ),
         ToolDefinition(
+            name = "search_offline_knowledge",
+            description = "Search MYRA's small built-in offline foundation knowledge pack for stable general explanations. Use this first for basic, non-time-sensitive concepts when internet is unavailable or not needed. It covers starter notes across science, maths, language, computing, Android, daily life, education, general health literacy, food safety, agriculture, law basics, finance, business, art, recognition limits, travel, safety, emotions, sports, history, engineering, media, research and ethics. It is not an encyclopedia; for current, local, specialist or high-risk details also use web_search and disclose limits. Pass the complete question in Hindi, Hinglish or English.",
+            commandType = AppCommand.OFFLINE_KNOWLEDGE_SEARCH,
+            parameters = mapOf("query" to ("STRING" to "The complete stable concept or question to search in the offline knowledge pack")),
+            requiredParams = listOf("query"),
+        ),
+        ToolDefinition(
             name = "analyze_business_numbers",
             description = "Run a deterministic India-rupee business unit-economics calculation using ONLY the user's supplied numbers. Requires starting budget, monthly fixed costs, unit purchase cost, unit selling price, and expected monthly units. Never invent missing inputs or demand. Returns revenue, contribution margin, gross profit, operating profit/loss, break-even units, and one-month stock plus fixed-cost cash requirement with explicit exclusions. For current market demand, competitor prices, licensing or local business facts, separately call web_search with the product/category and user-provided city/region before making recommendations.",
             commandType = AppCommand.BUSINESS_PLAN_ANALYSIS,
@@ -595,6 +602,7 @@ object ToolRegistry {
             "open_app_settings" -> AppCommand(AppCommand.OPEN_APP_SETTINGS, mapOf("app_name" to args.getString("app_name")) )
             "check_myra_permissions" -> AppCommand(AppCommand.CHECK_MYRA_PERMISSIONS)
             "web_search" -> AppCommand(AppCommand.WEB_SEARCH, mapOf("query" to args.getString("query")))
+            "search_offline_knowledge" -> AppCommand(AppCommand.OFFLINE_KNOWLEDGE_SEARCH, mapOf("query" to args.getString("query")))
             "analyze_business_numbers" -> AppCommand(
                 AppCommand.BUSINESS_PLAN_ANALYSIS,
                 mapOf(
