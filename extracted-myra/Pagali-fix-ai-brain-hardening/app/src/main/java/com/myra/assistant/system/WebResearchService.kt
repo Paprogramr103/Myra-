@@ -9,6 +9,8 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.StringReader
 import java.net.URLDecoder
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -34,14 +36,39 @@ class WebResearchService {
     fun search(rawQuery: String): Result {
         val query = rawQuery.trim().take(240)
         if (query.isBlank()) return Result(false, "किस विषय की इंटरनेट पर खोज करनी है?")
+
+        // Query independent providers in parallel and combine their results. A working
+        // provider no longer suppresses corroborating results from the other providers.
+        val ddg = CompletableFuture.supplyAsync({ runCatching { searchDuckDuckGo(query) }.getOrDefault(emptyList()) }, SEARCH_EXECUTOR)
+        val bing = CompletableFuture.supplyAsync({ runCatching { searchBing(query) }.getOrDefault(emptyList()) }, SEARCH_EXECUTOR)
+        val wiki = CompletableFuture.supplyAsync({ runCatching { searchWikipedia(query) }.getOrDefault(emptyList()) }, SEARCH_EXECUTOR)
+        runCatching { CompletableFuture.allOf(ddg, bing, wiki).get(27, TimeUnit.SECONDS) }
+        listOf(ddg, bing, wiki).forEach { if (!it.isDone) it.cancel(true) }
+        val results = combineWebSearchResults(
+            ddg.getNow(emptyList()),
+            bing.getNow(emptyList()),
+            wiki.getNow(emptyList()),
+        )
+        if (results.isEmpty()) return Result(false, "“$query” के लिए DuckDuckGo, Bing और Wikipedia से पढ़ने योग्य परिणाम नहीं मिले। इंटरनेट कनेक्शन जाँचकर या सवाल के शब्द बदलकर फिर कोशिश करें।")
+        val text = buildString {
+            append("इंटरनेट रिसर्च — “").append(query).append("”। DuckDuckGo, Bing और Wikipedia के उपलब्ध परिणामों को मिलाकर दोहराए गए लिंक हटाए गए हैं। ये खोज-स्निपेट हैं, पूरी रिपोर्ट नहीं; महत्वपूर्ण निर्णय से पहले मूल पेज खोलकर तारीख, लेखक और प्रमाण जाँचें।")
+            results.forEachIndexed { index, item ->
+                append("\n").append(index + 1).append(". ").append(item.first)
+                if (item.second.isNotBlank()) append(" — ").append(item.second.take(260))
+                append("\nस्रोत लिंक: ").append(item.third)
+            }
+            append("\nस्रोतों में मतभेद या अपर्याप्त प्रमाण हों तो निष्कर्ष को अनिश्चित मानें।")
+        }
+        return Result(true, text)
+    }
+
+    private fun searchDuckDuckGo(query: String): List<Triple<String, String, String>> {
         val url = HttpUrl.Builder().scheme("https").host("html.duckduckgo.com").addPathSegment("html")
             .addQueryParameter("q", query).build()
-        // A provider timeout/block must not stop the fallback chain. Treat a failed
-        // DuckDuckGo request as an empty result and continue with Bing and Wikipedia.
         val html = get(url.toString()).orEmpty()
-        val anchors = Regex("""(?is)<a\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
+        val anchors = Regex("""(?is)<a\\b(?=[^>]*class=["'][^"']*result__a)([^>]*)>(.*?)</a>""")
             .findAll(html).toList()
-        val duckDuckGoResults = anchors.mapIndexedNotNull { index, match ->
+        return anchors.mapIndexedNotNull { index, match ->
             val attributes = match.groupValues[1]
             val rawHref = Regex("""(?is)href=["']([^"']+)["']""").find(attributes)?.groupValues?.get(1)
             val href = rawHref?.let(::resolveDuckDuckGoUrl)
@@ -51,23 +78,7 @@ class WebResearchService {
             val snippet = Regex("""(?is)class=["'][^"']*result__snippet[^"']*["'][^>]*>(.*?)</(?:a|div|td)>""")
                 .find(segment)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
             if (!href.isNullOrBlank() && title.isNotBlank() && isSafeNewsSourceUrl(href)) Triple(title, snippet, href) else null
-        }.distinctBy { it.third }.take(5)
-
-        // Provider fallback order: DuckDuckGo HTML, Bing HTML, then the stable
-        // MediaWiki search API. The final provider is useful when search-engine
-        // HTML changes or is blocked on a mobile network.
-        val results = duckDuckGoResults.ifEmpty { searchBing(query) }
-            .ifEmpty { searchWikipedia(query) }
-        if (results.isEmpty()) return Result(false, "“$query” के लिए DuckDuckGo, Bing और Wikipedia—तीनों से परिणाम नहीं मिले। इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।")
-        val text = buildString {
-            append("इंटरनेट पर “").append(query).append("” के खोज परिणाम मिले। नीचे स्रोत लिंक हैं; जानकारी खोलकर तारीख और स्रोत जाँचें।")
-            results.forEachIndexed { index, item ->
-                append("\n").append(index + 1).append(". ").append(item.first)
-                if (item.second.isNotBlank()) append(" — ").append(item.second.take(260))
-                append("\nलिंक: ").append(item.third)
-            }
-        }
-        return Result(true, text)
+        }.distinctBy { it.third }.take(6)
     }
 
     /**
@@ -206,6 +217,14 @@ class WebResearchService {
         Html.fromHtml(raw.replace(Regex("""(?is)<br\s*/?>"""), " "), Html.FROM_HTML_MODE_LEGACY)
             .toString().replace(Regex("\\s+"), " ").trim()
 
+    companion object {
+        // Three lightweight public-source requests run concurrently; daemon threads
+        // avoid keeping the Android process alive after a screen is closed.
+        private val SEARCH_EXECUTOR = Executors.newFixedThreadPool(3) { runnable ->
+            Thread(runnable, "myra-web-search").apply { isDaemon = true }
+        }
+    }
+
     private fun weatherDescription(code: Int): String = when (code) {
         0 -> "आसमान साफ़"
         1, 2 -> "आंशिक बादल"
@@ -221,6 +240,26 @@ class WebResearchService {
     }
 }
 
+
+/** Merge public-provider results, remove duplicate destinations, and keep a bounded list. */
+internal fun combineWebSearchResults(
+    duckDuckGo: List<Triple<String, String, String>>,
+    bing: List<Triple<String, String, String>>,
+    wikipedia: List<Triple<String, String, String>>,
+): List<Triple<String, String, String>> {
+    val seen = mutableSetOf<String>()
+    return (duckDuckGo + bing + wikipedia).mapNotNull { item ->
+        val title = item.first.trim()
+        val snippet = item.second.trim()
+        val url = item.third.trim()
+        if (title.isBlank() || !isSafeNewsSourceUrl(url)) return@mapNotNull null
+        val key = runCatching {
+            val uri = java.net.URI(url)
+            (uri.host.orEmpty().lowercase() + uri.rawPath.orEmpty().trimEnd('/') + "?" + uri.rawQuery.orEmpty())
+        }.getOrDefault(url.lowercase())
+        if (!seen.add(key)) null else Triple(title, snippet, url)
+    }.take(8)
+}
 
 /** Selects the matching Wikipedia language for Hindi (Devanagari) or English queries. */
 internal fun wikipediaHostForQuery(query: String): String =
