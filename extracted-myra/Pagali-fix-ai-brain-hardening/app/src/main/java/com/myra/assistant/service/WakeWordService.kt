@@ -343,33 +343,124 @@ class WakeWordService : Service() {
         return destination
     }
     private fun ensureHindiModelDirectory(): java.io.File {
-        val destination = java.io.File(filesDir, "models/$MODEL_ASSET_DIR")
+        val modelName = MODEL_ASSET_DIR
+        val destination = java.io.File(filesDir, "models/$modelName")
         val marker = java.io.File(destination, "uuid")
-        val expectedMarker = assets.open("$MODEL_ASSET_DIR/uuid").bufferedReader().use { it.readLine() }
-        val installedMarker = runCatching { marker.readText().trim() }.getOrNull()
-        if (installedMarker != expectedMarker) {
-            destination.deleteRecursively()
-            copyAssetDirectory(MODEL_ASSET_DIR, destination)
-        }
-        check(java.io.File(destination, "am/final.mdl").isFile) {
-            "Hindi Vosk acoustic model is incomplete"
-        }
-        return destination
-    }
+        if (marker.isFile &&
+            runCatching { marker.readText().trim() == HINDI_MODEL_MARKER }.getOrDefault(false) &&
+            java.io.File(destination, "am/final.mdl").isFile &&
+            java.io.File(destination, "conf/mfcc.conf").isFile
+        ) return destination
 
-    private fun copyAssetDirectory(assetPath: String, destination: java.io.File) {
-        val children = assets.list(assetPath).orEmpty()
-        if (children.isEmpty()) {
-            destination.parentFile?.mkdirs()
-            assets.open(assetPath).use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
+        // Keep the 44.5 MB acoustic model out of the APK. Download it once, verify
+        // its pinned SHA-256, and then all Hindi wake recognition runs fully offline.
+        _statusNote.value = "Downloading verified Hindi offline wake-word model (one-time setup)..."
+        updateNotification("Downloading Hindi offline wake-word model (one-time setup)...")
+        val modelsRoot = java.io.File(filesDir, "models").apply { mkdirs() }
+        val archive = java.io.File(cacheDir, "$modelName.zip")
+        val staging = java.io.File(modelsRoot, "$modelName.installing")
+        staging.deleteRecursively()
+        archive.delete()
+
+        val connection = (URL(HINDI_MODEL_URL).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 180_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "MYRA-Android/1.0")
+        }
+        try {
+            connection.connect()
+            check(connection.responseCode in 200..299) {
+                "Hindi wake model download failed (HTTP ${connection.responseCode})"
             }
-            return
+            val expectedLength = connection.contentLengthLong
+            check(expectedLength in 1..MAX_HINDI_ARCHIVE_BYTES) {
+                "Hindi wake model archive has an unexpected size"
+            }
+            connection.inputStream.use { input ->
+                archive.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= MAX_HINDI_ARCHIVE_BYTES) { "Hindi wake model archive is too large" }
+                        output.write(buffer, 0, count)
+                    }
+                    check(total == expectedLength) { "Hindi wake model download was incomplete" }
+                }
+            }
+        } finally {
+            connection.disconnect()
         }
-        destination.mkdirs()
-        children.forEach { child ->
-            copyAssetDirectory("$assetPath/$child", java.io.File(destination, child))
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        val actualHash = archive.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
         }
+        if (!actualHash.equals(HINDI_MODEL_SHA256, ignoreCase = true)) {
+            archive.delete()
+            error("Hindi wake model checksum verification failed")
+        }
+
+        staging.mkdirs()
+        var expandedBytes = 0L
+        ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val normalized = entry.name.replace('\\\\', '/')
+                val prefix = "$modelName/"
+                if (!normalized.startsWith(prefix)) {
+                    zip.closeEntry()
+                    continue
+                }
+                val relative = normalized.removePrefix(prefix)
+                if (relative.isBlank()) {
+                    zip.closeEntry()
+                    continue
+                }
+                val target = java.io.File(staging, relative)
+                val canonicalRoot = staging.canonicalFile
+                val canonicalTarget = target.canonicalFile
+                check(canonicalTarget.path.startsWith(canonicalRoot.path + java.io.File.separator)) {
+                    "Unsafe path in Hindi wake model archive"
+                }
+                if (entry.isDirectory) {
+                    target.mkdirs()
+                } else {
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            expandedBytes += count
+                            check(expandedBytes <= MAX_HINDI_EXPANDED_BYTES) {
+                                "Hindi wake model expands beyond the allowed size"
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+        check(java.io.File(staging, "am/final.mdl").isFile &&
+            java.io.File(staging, "conf/mfcc.conf").isFile
+        ) { "Downloaded Hindi wake model is missing required files" }
+        java.io.File(staging, "uuid").writeText(HINDI_MODEL_MARKER)
+        destination.deleteRecursively()
+        check(staging.renameTo(destination)) { "Could not install Hindi wake model" }
+        archive.delete()
+        return destination
     }
 
     private fun isHindiWakePhrase(raw: String): Boolean = isWakePhraseTranscript(raw)
@@ -521,6 +612,11 @@ class WakeWordService : Service() {
 
     companion object {
         private const val MODEL_ASSET_DIR = "vosk-model-small-hi-0.22"
+        private const val HINDI_MODEL_MARKER = "myra-vosk-hi-0.22-sha256-7c50a108"
+        private const val HINDI_MODEL_URL = "https://huggingface.co/localstack/vosk-models/resolve/134b459c770227b318e258e933bca437c107b198/vosk-model-small-hi-0.22.zip"
+        private const val HINDI_MODEL_SHA256 = "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48"
+        private const val MAX_HINDI_ARCHIVE_BYTES = 50L * 1024L * 1024L
+        private const val MAX_HINDI_EXPANDED_BYTES = 120L * 1024L * 1024L
         private const val ENGLISH_MODEL_DIR = "vosk-model-small-en-us-0.15"
         private const val ENGLISH_MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
         private const val ENGLISH_MODEL_SHA256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
@@ -547,7 +643,7 @@ class WakeWordService : Service() {
             private set
 
         private val _statusNote = kotlinx.coroutines.flow.MutableStateFlow(
-            "Inactive (Hindi model bundled; English model downloads securely on first use)",
+            "Inactive (Hindi/English offline wake models download once on first use)",
         )
         val statusNote: kotlinx.coroutines.flow.StateFlow<String> = _statusNote.asStateFlow()
     }
