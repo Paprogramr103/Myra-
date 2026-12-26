@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Public-source web research for MYRA.
- * Uses DuckDuckGo HTML search, Google News RSS and Open-Meteo (no API key required).
+ * Uses parallel DuckDuckGo/Bing/Wikipedia search, Google News RSS and Open-Meteo (no API key required).
  * Runs from AndroidToolsExecutor on Dispatchers.IO. Results always include source URLs.
  */
 class WebResearchService {
@@ -248,7 +248,15 @@ internal fun combineWebSearchResults(
     wikipedia: List<Triple<String, String, String>>,
 ): List<Triple<String, String, String>> {
     val seen = mutableSetOf<String>()
-    return (duckDuckGo + bing + wikipedia).mapNotNull { item ->
+    val interleaved = buildList {
+        val maxSize = maxOf(duckDuckGo.size, bing.size, wikipedia.size)
+        for (index in 0 until maxSize) {
+            duckDuckGo.getOrNull(index)?.let(::add)
+            bing.getOrNull(index)?.let(::add)
+            wikipedia.getOrNull(index)?.let(::add)
+        }
+    }
+    return interleaved.mapNotNull { item ->
         val title = item.first.trim()
         val snippet = item.second.trim()
         val url = item.third.trim()
